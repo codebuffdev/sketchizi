@@ -86,6 +86,25 @@ test("an open task stands beside the list, which stays in reach", async ({ page 
   await expect(side).toHaveCount(0);
 });
 
+test("the open task covers neither the view switch nor, in the Graph, its own card", async ({ page }) => {
+  await open(page);
+  const side = page.getByRole("dialog", { name: "Task", exact: true });
+  for (const width of [1240, 1440, 2000]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole("tab", { name: "Graph" }).click();
+    const cards = page.locator("[data-graph-card]");
+    for (let i = 0; i < await cards.count(); i += 1) {
+      await cards.nth(i).locator(".tm-node-title").click();
+      await expect(side).toBeVisible();
+      const left = await side.evaluate((node) => node.offsetLeft);
+      const tabs = await page.getByRole("tablist", { name: "Task view" }).boundingBox();
+      expect(tabs.x + tabs.width).toBeLessThanOrEqual(left);
+      await expect.poll(async () => { const card = await cards.nth(i).boundingBox(); return card.x + card.width; }).toBeLessThanOrEqual(left);
+      await page.getByRole("button", { name: "Close task" }).click();
+    }
+  }
+});
+
 test("a phone keeps the round timer, and it offers the break", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);

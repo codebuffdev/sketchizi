@@ -130,6 +130,12 @@
     left: 0; top: var(--wco-y); width: 100%; height: var(--wco-h);
     box-sizing: border-box; background: var(--wco-bar-bg); border-bottom: 1px solid var(--wco-bar-line);
   }
+  /* Zen mode without tabs: no bar. In the installed app the window's own buttons stay, so a strip of just their height does too. */
+  :root:has(.app.is-zen-mode:not(.is-markdown-active)) { --wco-h: env(titlebar-area-height, 0px); }
+  @media (not (display-mode: window-controls-overlay)) {
+    :root:has(.app.is-zen-mode:not(.is-markdown-active)) { --wco-h: 0px; }
+    body:has(.app.is-zen-mode:not(.is-markdown-active))::before { content: none; }
+  }
   body :is(button, a, input, select, textarea, [role="button"], [role="tab"], [role="menu"], [role="dialog"], [contenteditable="true"]),
   html:root body .app .desktop-app-canvas-tabs-topbar .canvas-tabs-bar { app-region: no-drag; -webkit-app-region: no-drag; }
 

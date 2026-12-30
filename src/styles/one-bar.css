@@ -156,6 +156,8 @@
     --dd-max: calc(100dvh - var(--wco-y) - var(--wco-h) - 72px);
   }
   .app { --page-top: calc(var(--wco-y) + var(--wco-h)); }
+  .app.canvas-first-header.sk-compact-hud .sk-zen-ai-capsule.sk-zen-ai-capsule { top: calc(var(--page-top) + 12px); right: 12px; }
+  .app .excalidraw .layer-ui__wrapper__footer-left { display: none !important; } /* the view bar has the zoom */
   .app.tabs-side-open .ob-view-bar { left: calc(var(--safe-left) + 12px); }
   /* A low window: the tools are smaller and start at the top. */
   @media (max-height: 760px) { .app .sketchizi-tool-sidebar:not(.is-row) { margin-block: 0 auto; } }

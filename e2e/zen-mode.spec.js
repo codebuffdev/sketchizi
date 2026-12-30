@@ -33,8 +33,14 @@ for (const mode of ["infinity", "thinking", "network", "system-design"]) {
     if (mode !== "infinity") { await add(page, mode); await expect(page.locator(".canvas-tab-item")).toHaveCount(2); await page.waitForTimeout(600); }
     await zen(page);
     await expect(strip(page)).toBeHidden();
+    // The page takes the room of the bar, the AI button lies on it whole, and nothing peeks out at the foot.
+    expect(await page.locator(".desktop-workspace").evaluate((node) => node.getBoundingClientRect().top)).toBe(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body, "::before").content)).toBe("none");
+    expect((await page.locator(".sk-zen-ai-capsule").boundingBox()).y).toBeGreaterThanOrEqual(8);
+    await expect(page.locator(".excalidraw .zoom-actions").filter({ visible: true })).toHaveCount(0);
     await page.keyboard.press("Alt+z");
     await expect(strip(page)).toBeVisible();
+    expect(await page.locator(".desktop-workspace").evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(40);
   });
 }
 

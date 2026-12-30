@@ -269,7 +269,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         active={smartView} onSelect={setSmartView} counts={counts} />
 
       {view === "graph" && (
-        <GraphView {...viewProps} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} viewStateRef={graphViewRef} home={graphHome} />
+        <GraphView {...viewProps} openId={drawerTask?.id} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} viewStateRef={graphViewRef} home={graphHome} />
       )}
 
       <main className={`tm-page is-${view}`}>

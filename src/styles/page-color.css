@@ -1,11 +1,11 @@
 /* A background chosen in the menu for the tabs that are not a drawing (features/navigation/pageColor.js).
    Bars and cards take a step away from it, so they keep standing out. */
-:root[data-page-color] :is(.mdt-root.is-dark, .tb-root.is-dark, .nl-root.is-dark, .tm-root.is-dark) {
+:root[data-page-color] :is(.mdt-root.is-dark, .tb-root.is-dark, .nl-root.is-dark, .tm-root.is-dark, .tm-portal.is-dark) {
   --page-raised: color-mix(in srgb, var(--page-color) 95%, #fff);
   --page-raised-2: color-mix(in srgb, var(--page-color) 91%, #fff);
   --page-sunken: color-mix(in srgb, var(--page-color) 82%, #000);
 }
-:root[data-page-color] :is(.mdt-root.is-light, .tb-root.is-light, .nl-root:not(.is-dark), .tm-root:not(.is-dark)) {
+:root[data-page-color] :is(.mdt-root.is-light, .tb-root.is-light, .nl-root:not(.is-dark), .tm-root:not(.is-dark), .tm-portal:not(.is-dark)) {
   --page-raised: color-mix(in srgb, var(--page-color) 35%, #fff);
   --page-raised-2: color-mix(in srgb, var(--page-color) 65%, #fff);
   --page-sunken: color-mix(in srgb, var(--page-color) 97%, #000);
@@ -13,7 +13,8 @@
 :root[data-page-color] .mdt-root.mdt-root { --mdt-bg: var(--page-color); --mdt-surface: var(--page-raised); --mdt-paper: var(--page-raised-2); --mdt-code-bg: var(--page-sunken); }
 :root[data-page-color] .tb-root.tb-root { --tb-bg: var(--page-color); --tb-surface: var(--page-raised); --tb-surface-2: var(--page-raised-2); }
 :root[data-page-color] .nl-root.nl-root { --nl-bg: var(--page-color); --nl-card: var(--page-raised); --nl-soft: var(--page-raised-2); }
-:root[data-page-color] .tm-root.tm-root { background-color: var(--page-color); --tm-canvas: var(--page-color); --tm-card: var(--page-raised); --tm-inset: var(--page-sunken); --tm-hot: var(--page-raised-2); --tm-hover: var(--page-raised-2); }
+:root[data-page-color] .tm-root.tm-root { background-color: var(--page-color); }
+:root[data-page-color] :is(.tm-root.tm-root, .tm-portal.tm-portal) { --tm-canvas: var(--page-color); --tm-card: var(--page-raised); --tm-inset: var(--page-sunken); --tm-hot: var(--page-raised-2); --tm-hover: var(--page-raised-2); }
 /* To-do names these colours itself in dark. */
 :root[data-page-color] .tm-root.tm-root.is-dark :is(.tm-header .tm-pill-btn, .tm-seg, .tm-quickadd, .tm-count-pill, .tm-completed-chip.is-hidden) { border-color: rgb(255 255 255 / .1); background: var(--page-raised); }
 :root[data-page-color] .tm-root.tm-root.is-dark :is(.tm-header .tm-pill-btn:hover, .tm-seg button.is-active) { background: var(--page-raised-2); }

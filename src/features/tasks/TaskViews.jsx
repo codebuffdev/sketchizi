@@ -188,7 +188,7 @@ const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
  * wheel zooms 50–150% (graphZoom). Every pointer position is converted to world coordinates with
  * (clientX - rect.left - graphPan.x) / graphZoom so node drags and dependency wires stay 1:1.
  */
-export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, viewStateRef, home }) {
+export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, viewStateRef, home, openId }) {
   const rootRef = useRef(null);
   const [graphPan, setGraphPan] = useState(() => viewStateRef?.current?.pan || { x: 0, y: 0 });
   const [graphZoom, setGraphZoom] = useState(() => viewStateRef?.current?.zoom || 1);
@@ -236,6 +236,15 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+
+  // A card that opens under its own panel moves out from below it, and the board with it.
+  useEffect(() => {
+    const card = openId && rootRef.current?.querySelector(`[data-graph-card][data-task-id="${CSS.escape(openId)}"]`);
+    const panel = document.querySelector(".tm-drawer");
+    if (!card || !panel || panel.offsetLeft < 400) return; // on a phone the panel covers everything
+    const covered = card.getBoundingClientRect().right + 24 - panel.offsetLeft;
+    if (covered > 0) setGraphPan((pan) => ({ ...pan, x: pan.x - covered }));
+  }, [openId]);
 
   const resetView = () => { setGraphZoom(1); setGraphPan(home); };
 

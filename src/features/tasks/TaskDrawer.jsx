@@ -27,6 +27,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const notesTimer = useRef(null);
   const notesRef = useRef(null);
+  const titleRef = useRef(null);
   const pendingNotes = useRef(null); // {id, value} waiting to be saved
 
   const flushNotes = () => {
@@ -50,6 +51,12 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
     el.style.height = "auto";
     el.style.height = `${Math.min(360, Math.max(84, el.scrollHeight))}px`;
   }, [notes, task.id]);
+  // A long title goes on to the next line, so all of it can be read.
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [title, task.id]);
 
   const commitTitle = () => {
     const next = title.replace(/\s+/g, " ").trim();
@@ -85,6 +92,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
       <aside className="tm-drawer" role="dialog" aria-label="Task" aria-modal="false">
         <header className="tm-drawer-head">
           <span className="tm-eyebrow">Task</span>
+          <button type="button" className="tm-icon-btn tm-drawer-delete" onClick={() => setConfirmDelete(true)} aria-label="Delete task" title="Delete task"><Trash2 size={15} /></button>
           <button type="button" className="tm-icon-btn" onClick={() => { flushNotes(); onClose(); }} aria-label="Close task"><X size={16} /></button>
         </header>
         <div className="tm-drawer-body">
@@ -92,37 +100,31 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
             <div className="tm-drawer-title-row">
               <CheckCircle done={done} label={done ? "Mark incomplete" : "Mark complete"} onToggle={() => taskActions.toggleDone(task.id)}
                 locked={blocked} lockedHint={blockedHint} />
-              <input id="tm-drawer-title" className="tm-title-input" value={title} maxLength={MAX_TITLE_LENGTH} aria-label="Task title"
+              <textarea ref={titleRef} id="tm-drawer-title" className="tm-title-input" rows={1} value={title} maxLength={MAX_TITLE_LENGTH} aria-label="Task title"
                 onChange={(e) => setTitle(e.target.value)} onBlur={commitTitle}
-                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setTitle(task.title); e.currentTarget.blur(); e.stopPropagation(); } }} />
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { setTitle(task.title); e.currentTarget.blur(); e.stopPropagation(); } }} />
             </div>
-            {blocked && (
-              <p className="tm-blocker-chip" role="status">
-                <Lock size={11} strokeWidth={2.4} />
-                <span>Waits for</span>
-                {blockers.map((b, i) => (
-                  <React.Fragment key={b.id}>
-                    {i > 0 && <span aria-hidden="true">,</span>}
-                    <button type="button" className="tm-blocker-jump" title={`Open ${b.title}`} onClick={() => onOpenTask?.(b.id)}>{shortTitle(b.title, 28)}</button>
-                  </React.Fragment>
-                ))}
-              </p>
-            )}
           </div>
           {task.linkedCanvas && <div className="tm-drawer-link"><CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} /></div>}
 
-          <section className="tm-focus" aria-label="Timer">
-            {!done && (
+          {blocked && (
+            <p className="tm-blocked-line" role="status">
+              <Lock size={14} />
+              <span>Can start after {blockers.map((b, i) => (
+                <React.Fragment key={b.id}>{i > 0 && ", "}<button type="button" title={`Open ${b.title}`} onClick={() => onOpenTask?.(b.id)}>{shortTitle(b.title, 40)}</button></React.Fragment>
+              ))}</span>
+            </p>
+          )}
+          {!done && !blocked && <section className="tm-focus" aria-label="Timer">
               <div className="tm-focus-row">
-                <button type="button" className={`tm-focus-go${running ? " is-running" : ""}${blocked ? " is-blocked" : ""}`} aria-disabled={blocked || undefined} title={blockedHint || undefined}
+                <button type="button" className={`tm-focus-go${running ? " is-running" : ""}`}
                   onClick={() => taskActions.toggleTimer(task.id)}>
-                  {running ? "Pause" : blocked ? "Waits for another task" : started ? "Continue" : timer.mode === "Pomodoro" ? `Focus for ${timer.pomodoroMinutes} minutes` : "Start the stopwatch"}
+                  {running ? "Pause" : started ? "Continue" : timer.mode === "Pomodoro" ? `Focus for ${timer.pomodoroMinutes} minutes` : "Start the stopwatch"}
                 </button>
                 {(running || started) && <button type="button" className="tm-icon-btn" aria-label="Reset timer" title="Start again from the full time" onClick={() => taskActions.resetTimer()}><RotateCcw size={15} /></button>}
               </div>
-            )}
-            {!done && <TimerLength timer={timer} disabled={otherTimerBusy} />}
-          </section>
+            <TimerLength timer={timer} disabled={otherTimerBusy} />
+          </section>}
 
           <div className="tm-props">
             <PropPopover caption="Status" value={task.status} onPick={(s) => taskActions.setStatus(task.id, s)}
@@ -201,17 +203,13 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
             </section>
           )}
         </div>
-        <footer className="tm-drawer-foot">
-          {confirmDelete ? (
-            <>
-              <span className="tm-confirm-text">Delete this task?</span>
-              <button type="button" className="tm-btn" onClick={() => setConfirmDelete(false)}>Cancel</button>
-              <button type="button" className="tm-btn is-danger" onClick={() => { taskActions.deleteTask(task.id); onClose(); }}>Delete</button>
-            </>
-          ) : (
-            <button type="button" className="tm-btn is-danger-ghost" onClick={() => setConfirmDelete(true)}><Trash2 size={14} /> Delete task</button>
-          )}
-        </footer>
+        {confirmDelete && (
+          <footer className="tm-drawer-foot">
+            <span className="tm-confirm-text">Delete this task?</span>
+            <button type="button" className="tm-btn" onClick={() => setConfirmDelete(false)}>Cancel</button>
+            <button type="button" className="tm-btn is-danger" autoFocus onClick={() => { taskActions.deleteTask(task.id); onClose(); }}>Delete</button>
+          </footer>
+        )}
       </aside>
     </PortalLayer>
   );
