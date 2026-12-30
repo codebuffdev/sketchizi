@@ -13,7 +13,7 @@
   padding: max(8px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 8px max(24px, env(safe-area-inset-left));
   background: var(--t-page); border-bottom: 1px solid var(--t-line);
 }
-.templates-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 9px; background: transparent; }
+.templates-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px 0 8px; border: 0; border-radius: 9px; background: transparent; white-space: nowrap; }
 .templates-back:hover { background: var(--t-hover); }
 .templates-top h1 { margin: 0; font-size: 16px; font-weight: 600; }
 .templates-search { display: flex; justify-self: end; justify-content: flex-end; gap: 10px; width: 100%; }

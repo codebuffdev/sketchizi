@@ -33,7 +33,7 @@ function TemplateCard({ template, dark, busy, disabled, onChoose }) {
 }
 
 /** All templates, each with a picture of what it draws. One click opens it. `here`: what a drawing that is open is called, "" when there is none. */
-export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = false, here = "" }) {
+export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = false, here = "", backTo = "Back" }) {
   const templates = useMemo(() => listTemplates(), []);
   const [group, setGroup] = useState("all");
   const [query, setQuery] = useState("");
@@ -54,7 +54,7 @@ export default function CreateDesignScreen({ onCreate, onClose, isDarkTheme = fa
       <header className="templates-top">
         <button type="button" className="templates-back" onClick={onClose}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
-          <span>Back</span>
+          <span>{backTo}</span>
         </button>
         <h1 id="templates-title">Templates</h1>
         <div className="templates-search">

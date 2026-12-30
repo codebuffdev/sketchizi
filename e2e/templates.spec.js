@@ -164,3 +164,31 @@ test("on a phone nothing is wider than the screen", async ({ page }) => {
   expect(painted).toEqual(Array(TOTAL).fill(true));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tpl-new-phone.png` });
 });
+
+test("a new canvas: Back and Escape return from the templates to the cards, with the background kept", async ({ page }) => {
+  await openCanvas(page);
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-menu").getByRole("menuitem", { name: /Infinity/ }).click();
+  const cards = page.locator(".ncc"), background = page.getByRole("group", { name: "Background" });
+  await background.getByRole("button", { name: "Grid" }).click();
+  await page.getByLabel("Snap to grid").check();
+  const back = page.getByRole("button", { name: "Back to “What are you drawing?”" });
+  for (const goBack of [() => back.click(), () => page.keyboard.press("Escape")]) {
+    await page.getByRole("button", { name: "Browse all templates" }).click();
+    await expect(screen(page)).toBeVisible();
+    await expect(cards).toBeHidden();
+    await goBack();
+    await expect(screen(page)).toHaveCount(0);
+    await expect(cards).toBeVisible();
+    await expect(background.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByLabel("Snap to grid")).toBeChecked();
+  }
+  // Only a template that is chosen takes the cards away, and the background stays.
+  await page.getByRole("button", { name: "Browse all templates" }).click();
+  await screen(page).locator(".templates-card").first().click();
+  await expect(screen(page)).toHaveCount(0);
+  await expect(cards).toHaveCount(0);
+  // The drawing has the templates' plain Back.
+  await openTemplates(page);
+  await expect(screen(page).getByRole("button", { name: "Back", exact: true })).toBeVisible();
+});

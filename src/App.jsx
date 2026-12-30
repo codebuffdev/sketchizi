@@ -2602,7 +2602,7 @@ function App() {
         </aside>
       </div>
 
-      {gridSetupTab && gridSetupInitialRef.current && !isZenMode && !designStudioOpen && (
+      {gridSetupTab && gridSetupInitialRef.current && !isZenMode && (
         <NewCanvasCards
           key={gridSetupTab.id}
           api={apiRef.current}
@@ -2613,6 +2613,7 @@ function App() {
           onDone={confirmGridSetup}
           onTemplate={({ template, name }) => openTemplate({ id: template, name })}
           onBrowse={() => setDesignStudioOpen(true)}
+          away={designStudioOpen}
         />
       )}
 
@@ -2853,6 +2854,7 @@ function App() {
           isDarkTheme={isDarkTheme}
           onClose={() => setDesignStudioOpen(false)}
           onCreate={openTemplate}
+          backTo={oneBar && gridSetupTab && !isZenMode ? "Back to “What are you drawing?”" : "Back"}
           here={isDrawingInPage ? "This drawing" : !startupChooserOpen && isDrawingTab(canvasTabs.find((tab) => tab.id === activeCanvasId)) && apiRef.current?.getSceneElements?.().length ? "This canvas" : ""}
         />
       )}

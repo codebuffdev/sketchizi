@@ -1,5 +1,6 @@
 /* "What are you drawing?" on a new canvas (NewCanvasCards.jsx). Only the cards take the pointer: the tools and the canvas work beside them. */
 .ncc-layer { position: fixed; z-index: 1750; inset: var(--page-top, 0px) 0 0 var(--safe-left, 0px); display: grid; place-items: center; box-sizing: border-box; padding: 24px 24px 76px 84px; overflow: auto; pointer-events: none; }
+.ncc-layer[hidden] { display: none; }
 .app.ai-ask-open .ncc-layer { right: var(--ai-ask-panel-width, 0px); }
 .ncc {
   --ncc-ink: #14181f; --ncc-muted: #4d5663; --ncc-line: #d9dde3; --ncc-card: #fff; --ncc-plate: #f6f7f9; --ncc-on: #dde2ea; --ncc-violet: #7c5cd6; --ncc-amber: #a36f00; --ncc-green: #11805a;

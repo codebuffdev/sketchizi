@@ -16,8 +16,9 @@ const BACKGROUNDS = [["dots", "Dots"], ["normal", "Grid"], ["blank", "Plain"]];
 /**
  * Lies on a new, empty canvas until something is chosen or drawn. It takes no focus and covers no control, so every
  * tool and shortcut works at once. The background is tried out live and kept.
+ * `away`: the templates are open on top. The cards wait, with what was chosen on them, and are there again after Back.
  */
-export default function NewCanvasCards({ api, initialStyle, initialEnabled, initialSnap, onPreview, onDone, onTemplate, onBrowse }) {
+export default function NewCanvasCards({ api, initialStyle, initialEnabled, initialSnap, onPreview, onDone, onTemplate, onBrowse, away = false }) {
   const [background, setBackground] = useState(initialEnabled ? initialStyle : "blank");
   const [snap, setSnap] = useState(Boolean(initialSnap));
   const [busy, setBusy] = useState(null);
@@ -25,10 +26,12 @@ export default function NewCanvasCards({ api, initialStyle, initialEnabled, init
   const leave = () => onDone?.({ ...toGrid(background), snap });
   const leaveRef = useRef(leave);
   leaveRef.current = leave;
+  const awayRef = useRef(away);
+  awayRef.current = away;
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || awayRef.current) return;
       if (document.querySelector('.app.native-menu-open, [aria-modal="true"], [role="menu"]')) return; // that closes first
       event.preventDefault();
       event.stopPropagation();
@@ -57,7 +60,7 @@ export default function NewCanvasCards({ api, initialStyle, initialEnabled, init
   };
 
   return (
-    <div className="ncc-layer">
+    <div className="ncc-layer" hidden={away}>
       <section className="ncc" aria-labelledby="ncc-title">
         <h2 id="ncc-title">What are you drawing?</h2>
         <div className="ncc-cards">
@@ -74,7 +77,7 @@ export default function NewCanvasCards({ api, initialStyle, initialEnabled, init
             {BACKGROUNDS.map(([value, label]) => <button key={value} type="button" aria-pressed={background === value} onClick={() => { setBackground(value); onPreview?.(toGrid(value)); }}>{label}</button>)}
           </div>
           <label className="ncc-snap"><input type="checkbox" checked={snap} onChange={(event) => setSnap(event.target.checked)} />Snap to grid</label>
-          <button type="button" className="ncc-link" onClick={() => { leave(); onBrowse?.(); }}>Browse all templates</button>
+          <button type="button" className="ncc-link" onClick={onBrowse}>Browse all templates</button>
         </div>
         <p className="ncc-soft">Or pick a tool and draw. These cards leave as soon as you do.</p>
       </section>

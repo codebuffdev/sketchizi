@@ -26,7 +26,7 @@ test('the View panel has every pattern; a new canvas asks what is drawn, with th
   for (const name of ["Blank canvas", "Process flow", "Database / ERD", "System architecture", "Dots", "Grid", "Plain"]) assert.ok(dialog.includes(`"${name}"`), name);
   for (const id of dialog.match(/(?<=template: ")[^"]+/g)) assert.ok(read("../src/features/design/templates/templateList.js").includes(`row("${id}"`), id);
   assert.match(dialog, /Snap to grid/);
-  assert.match(dialog, /leave\(\); onBrowse\?\.\(\);[\s\S]{0,60}Browse all templates/);
+  assert.match(dialog, /onClick=\{onBrowse\}>Browse all templates/);
 });
 
 test('new Infinity tabs ask for a grid, file-opening tabs do not', () => {
