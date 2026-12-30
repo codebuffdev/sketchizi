@@ -120,7 +120,7 @@
 /* Undo and redo are for fingers: with a mouse there is a keyboard, and Ctrl+Z. */
 .ob-history { display: contents; }
 @media (hover: hover) and (pointer: fine) { .ob-history { display: none; } }
-.ob-view-bar i { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--dd-line); }
+:is(.ob-view-bar, .ob-history) > i { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--dd-line); }
 .ob-view-bar .ob-button { gap: 7px; padding: 0 10px; border-radius: 7px; }
 .ob-view-bar :is(.ob-icon, .ob-view) { width: 32px; padding: 0; }
 .ob-view-bar .ob-icon[aria-pressed="true"] { background: var(--ob-on); }

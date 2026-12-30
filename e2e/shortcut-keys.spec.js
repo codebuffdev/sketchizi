@@ -95,8 +95,8 @@ test("everywhere, view and panels", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.keyboard.press("r");
   await drag(page, [500, 300], [700, 420]);
-  const undo = page.locator(".ob-view-bar").getByRole("button", { name: "Undo" });
-  const redo = page.locator(".ob-view-bar").getByRole("button", { name: "Redo" });
+  const undo = page.locator(".ob-view-bar").getByRole("button", { name: "Undo", includeHidden: true });
+  const redo = page.locator(".ob-view-bar").getByRole("button", { name: "Redo", includeHidden: true });
   const shape = () => page.locator(".sk-options-dock, .sketchizi-tool-options-dock.is-open").count();
   expect(await shape()).toBeGreaterThan(0);
   await page.keyboard.press("Shift+P");
