@@ -43,6 +43,8 @@ test("icons from the library are joined like boxes, and the arrow comes out unde
   await expect(page.locator(".icon-lib")).toBeVisible();
   for (const name of ["Database", "Server"]) {
     await page.getByLabel("Search icons").fill(name);
+    // The packs arrive a moment after the library first opens; until then only the built-in parts are listed.
+    await expect(page.locator(".icon-lib-heading h3").first()).toHaveText("Basic");
     await page.getByRole("button", { name: `Add ${name} to canvas`, exact: true }).first().click();
     await page.waitForTimeout(500);
   }
