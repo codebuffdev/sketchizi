@@ -35,7 +35,8 @@ function WeekTask({ task, blockers, focused, dragging, now, onFocus, onOpen, onT
       onDragEnd={() => onDrag(null)}>
       <CheckCircle done={done} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => { onTicked(task); taskActions.toggleDone(task.id); }}
         locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} hint={`${name} priority`} />
-      <button type="button" className="tm-week-title" onClick={() => { onFocus(task.id); onOpen(task.id); }}>{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</button>
+      <button type="button" className="tm-week-title" onClick={() => { onFocus(task.id); onOpen(task.id); }}>{task.title}</button>
+      {task.priority < 2 && <span className="tm-sr">{name.toLowerCase()} priority</span>}
       {task.timeSlot && <time>{task.timeSlot}</time>}
       {isLate(task, now) && <button type="button" className="tm-week-today" aria-label={`Move ${task.title} to today`} onClick={() => taskActions.setDueDate(task.id, localDateString(now))}>→ Today</button>}
       {(!blockers.length || running) && <FocusButton task={task} />}

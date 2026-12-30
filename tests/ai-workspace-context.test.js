@@ -65,7 +65,7 @@ test("the Todo tab sends tasks and what blocks them", () => {
     edges: [{ id: "e", from: "1", to: "2" }],
   } });
   assertAccepted(context);
-  assert.match(all(context), /Task: Build\nStatus: To Do\. Priority: P0 \(Urgent\)\.\nDue: 2026-01-02/);
+  assert.match(all(context), /Task: Build\nStatus: To do\. Priority: P0 \(Urgent\)\.\nDue: 2026-01-02/);
   assert.match(all(context), /\[x\] Sketch/);
   assert.equal(context.elements.at(-1).connector.targetElementId, "task:2");
 });

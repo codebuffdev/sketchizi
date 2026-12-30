@@ -103,7 +103,7 @@ test("a phone keeps the round timer, and it offers the break", async ({ page }) 
 
 test("Board, Week and Graph say what waits, and start the timer like the List", async ({ page }) => {
   await open(page, [{ id: "x", from: "a", to: "d" }]);
-  const view = (name) => page.locator(".tm-seg").getByRole("button", { name }).click();
+  const view = (name) => page.locator(".tm-seg").getByRole("tab", { name }).click();
   await view("Board");
   const cards = page.locator(".tm-column").first().locator(".tm-card-title");
   await expect(cards).toHaveText([/^Answer the bank/, /^Plan the launch/, /^Test the form/, /^Holiday photos/, /^Release notes/]);

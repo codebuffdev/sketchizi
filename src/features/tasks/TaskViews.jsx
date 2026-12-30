@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel } from "./TaskParts.jsx";
 import FocusButton from "./FocusButton.jsx";
-import { boardColumns, isLate } from "./weekModel.js";
+import { isLate } from "./weekModel.js";
 import {
   GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
 } from "./taskModel.js";
