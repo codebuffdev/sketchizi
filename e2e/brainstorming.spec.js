@@ -71,15 +71,6 @@ test("a new card: type its idea, Enter goes to the details", async ({ page }) =>
   await expect(page.locator(".tb-card-body")).toHaveText("the details");
 });
 
-test("on a phone the start fits the screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openBoard(page);
-  const at = await page.locator(".tb-empty").boundingBox();
-  expect(at.x).toBeGreaterThanOrEqual(0);
-  expect(at.x + at.width).toBeLessThanOrEqual(390);
-  await shoot(page, "bs-phone");
-});
-
 for (const width of [2000, 1440, 1200, 960]) {
   test(`the start stays clear of the dock and of an open panel (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
@@ -173,7 +164,7 @@ test("every framework opens whole on the screen, and the lists show them", async
   }
 });
 
-for (const [name, size] of [["computer", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+for (const [name, size] of [["computer", { width: 1440, height: 900 }]]) { // phones: phone.spec.js
   test(`the docks light only the tool in hand and fit the screen (${name})`, async ({ page }) => {
     await page.setViewportSize(size);
     await openBoard(page);
@@ -227,7 +218,7 @@ test("the dock, undo and zoom, the pen bar and the focus button never cover each
   const panel = page.getByRole("button", { name: "Brain dump", exact: true });
   if (await panel.getAttribute("aria-expanded") === "true") await panel.click();
   await page.getByRole("button", { name: "Draw", exact: true }).click();
-  for (const width of [1440, 1141, 1100, 1001, 1000, 921, 900, 821, 800, 700, 640, 390]) {
+  for (const width of [1440, 1141, 1100, 1001, 1000, 921, 900, 821, 800, 768]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(250);
     const boxes = await page.evaluate(() => [".tb-dock", ".tb-zoom", ".tb-root .ob-view-bar", ".is-board", ".tb-sketch-options", ".sk-hud-dock"].map((sel) => ({ sel, el: document.querySelector(sel) })).filter(({ el }) => el?.getClientRects().length).map(({ sel, el }) => ({ sel, ...el.getBoundingClientRect().toJSON() })));

@@ -18,7 +18,7 @@ test("tools and search stay grouped in the header actions, with theme and AI Ask
   // Sign-in leads the header; AI Ask is a floating global control after it (theme lives in the hamburger menu).
   const signIn = source.indexOf("<AuthenticationControl");
   assert.ok(signIn >= 0 && signIn < actionsStart);
-  const aiAsk = source.indexOf('<div className="desktop-app-global-ai-control">{children}</div>');
+  const aiAsk = source.lastIndexOf('<div className="desktop-app-global-ai-control">{children}</div>');
   assert.ok(aiAsk > actionsEnd);
 });
 

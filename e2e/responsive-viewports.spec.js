@@ -78,6 +78,7 @@ for (const vp of VIEWPORTS) {
 
     if (vp.touch) {
       test("the tools are open, big enough to tap, and one tap arms one", async ({ page }) => {
+        test.skip(vp.width < 768, "a phone has its own row of tools: phone.spec.js");
         await openCanvas(page);
         const dock = page.locator(".sketchizi-tool-sidebar").first();
         await expect(dock).toHaveClass(/is-expanded/, { timeout: 20_000 });

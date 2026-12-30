@@ -9,7 +9,7 @@ const zen = async (page) => { await page.keyboard.press("Alt+z"); await expect(p
 /** How far the first thing that can be seen of the page is below the tabs. */
 const room = (page) => page.evaluate(() => document.querySelector(".mdt-body, .mdt-scroll, .mdt-paper").getBoundingClientRect().top - document.querySelector(".canvas-tab-item").getBoundingClientRect().bottom);
 
-for (const [width, height] of [[1600, 900], [1000, 700], [390, 844]]) {
+for (const [width, height] of [[1600, 900], [1000, 700]]) {
   test(`a notebook in zen mode starts below the tabs (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/?editor=1");
@@ -38,7 +38,7 @@ for (const mode of ["infinity", "thinking", "network", "system-design"]) {
   });
 }
 
-for (const [style, width] of [["bar", 1280], ["button", 1280], ["side", 1280], ["bar", 390]]) {
+for (const [style, width] of [["bar", 1280], ["button", 1280], ["side", 1280]]) {
   test(`a notebook in zen mode shows only its own tab, in the middle, without "Check with AI": ${style} ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.addInitScript((value) => localStorage.setItem("sketchizi.tabs.style", value), style);

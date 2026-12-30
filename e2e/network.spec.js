@@ -112,18 +112,6 @@ test("tools: every tool has a name, and the problems can be hidden and brought b
   await expect(tab.locator(".nl-result")).toContainText("Undo brings your network back");
 });
 
-test("on a phone everything stays inside the screen", async ({ page }) => {
-  const tab = await openNetwork(page);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await tab.getByRole("button", { name: /^Home/ }).click();
-  await machine(tab, "Home-Router").click();
-  for (const selector of [".nl-bar", ".nl-chosen", ".nl-palette", ".nl-corner"]) {
-    const box = await tab.locator(selector).boundingBox();
-    expect(box.x, selector).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, selector).toBeLessThanOrEqual(390);
-  }
-});
-
 test("a panel moves the network aside instead of covering it, and closing it brings the view back", async ({ page }) => {
   const tab = await openNetwork(page), world = () => tab.locator(".nl-world").evaluate((element) => element.style.transform);
   await tab.getByRole("button", { name: /^Office and branch/ }).click();

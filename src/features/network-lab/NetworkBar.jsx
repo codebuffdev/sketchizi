@@ -1,38 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useDismiss } from "../system-design/useDismiss.js";
-import { EXAMPLES } from "./networkExamples.js";
+import { useEffect, useState } from "react";
 import NetIcon from "./NetworkIcons.jsx";
-import { NetworkPreview } from "./NetworkStart.jsx";
-
-/** The bar at the top: Examples, Test connection, and Tools with everything else. */
-export default function NetworkBar({ empty, testing, onTest, onExample, tools }) {
-  const [menu, setMenu] = useState(null); // "examples" | "tools" | null
-  const ref = useRef(null);
-  const close = useCallback(() => setMenu(null), []);
-  useDismiss(ref, Boolean(menu), close);
-  const run = (action) => { close(); action(); };
-  const opener = (name, icon, label) => <button type="button" className={menu === name ? "is-on" : ""} aria-haspopup="menu" aria-expanded={menu === name} onClick={() => setMenu(menu === name ? null : name)}><NetIcon name={icon} size={17} /><span>{label}</span></button>;
-  return (
-    <div ref={ref} className="nl-bar" role="toolbar" aria-label="Network">
-      {opener("examples", "examples", "Examples")}
-      <hr />
-      <button type="button" className={testing ? "is-on" : ""} aria-pressed={testing} disabled={empty} title="Send a ping, or open a web page (P)" onClick={() => run(onTest)}><NetIcon name={testing ? "close" : "ping"} size={17} /><span>{testing ? "Stop testing" : "Test connection"}</span></button>
-      <hr />
-      {opener("tools", "tools", "Tools")}
-      {menu === "examples" && (
-        <div className="nl-menu is-examples" role="menu" aria-label="Examples">
-          {!empty && <p>An example takes the place of what is here. Undo brings it back.</p>}
-          {EXAMPLES.map((example) => <button key={example.id} type="button" role="menuitem" onClick={() => run(() => onExample(example))}><NetworkPreview example={example} /><span><strong>{example.name}</strong><small>{example.about}</small></span></button>)}
-        </div>
-      )}
-      {menu === "tools" && (
-        <div className="nl-menu is-tools" role="menu" aria-label="Tools">
-          {tools.map((tool, index) => (tool ? <button key={tool.name} type="button" role={tool.on === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={tool.on} disabled={tool.disabled} title={tool.title} onClick={() => run(tool.run)}><NetIcon name={tool.icon} size={17} /><span>{tool.name}</span>{tool.on !== undefined && <b>{tool.on ? "on" : "off"}</b>}{tool.count > 0 && <b className={tool.serious ? "is-bad" : ""}>{tool.count}</b>}</button> : <hr key={`line-${index}`} />))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** What is wrong, one sentence at a time, with the button that solves it. */
 export function NetworkAdvice({ items, onFix, onShow, onSetUp, onHide }) {

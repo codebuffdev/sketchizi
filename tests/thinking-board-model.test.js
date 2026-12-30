@@ -298,7 +298,8 @@ test("thinking board top bar keeps only the tools; status cluster lives at the b
   assert.doesNotMatch(header, /tb-open-chip|tb-sync|Brain dump/);
   assert.match(jsx, /<div className="tb-status"[^>]*>[\s\S]*tb-open-chip/);
   // The Brain dump toggle lives in the bottom tool dock, after the status cluster.
-  assert.match(jsx, /<div ref=\{dockRef\} className=\{`tb-dock[\s\S]*name="Brain dump"/);
+  assert.match(jsx, /<div ref=\{dockRef\} className="tb-dock[\s\S]*name="Brain dump"/);
+  assert.match(jsx, /label: "Brain dump"/); // on a phone it is under Board tools
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.tb-status \{[^}]*bottom: 16px; right: var\(--tb-right\)/);
   assert.match(css, /\.tb-drawer \{[^}]*top: calc\(var\(--tb-top\) \+ 48px\)[^}]*max-height: calc\(100% - var\(--tb-top\) - 48px - 72px\)/);
@@ -367,7 +368,6 @@ test("the Focus (Zen) pill is available on Thinking Board tabs, without the Map 
   assert.doesNotMatch(app, /!isTodoTabActive && !isThinkingTabActive && \(\s*<ZenHud/);
   // the board has no Excalidraw viewport, so no Map or Todo pill there
   assert.match(app, /const mapProps = isThinkingTabActive \|\| activeMarkdownTab \|\| isNetworkTabActive \|\| isTodoTabActive \? null : \{/);
-  assert.match(app, /onOpenTodo=\{mapProps && !oneBar \? openTodoTab : null\}/);
   // and the board's status cluster stays clear of the fixed Focus pill
   const css = read("src/features/thinking/thinking.css");
   assert.match(css, /\.app\.is-thinking-active \.tb-status \{ right: calc\(var\(--tb-right\) \+ 48px\); \}/);

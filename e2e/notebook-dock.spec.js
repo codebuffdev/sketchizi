@@ -173,12 +173,3 @@ test("focus mode has its few buttons in the dock, in the same place, and the pag
   await expect(page.locator(".app.is-zen-mode")).toHaveCount(0);
   await expect(dock(page).getByRole("button", { name: "Insert" })).toBeVisible();
 });
-
-test("a phone keeps the row of tools", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto("/?editor=1");
-  await page.getByRole("button", { name: "Create new tab" }).click({ timeout: 20_000 });
-  await page.locator(".canvas-tabs-create-option--markdown").click();
-  await expect(page.locator(".mdt-status")).toBeVisible();
-  await expect(dock(page)).toHaveCount(0);
-});

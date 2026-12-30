@@ -6,7 +6,8 @@ import { newSession, runConfig } from "./networkCli.js";
 import { configText, routerJobs, shortAddress } from "./networkConfigText.js";
 import { autoSetup } from "./networkAutoSetup.js";
 import { adviceFor, shortProblem } from "./networkAdvice.js";
-import NetworkBar, { NetworkAdvice, SelectionBar } from "./NetworkBar.jsx";
+import { NetworkAdvice, SelectionBar } from "./NetworkBar.jsx";
+import PhoneNetwork from "./PhoneNetwork.jsx";
 import NetworkStart from "./NetworkStart.jsx";
 import { targetFor } from "./networkNames.js";
 import { labTour } from "./networkTour.js";
@@ -166,7 +167,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     if (!box?.width) return;
     // Below the two rows at the top and above the machines; from 768px up everything that is said stands above the machines.
     const phone = box.width < 700, parts = partsRoom(stageRef.current), right = !phone && withPanel ? PANEL + (parts ? 36 : 80) : phone ? 16 : parts ? 24 : 80, left = parts ? 84 : phone ? 16 : 40;
-    const top = parts ? 28 : phone ? 170 : 162, bottom = (parts ? parts + 60 : phone ? (withPanel ? box.height * 0.5 : 130) : 92) + (parts ? Math.max(0, below - 60) : below);
+    const top = parts ? 28 : phone ? 24 : 162, bottom = (parts ? parts + 60 : phone ? (withPanel ? box.height * 0.5 : 180) : 92) + (parts ? Math.max(0, below - 60) : below);
     const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
     if (!around) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
     const { x: x1, y: y1 } = around, x2 = x1 + around.width, y2 = y1 + around.height;
@@ -651,6 +652,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     for (const type of ["copy", "cut", "paste"]) window.addEventListener(type, guard, true);
     return () => { for (const type of ["copy", "cut", "paste"]) window.removeEventListener(type, guard, true); };
   }, [active]);
+  const putDown = () => { setCable(null); setPulled(null); setPinging(null); setDrawing(false); };
   const togglePing = () => {
     setResult(null);
     if (pinging) { setPinging(null); return; }
@@ -763,49 +765,37 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
       {pulled?.check && !pulled.check.ok && !pulled.back && <p className="nl-refusal" style={{ left: pulled.x * view.zoom + view.x, top: pulled.y * view.zoom + view.y }}>{pulled.check.reason}</p>}
 
       {starting && <NetworkStart onBlank={() => { blankTabs.add(tabId); setBlank(true); }} onOpen={start} />}
-      {isEmptyLab(lab) && blank && !draft && !drawing && <p className="nl-empty">Click a machine below, or drag it here. Then pull a cable from its edge to another machine.</p>}
+      {isEmptyLab(lab) && blank && !draft && !drawing && <p className="nl-empty">{oneBar ? "Click a machine below, or drag it here." : "Tap Add and choose a machine."} Then pull a cable from its edge to another machine.</p>}
 
-      <div ref={dockRef} className={`nl-palette${oneBar ? " is-parts" : ""}`} role="toolbar" aria-label="Machines">
+      {oneBar && <div ref={dockRef} className="nl-palette is-parts" role="toolbar" aria-label="Machines">
         {Object.entries(KINDS).map(([kind, { label }]) => <button key={kind} type="button" className={`ob-part is-${kind}`} title={`Add a ${label}`.replace("a Internet", "the Internet")} onPointerDown={(event) => onPaletteDown(event, kind)} onClick={() => { if (!skipClick.current) place(kind); }}><NetIcon name={kind} size={20} /><span>{label}</span></button>)}
         <hr />
         <button type="button" aria-pressed={Boolean(cable)} className={`ob-part${cable ? " is-on" : ""}`} title="Cable (C)" onClick={() => { setCable(cable ? null : "auto"); setPulled(null); setPinging(null); setDrawing(false); }}><NetIcon name="cable" size={20} /><span>Cable</span></button>
-        {oneBar ? <>
-          <hr />
-          <button type="button" className={`ob-test${pinging ? " is-on" : ""}`} aria-pressed={Boolean(pinging)} disabled={!lab.devices.length} title="Send a ping, or open a web page (P)" onClick={togglePing}><NetIcon name={pinging ? "close" : "ping"} size={16} />{pinging ? "Stop" : "Test connection"}</button>
-        </> : <>
-          <button type="button" aria-pressed={drawing} className={drawing ? "is-on" : ""} title={selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office"} onPointerDown={(event) => onPaletteDown(event, "area")} onClick={() => { if (!skipClick.current) takeArea(); }}><NetIcon name="area" size={20} /><span>Area</span></button>
-          <button type="button" title="Note" onPointerDown={(event) => onPaletteDown(event, "note")} onClick={() => { if (!skipClick.current) takeNote(); }}><NetIcon name="note" size={20} /><span>Note</span></button>
-        </>}
-      </div>
+        <hr />
+        <button type="button" className={`ob-test${pinging ? " is-on" : ""}`} aria-pressed={Boolean(pinging)} disabled={!lab.devices.length} title="Send a ping, or open a web page (P)" onClick={togglePing}><NetIcon name={pinging ? "close" : "ping"} size={16} />{pinging ? "Stop" : "Test connection"}</button>
+      </div>}
       {oneBar && !tour && <>
         <BoardDock label="Drawing tools" isDark={isDarkTheme} more={[{ label: "Tools", items: tools.filter(Boolean).map(({ name, ...tool }) => ({ ...tool, label: name, icon: <NetIcon name={tool.icon} size={18} /> })) }, { label: "Examples", items: EXAMPLES.map((example) => ({ label: example.name, note: example.about, run: () => start(example) })) }]} tools={[
-          { id: "select", label: "Select", title: "Select (Esc)", icon: "select", on: !drawing && !cable && !pinging, run: () => { setCable(null); setPulled(null); setPinging(null); setDrawing(false); } },
+          { id: "select", label: "Select", title: "Select (Esc)", icon: "select", on: !drawing && !cable && !pinging, run: putDown },
           { id: "area", label: "Area", title: selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office", icon: "frame", on: drawing, onPointerDown: (event) => onPaletteDown(event, "area"), run: () => { if (!skipClick.current) takeArea(); } },
           { id: "note", label: "Note", icon: "sticky-note", on: undefined, onPointerDown: (event) => onPaletteDown(event, "note"), run: () => { if (!skipClick.current) takeNote(); } },
         ]} />
         <FrameViewBar percent={Math.round(view.zoom * 100)} onUndo={past.length ? undo : null} onRedo={future.length ? redo : null} onZoomOut={() => zoomTo(view.zoom / 1.2)} onZoomIn={() => zoomTo(view.zoom * 1.2)} onResetZoom={() => zoomTo(1)} onFit={() => fit()}
           panel={(close) => <ViewPanel close={close} onFocus={onToggleZen}><SwitchRow name="Addresses on cables" label="Addresses on cables" note="Beside the ports of routers" on={addresses} onChange={switchAddresses} /></ViewPanel>} />
       </>}
-      {!oneBar && !tour && (!starting || past.length > 0 || future.length > 0) && <div className="nl-corner" role="toolbar" aria-label="Undo and zoom">
-        <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!past.length} onClick={undo}><NetIcon name="undo" size={16} /></button>
-        <button type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}><NetIcon name="redo" size={16} /></button>
-        <hr className="nl-zooming" />
-        <button type="button" className="nl-zooming" aria-label="Zoom out" title="Zoom out (-)" onClick={() => zoomTo(view.zoom / 1.2)}>−</button>
-        <button type="button" className="nl-zooming nl-zoom" title="Back to 100% (0)" onClick={() => zoomTo(1)}>{Math.round(view.zoom * 100)}%</button>
-        <button type="button" className="nl-zooming" aria-label="Zoom in" title="Zoom in (+)" onClick={() => zoomTo(view.zoom * 1.2)}>+</button>
-        <button type="button" aria-label="Show everything" title="Show everything (Shift+1)" onClick={() => fit()}><NetIcon name="fit" size={16} /></button>
-      </div>}
+      {!oneBar && !tour && <PhoneNetwork empty={!lab.devices.length} starting={starting} tools={tools} mode={drawing ? "area" : cable ? "cable" : pinging ? "test" : "select"} onSelect={putDown}
+        onCable={() => { const next = cable ? null : "auto"; putDown(); setCable(next); }} onTest={togglePing} onPlace={place} onArea={takeArea} onNote={takeNote} onExample={start} onUndo={past.length ? undo : null} onRedo={future.length ? redo : null} onFit={() => fit()} />}
       {tour && <NetworkTour steps={tour.steps} onStep={showStep} onClose={endTour} />}
 
       {!tour && !starting && <div className="nl-head">
-        {!oneBar && <NetworkBar empty={!lab.devices.length} testing={Boolean(pinging)} onTest={togglePing} onExample={start} tools={tools} />}
         {drawing ? <div className="nl-row-bar nl-strip"><span>Drag a box around the machines.</span><button type="button" className="nl-btn" onClick={() => setDrawing(false)}>Cancel</button></div>
-          : cable ? <div className="nl-row-bar nl-strip"><span>{holding ? `Now click the machine to connect ${deviceById(lab, holding)?.name} to.` : "Click two machines, or drag from one to the other."}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>
+          : cable ? <div className="nl-row-bar nl-strip"><span>{holding ? `Now ${oneBar ? "click" : "tap"} the machine to connect ${deviceById(lab, holding)?.name} to.` : `${oneBar ? "Click" : "Tap"} two machines, or drag from one to the other.`}</span><Choice label="Kind of cable" value={cable} options={[["auto", "Auto", "The cable that fits"], ["copper", "Copper"], ["fibre", "Fibre"]]} onChange={setCable} /><button type="button" className="nl-btn" onClick={() => { setCable(null); setPulled(null); }}>Done</button></div>
           : pinging && result && !works ? null /* the answer below takes this row; closing it brings the choices back */
           : pinging ? (
             <form className={`nl-row-bar nl-strip${works ? " is-good" : ""}`} onSubmit={(event) => { event.preventDefault(); sendPing(); }}>
+              {!oneBar && !works && <strong>{!pinging.from ? "Tap the first machine." : pinging.to ? "Ready to send." : "Now tap the machine to reach."}</strong>}
               <select className="nl-what" aria-label="What to send" value={pinging.what || "ping"} onChange={(event) => { setPinging({ ...pinging, what: event.target.value }); setResult(null); }}><option value="ping">Ping</option><option value="web">Web page</option></select>
-              <label>from<select value={pinging.from} onChange={(event) => { setPinging({ ...pinging, from: event.target.value }); setResult(null); }}><option value="">click a machine</option>{lab.devices.filter((device) => kindOf(device).role !== "switch").map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</select></label>
+              <label>from<select value={pinging.from} onChange={(event) => { setPinging({ ...pinging, from: event.target.value }); setResult(null); }}><option value="">{oneBar ? "click" : "tap"} a machine</option>{lab.devices.filter((device) => kindOf(device).role !== "switch").map((device) => <option key={device.id} value={device.id}>{device.name}</option>)}</select></label>
               <label>to<input list={`nl-targets-${tabId}`} placeholder="machine, address or name" spellCheck={false} value={deviceById(lab, pinging.to)?.name ?? pinging.to} onChange={(event) => { setPinging({ ...pinging, to: event.target.value }); setResult(null); }} /></label>
               <datalist id={`nl-targets-${tabId}`}>{lab.devices.filter((device) => mainAddress(device)).map((device) => <option key={device.id} value={device.name}>{mainAddress(device)}</option>)}</datalist>
               {works ? <><span className="nl-works" role="status" title={[result.text, ...(result.notes || [])].join("\n")}>It works{result.hops > 1 ? `, ${result.hops} steps on the way` : ""}.</span>{result.sent && <button type="button" className="nl-btn" onClick={() => followIt(result.sent)}>Step by step</button>}</> : <button type="submit" className="nl-btn is-main">Send</button>}

@@ -465,7 +465,8 @@ try {
   const responsive = await makePage({ width: 390, height: 844 });
   await responsive.page.goto(`${baseURL}/?editor=1`, { waitUntil: "networkidle", timeout: 60000 });
   await openStartupCanvas(responsive.page);
-  await openDesignStudio(responsive.page);
+  await responsive.page.getByRole("button", { name: "View and more" }).click(); // a phone has no + menu
+  await responsive.page.getByRole("button", { name: "Templates", exact: true }).click();
   await responsive.page.getByRole("button", { name: "AWS web app" }).waitFor();
   const overflow = await responsive.page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   if (overflow) throw new Error("Creation screen has horizontal overflow at 390px viewport width.");
@@ -509,7 +510,12 @@ try {
   };
   await verifyAuthDialogCentered(authLayout.page);
   console.log("PASS: sign-in dialog is centered over the desktop canvas.");
+  // A phone has the account on Home.
+  await authLayout.page.getByRole("button", { name: "Close sign-in dialog" }).click();
   await authLayout.page.setViewportSize({ width: 390, height: 740 });
+  await authLayout.page.getByRole("button", { name: "Home", exact: true }).click();
+  await authLayout.page.locator(".ph-home-top").getByRole("button", { name: "Sign in", exact: true }).click();
+  await authLayout.page.getByRole("dialog", { name: "Sign in to Sketchizi" }).waitFor();
   await verifyAuthDialogCentered(authLayout.page, { requireViewportCenter: false });
   console.log("PASS: sign-in dialog remains portalled and fully visible at phone width.");
   await authLayout.page.getByRole("button", { name: "Close sign-in dialog" }).click();

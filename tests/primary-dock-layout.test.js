@@ -28,9 +28,9 @@ test("primary dock preserves native, custom and image tool activation; Todo/Buck
   }
   assert.match(component, /sketchizi:activate-tool/);
   assert.match(component, /toolbar-image/);
-  // Todo List is a workspace action: it moved out of the tool dock into the bottom-right HUD (next to Map).
+  // Todo List is a workspace action, not a tool: it is in the menu and under +, and on a phone it is the Tasks page.
   assert.ok(!ALL_CHILDREN.some((child) => child.id === "todo"));
-  assert.match(await readFile(new URL("../src/components/app/ZenHud.jsx", import.meta.url), "utf8"), /aria-label="Todo List"/);
+  assert.match(await readFile(new URL("../src/components/app/phone/PhoneHome.jsx", import.meta.url), "utf8"), /"tasks", "Tasks"/);
 });
 
 test("primary dock exposes keyboard hints only for supported, non-colliding shortcuts", () => {

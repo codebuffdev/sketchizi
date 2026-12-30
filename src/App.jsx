@@ -133,6 +133,7 @@ const ExportStudioModal = lazy(() => import("./components/app/ExportStudioModal"
 import AiAskPanel from "./features/ai/AiAskPanel.jsx";
 import { BROWSER_FILES_ICON, CLOUD_ICON, getTabCloudMeta } from "./features/workspace/tabCloudState.js";
 import ZenHud from "./components/app/ZenHud.jsx";
+import PhoneHome from "./components/app/phone/PhoneHome.jsx";
 import { AppearanceContext } from "./features/navigation/appearanceContext.js";
 import ViewBar from "./components/app/ViewBar.jsx";
 import { useOneBar } from "./features/hud/useOneBar.js";
@@ -170,6 +171,7 @@ import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after ever
 import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
 import "./styles/one-bar.css"; // the top bar and the view bar (from 768px up)
 import "./styles/drawing-dock.css"; // drawing tools + options bar (the only sheet that styles them)
+import "./styles/phone.css";
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import
 
 /** What draws the studios' diagrams, with its product logos: loaded when the first one is made. The text is measured, so its font too. */
@@ -1953,7 +1955,33 @@ function App() {
 
   // The startup chooser and full-screen design catalog are canvas-free
   // surfaces even while an existing canvas remains mounted underneath them.
+  // Phones have a first page with a bar of its own, also while tabs are open: `phonePage` names what it shows.
+  const [phonePage, setPhonePage] = useState(null);
+  useEffect(() => { setPhonePage(null); }, [activeCanvasId, activeWorkspaceTabId]); // a file was opened or made
+  // Opening the app on a phone with nothing drawn yet starts there; someone with work open goes back to it.
+  const phoneStartedRef = useRef(false);
+  const [unusedTabId, setUnusedTabId] = useState(null); // the blank canvas a new visitor has: not a file yet, and the first Infinity canvas
+  useEffect(() => {
+    if (phoneStartedRef.current || !sketchReady || !apiReady || !canvasTabsReady || !canvasTabs.length) return;
+    phoneStartedRef.current = true;
+    const drawn = [...(savedSketch?.elements || []), ...(apiRef.current?.getSceneElements?.() || [])].some((element) => element && !element.isDeleted);
+    const onlyTab = canvasTabs.length === 1 && ["canvas", "infinity"].includes(getWorkspaceTabMode(canvasTabs[0]));
+    const link = window.location.hash.length > 1 || [...new URLSearchParams(window.location.search).keys()].some((key) => key !== "editor" && !key.startsWith("utm_"));
+    if (!oneBar && onlyTab && !drawn && !link && !cloudDiagramId && collaborationCanEdit) { setUnusedTabId(canvasTabs[0].id); setPhonePage("home"); }
+  }, [sketchReady, apiReady, canvasTabsReady, canvasTabs, savedSketch, oneBar, cloudDiagramId, collaborationCanEdit, apiRef]);
+  const phoneHomeOpen = !oneBar && Boolean(phonePage || startupChooserOpen);
+  const openTabFromPhone = useCallback((id) => { setPhonePage(null); selectWorkspaceTab(id); }, [selectWorkspaceTab]);
+  const createFromPhone = useCallback((mode) => {
+    if (isDevOpsStudio(mode)) { openDevOpsStudio(mode); return; }
+    const firstCanvas = mode === "infinite" && unusedTabId && activeCanvasIdRef.current === unusedTabId;
+    if (firstCanvas) setUnusedTabId(null);
+    if (firstCanvas || mode !== "infinite" || canvasTabsRef.current.length === 0) { chooseStartupCanvas(mode); setPhonePage(null); return; }
+    startupChoiceMadeRef.current = true;
+    setStartupChooserOpen(false);
+    createCanvasTab();
+  }, [chooseStartupCanvas, createCanvasTab, openDevOpsStudio, canvasTabsRef, activeCanvasIdRef, unusedTabId]);
   const isWelcomeOrDashboardOpen = Boolean(
+    phoneHomeOpen ||
     startupChooserOpen ||
     designStudioOpen ||
     (canvasTabsReady && canvasTabs.length === 0) ||
@@ -2025,6 +2053,7 @@ function App() {
       event.stopImmediatePropagation?.();
     };
     const focusFrame = window.requestAnimationFrame(() => {
+      if (document.querySelector(".ph-home")) return; // touch: nothing to move the focus for
       const surface = getWelcomeSurface();
       surface?.querySelector(focusableSelector)?.focus({ preventScroll: true });
     });
@@ -2194,7 +2223,7 @@ function App() {
     { id: "cloud", label: resolveRemoteTarget().kind === "custom" ? "Postgres" : "Cloud", hint: "Open it on any device", icon: CLOUD_ICON, current: inCloud,
       state: inCloud ? { saved: "Saved", saving: "Saving…", pending: "Unsaved", loading: "Loading…" }[cloudSaveState.state] || "Not saved" : "",
       run: () => { if (inCloud && cloudSaveState.state === "conflict") { window.dispatchEvent(new CustomEvent("sketchizi:show-cloud-conflict")); return; } if (inCloud) showToast("Saving to the cloud…", "info"); saveToCloud(); } },
-    { id: "file", label: "This computer", hint: onDisk ? currentFile.name : getFileSystemSupport().save ? "As a file, where you choose" : "Downloads a file", icon: "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z", current: onDisk, state: onDisk ? (documentDirty ? "Unsaved" : "Saved") : "", run: () => fileActionsRef.current.saveCurrentDrawing?.() },
+    { id: "file", label: oneBar ? "This computer" : "This phone", hint: onDisk ? currentFile.name : getFileSystemSupport().save ? "As a file, where you choose" : "Downloads a file", icon: "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z", current: onDisk, state: onDisk ? (documentDirty ? "Unsaved" : "Saved") : "", run: () => fileActionsRef.current.saveCurrentDrawing?.() },
   ];
   const toggleIconLibrary = () => {
     togglePanel("icon-library");
@@ -2208,7 +2237,7 @@ function App() {
 
   return (
     <AppearanceContext.Provider value={appearance}>
-    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isDrawingInPage ? "is-drawing-in-page" : ""} tabs-${tabStyle.style} ${sideListShown ? (tabStyle.narrow ? "tabs-side-over" : "tabs-side-open") : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
+    <div className={`${isDarkTheme ? "app theme-dark" : "app theme-light"} ${oneBar ? "" : "is-phone"} ${legacyPanelClasses.join(" ")} ${nativeMenuOpen ? "native-menu-open" : ""} ${aiAskOpen ? "ai-ask-open" : ""} ${isZenMode ? "is-zen-mode" : ""} ${startupChooserOpen ? "startup-chooser-active" : ""} ${isThinkingTabActive ? "is-thinking-active" : ""} ${isMarkdownTabActive ? "is-markdown-active" : ""} ${isDrawingInPage ? "is-drawing-in-page" : ""} tabs-${tabStyle.style} ${sideListShown ? (tabStyle.narrow ? "tabs-side-over" : "tabs-side-open") : ""} ${isNetworkTabActive ? "is-network-active" : ""} ${isMarkdownTabActive && splitOpen ? "is-md-split" : ""} canvas-first-header sk-compact-hud`} data-theme={isDarkTheme ? "dark" : "light"} data-welcome-open={isWelcomeOrDashboardOpen ? "true" : "false"} data-open-panel={activeLeftPanel === "iconLibrary" ? "icon-library" : activeRightPanel === "properties" ? "properties" : activeTransientPanel || "none"} data-left-panel={activeLeftPanel || "none"} data-right-panel={activeRightPanel || "none"}>
       {cloudSessionRef.current.active && !cloudDetached && <div className={`cloud-editor-save-status cloud-editor-save-status-${cloudSaveState.state}`} hidden={cloudSaveState.state === "conflict" && cloudConflictDismissed} role={["error", "conflict"].includes(cloudSaveState.state) ? "alert" : "status"}>
         <span className="cloud-editor-save-status-text">{(() => { const target = activeStorageMode === "custom_postgres" ? "Postgres" : "Saved Files"; return cloudSaveState.state === "loading" ? `Loading from ${target}…` : cloudSaveState.state === "pending" || cloudSaveState.state === "saving" ? `Saving to ${target}…` : cloudSaveState.state === "saved" ? `Saved to ${target}` : cloudSaveState.state === "error" && cloudSaveState.retryable ? `Can't reach ${target} — your edits are kept in this browser. ${cloudSaveState.error}` : ["error", "conflict"].includes(cloudSaveState.state) ? cloudSaveState.error : ""; })()}</span>
         <span className="cloud-editor-save-status-actions">
@@ -2242,6 +2271,9 @@ function App() {
         onToggleGrid={toggleGrid}
         onGridStyleChange={setGridStyle}
         openCommandPalette={commandPalette.openCommandPalette}
+        onPhoneHome={setPhonePage}
+        onPhoneCreate={createFromPhone}
+        onToggleZen={isTodoTabActive ? null : toggleZenMode}
         onOpenWorkspaceDiagram={openWorkspaceDiagram}
         onCreateWorkspaceChapter={createWorkspaceChapter}
         activeCloudProjectId={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.projectId || cloudProjectId || "") : ""}
@@ -2496,18 +2528,6 @@ function App() {
           )}
           {activeWorkspaceTabId.startsWith("todo:") && (
             <>
-              {!oneBar && <nav className={`sketchizi-primary-dock${isDarkTheme ? " is-dark" : ""}`} aria-label="Todo workspace dock">
-                <div className="sketchizi-primary-dock-group">
-                  <button type="button" className="sketchizi-primary-dock-tool sketchizi-todo-dock-trigger is-active"
-                    aria-label="Return to canvas" title="Return to canvas"
-                    onClick={() => selectWorkspaceTab(activeWorkspaceTabId.slice(5))}>
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <rect x="4" y="3.5" width="16" height="17" rx="2" />
-                      <path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" />
-                    </svg>
-                  </button>
-                </div>
-              </nav>}
               <div className="tm-workspace">
                 <Suspense fallback={<div className={`tm-root tm-theme${isDarkTheme ? " is-dark" : ""}`} aria-busy="true" />}>
                 <TaskManager isDarkTheme={isDarkTheme} canvasTabs={canvasTabs} onNavigateToCanvas={selectWorkspaceTab}
@@ -2589,7 +2609,21 @@ function App() {
         />
       )}
 
-      {startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && (collaborationCanEdit || noOpenCanvas) && (
+      {phoneHomeOpen && sketchReady && (apiReady || noOpenCanvas) && (phonePage || noOpenCanvas || (!cloudDiagramId && collaborationCanEdit)) && (
+        <PhoneHome
+          page={phonePage || "home"} onPage={setPhonePage}
+          tabs={canvasTabs.filter((tab) => !tab.isTodoTab && tab.id !== unusedTabId)} activeTabId={activeCanvasId} closedTabs={closedTabs} searchRef={welcomeSearchRef}
+          dev={welcomeDev} isDarkTheme={isDarkTheme}
+          account={<AuthenticationControl handlesAuthRequired={false} getElementCount={() => (apiRef.current?.getSceneElements?.() || []).length} />}
+          onSelectTab={openTabFromPhone} onReopen={reopenClosedTab} onOpenBrowserFile={openBrowserFile} onOpenCloudFile={openWorkspaceDiagram}
+          onDelete={deleteClosedTab} onFailed={() => showToast("That file could not be opened.", "error")}
+          onChoose={createFromPhone} onPlanner={() => { chooseStartupCanvas("todo"); setPhonePage(null); }}
+          onLocalFile={canvasTabs.length ? () => window.dispatchEvent(new CustomEvent("sketchizi:workspace-open-local-file")) : openLocalFileFromStartup}
+          onNotion={() => setNotionOpenDialog(true)} onManage={openDashboard} onManageBrowser={() => setBrowserFilesOpen(true)}
+          onDevMode={() => setByodbModalOpen(true)}
+        />
+      )}
+      {oneBar && startupChooserOpen && sketchReady && (apiReady || noOpenCanvas) && (!cloudDiagramId || noOpenCanvas) && (collaborationCanEdit || noOpenCanvas) && (
         <div className="startup-canvas-backdrop" role="presentation">
           <WelcomePage
             version={String(packageJson.version || "").split(".").slice(0, 2).join(".")}
@@ -2674,13 +2708,12 @@ function App() {
         <ZenHud
           isZenMode={isZenMode}
           onToggleZen={toggleZenMode}
-          showZenPill={isZenMode || !(isMarkdownTabActive || oneBar)}
-          showZenAiCapsule={!isMarkdownTabActive}
+          showZenPill={isZenMode}
+          showZenAiCapsule={!isMarkdownTabActive || !oneBar}
           showMarkdownZenTools={isMarkdownTabActive}
           aiOpen={aiAskOpen}
           onToggleAi={toggleAiAsk}
-          onOpenTodo={mapProps && !oneBar ? openTodoTab : null}
-          mapProps={oneBar ? null : mapProps}
+          mapProps={!oneBar && minimapOpen ? mapProps : null}
         />
       )}
       {oneBar && mapProps && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen && (

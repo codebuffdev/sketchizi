@@ -260,7 +260,7 @@ test("editor wiring: edit/source toggle, slash menu, no split panes", async () =
   assert.match(src, /toggleSource/);
   assert.match(src, /mdt-slash/);
   assert.doesNotMatch(src, /mdt-preview-pane/);
-  assert.match(src, /Ctrl\/Cmd\+\//);
+  assert.match(await read("../src/features/markdown/NotebookDock.jsx"), /Ctrl\/Cmd\+\//);
 });
 
 /* ---------------- colours, images, select-all, bottom bar ---------------- */
@@ -390,7 +390,9 @@ test("select-all, colour, image and bottom-bar wiring", async () => {
   assert.doesNotMatch(src, /window\.prompt\("Image URL"/);
   // the formatting tools live in the bottom bar now, not above the page
   assert.doesNotMatch(src, /className="mdt-toolbar"/);
-  assert.match(src, /className="mdt-bar mdt-status"/);
+  assert.doesNotMatch(src, /mdt-status/);
+  assert.match(src, /<NotebookDock/);
+  assert.match(src, /<PhoneWriting/);
   assert.match(css, /\.mdt-menu \{[^}]*bottom: calc\(100% \+ 8px\)/);
   for (const c of MARKDOWN_COLORS) {
     assert.match(css, new RegExp(`\\.mdt-root\\.is-dark \\[data-tc="${c.id}"\\]`));
@@ -400,9 +402,11 @@ test("select-all, colour, image and bottom-bar wiring", async () => {
 
 test("one Download button offers .md and .html, and the bar no longer counts words or repeats the save status", () => {
   const src = readFileSync(new URL("../src/features/markdown/MarkdownTab.jsx", import.meta.url), "utf8");
-  const menu = src.slice(src.indexOf("mdt-download-menu"), src.indexOf("mdt-cluster mdt-cluster-focus"));
-  assert.match(menu, /downloadMarkdown\(\);[^\n]*<kbd>\.md<\/kbd>/);
-  assert.match(menu, /exportHtml\(\);[^\n]*<kbd>\.html<\/kbd>/);
+  const part = (file) => readFileSync(new URL(`../src/features/markdown/${file}.jsx`, import.meta.url), "utf8");
+  assert.match(part("NotebookDock"), /onDownloadMarkdown\)\}[^\n]*<kbd>\.md<\/kbd>/);
+  assert.match(part("NotebookDock"), /onDownloadHtml\)\}[^\n]*<kbd>\.html<\/kbd>/);
+  assert.match(part("PhoneWriting"), /hint="\.md"[^\n]*onDownloadMarkdown\(\)/);
+  assert.match(part("PhoneWriting"), /hint="\.html"[^\n]*onDownloadHtml\(\)/);
   assert.doesNotMatch(src, /mdt-saved|} words|} characters|title="Export as HTML"/);
   // Every toolbar menu closes on a click elsewhere, the text size one included.
   assert.match(src, /if \(!menu && !colorMenu && !fontMenu && !sizeMenu && !downloadMenu\) return undefined;/);

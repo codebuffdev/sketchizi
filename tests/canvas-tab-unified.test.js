@@ -51,13 +51,11 @@ test("the new-canvas menu opens rightwards and is clamped inside the window", ()
   assert.match(tabs, /window\.innerWidth - width - margin/);
 });
 
-test("in Markdown zen mode the AI button lives in the bottom bar, not as a top-right capsule over the minimap", () => {
+test("in Notebook focus mode a computer has no AI capsule over the minimap; a phone has it", () => {
   const appSrc = read("src/App.jsx");
   const zen = read("src/components/app/ZenHud.jsx");
-  const md = read("src/features/markdown/MarkdownTab.jsx");
-  assert.match(appSrc, /showZenAiCapsule=\{!isMarkdownTabActive\}/);
+  assert.match(appSrc, /showZenAiCapsule=\{!isMarkdownTabActive \|\| !oneBar\}/);
   assert.match(zen, /showZenAiCapsule && <button/);
-  assert.match(md, /isZen && onToggleAi/);
   assert.match(appSrc, /onToggleAi=\{toggleAiAsk\}\s*\n\s*\/>/);
 });
 

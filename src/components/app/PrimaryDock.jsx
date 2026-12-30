@@ -16,6 +16,7 @@ import {
   armedIdOfChild,
   dockLayoutSlots,
   findChild,
+  findSlot,
   isGroupedSlot,
   isMoreChild,
   isPersistentTool,
@@ -36,6 +37,8 @@ import {
   shortcutLabelsForTool,
 } from "../../features/commands/keyboardShortcutRegistry.js";
 import { INSERT_IMAGE_EVENT } from "../../features/canvas/imageImport/imageImportModel.js";
+import PhoneDock from "./phone/PhoneDock.jsx";
+import { useOneBar } from "../../features/hud/useOneBar.js";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 import { inertAttr } from "../../utils/inertAttribute.js";
 import { TOGGLE_TOOL_MENU_EVENT, useDockRow } from "./useDockLayout.js";
@@ -96,6 +99,7 @@ export default function PrimaryDock({
   // The dock stays open until the user hides it (chevron or "\"). The phone row has no folded form.
   const [expanded, setExpanded] = useState(!initialPrefs.folded);
   const isRow = useDockRow();
+  const isPhone = !useOneBar();
   const showAll = expanded || isRow;
   const [moreTool, setMoreTool] = useState(initialPrefs.moreTool);
   const [slotMemory, setSlotMemory] = useState(initialPrefs.slotMemory);
@@ -153,7 +157,7 @@ export default function PrimaryDock({
     const clearCustomTool = (event) => {
       // Highlighter is a persistent drawing mode; canvas clicks must not end it.
       if (customToolRef.current === "highlighter") return;
-      if (!event.target?.closest?.(".sketchizi-tool-sidebar button")) setCustomTool(null);
+      if (!event.target?.closest?.(".sketchizi-tool-sidebar button, .ph-hint, .sketchizi-tool-options-dock")) setCustomTool(null);
     };
     // These layers disarm themselves after placing something (or on Esc).
     const clearPlacedTool = () => { if (CLICK_TO_PLACE_TOOLS.includes(customToolRef.current)) setCustomTool(null); };
@@ -271,6 +275,7 @@ export default function PrimaryDock({
   const activeSlotIdRef = useRef(activeSlotId);
   activeSlotIdRef.current = activeSlotId;
   useEffect(() => {
+    if (isPhone) return undefined; // PhoneDock listens
     const toggle = () => {
       const slotId = activeSlotIdRef.current;
       openForRef.current = activeIdRef.current;
@@ -278,7 +283,7 @@ export default function PrimaryDock({
     };
     window.addEventListener(TOGGLE_TOOL_MENU_EVENT, toggle);
     return () => window.removeEventListener(TOGGLE_TOOL_MENU_EVENT, toggle);
-  }, []);
+  }, [isPhone]);
 
   /* ---------------------------------------------------------------- show / hide all tools */
   const toggleExpanded = useCallback(() => {
@@ -556,6 +561,8 @@ export default function PrimaryDock({
 
   const stampColors = useSyncExternalStore(subscribeStampColors, getStampColors);
   const openSlot = showAll ? renderSlots.find((slot) => slot.id === openSlotId && isGroupedSlot(slot)) : null;
+  if (isPhone) return <PhoneDock apiRef={apiRef} activeChild={activeChild} selectedCount={selected.length} canEdit={canEdit} onChoose={chooseChild} onOpenIcons={onOpenIcons} onOpenLayers={onOpenLayers}
+    penChild={rememberedChild(findSlot("freehand"))} isEmpty={!(apiRef.current?.getSceneElements?.() || []).length} />;
   const menuGroups = openSlot ? openSlot.groups || [{ label: null, tools: openSlot.tools }] : [];
   return (
     <nav

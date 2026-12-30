@@ -9,7 +9,7 @@ const GRAMMAR_STATUS = { loading: "Getting ready…", failed: "Could not load. I
 const MAKER_URL = import.meta.env?.VITE_GITHUB_URL || "https://github.com/codebuffdev";
 
 /** Everything on the canvas goes in one step, so one Undo brings it back. */
-function clearCanvas(api) {
+export function clearCanvas(api) {
   api.updateScene({
     elements: api.getSceneElementsIncludingDeleted().map((element) => (element.isDeleted ? element : newElementWith(element, { isDeleted: true }))),
     appState: { selectedElementIds: {}, editingGroupId: null, selectedGroupIds: {} },

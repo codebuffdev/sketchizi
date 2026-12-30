@@ -167,7 +167,7 @@ test("scrolling moves the open drawing and never jumps to another one", async ({
 test("the bar sits at the top in the middle, below the tabs", async ({ page: tab }) => {
   await open(tab);
   await addDrawing(tab);
-  const place = async () => ({ bar: await bar(tab).boundingBox(), tabs: await tab.locator(".canvas-tabs-bar").boundingBox() });
+  const place = async () => ({ bar: await bar(tab).boundingBox(), tabs: await tab.locator(".canvas-tabs-bar, .ph-bar").filter({ visible: true }).first().boundingBox() });
   const wide = await place();
   expect(wide.bar.y).toBeGreaterThan(wide.tabs.y + wide.tabs.height);
   expect(Math.abs(wide.bar.x + wide.bar.width / 2 - 720)).toBeLessThan(2);

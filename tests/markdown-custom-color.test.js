@@ -40,8 +40,9 @@ test("the editor paints custom colours inline and keeps named colours on CSS", (
 
 test("both colour menus offer a custom colour row", () => {
   const src = read("src/features/markdown/MarkdownTab.jsx");
-  assert.equal((src.match(/<CustomColor kind="tc"/g) || []).length, 2);
-  assert.equal((src.match(/<CustomColor kind="bg"/g) || []).length, 2);
+  assert.equal((src.match(/<CustomColor kind="tc"/g) || []).length, 1, "above a selection");
+  assert.equal((src.match(/<CustomColor kind="bg"/g) || []).length, 1);
+  for (const file of ["NotebookDock", "PhoneWriting"]) assert.match(read(`src/features/markdown/${file}.jsx`), /<CustomColor kind=/, file);
 });
 
 /* ------------------------------------------------------------------ popover placement */

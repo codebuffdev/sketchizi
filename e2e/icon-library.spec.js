@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { newOnPhone } from "./phone-steps.js";
 
 const PANEL = ".icon-lib";
 const CARD = `${PANEL} .icon-lib-card`;
@@ -18,7 +19,8 @@ async function openLibrary(page, theme = "light") {
   await page.route("**/api/eraser-catalog*", (route) => route.fulfill({ json: ["azure-virtual-machine", "azure-key-vaults", "openai"] }));
   await page.route("**/api/eraser-icon?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
   await page.goto("/?editor=1");
-  await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
+  if (page.viewportSize().width < 768) await newOnPhone(page, "infinity");
+  else await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
   await launchLibrary(page);
   await expect(page.locator(CARD).first()).toBeVisible();
 }
@@ -195,10 +197,8 @@ test("on a phone the icon's color panel is not covered by other buttons", async 
   await add(page, "User");
   await closeLibrary(page);
   const bar = page.getByRole("toolbar", { name: "Icon options" });
-  const color = bar.getByRole("button", { name: "Color", exact: true });
   const message = await page.getByText("Added User to canvas").boundingBox();
-  expect(message.y + message.height).toBeLessThan((await color.boundingBox()).y);
-  await color.click();
+  expect(message.y + message.height).toBeLessThan((await bar.boundingBox()).y);
   await bar.getByRole("button", { name: "Black icon" }).click(); // the leftmost: undo used to lie on top of it
   await bar.getByRole("button", { name: "Orange icon" }).click();
   await expect.poll(async () => (await looks(page)).User, { timeout: 10_000 }).toBe("#d9820b  #1e1e1e");

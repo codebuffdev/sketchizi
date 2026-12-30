@@ -91,13 +91,11 @@ test("the minimap is on by default for every new tab and no saved choice can tur
   assert.doesNotMatch(tab, /localStorage|MinimapPref/);
 });
 
-test("MarkdownTab mounts the minimap inside the editor area and puts its toggle in the status bar", async () => {
+test("MarkdownTab mounts the minimap inside the editor area and its toggle is in the dock, and on a phone under More", async () => {
   const tab = await read("../src/features/markdown/MarkdownTab.jsx");
   const css = await read("../src/features/markdown/markdown-tab.css");
   assert.ok(tab.indexOf('className="mdt-editor-wrap"') < tab.indexOf("<MarkdownMinimap "), "minimap sits inside the editor wrapper");
-  assert.match(tab, /data-testid="markdown-minimap-toggle"/);
-  assert.ok(tab.indexOf("markdown-minimap-toggle") > tab.indexOf("mdt-outline-btn"), "toggle sits right after the outline toggle, in the View cluster");
-  assert.ok(tab.indexOf("markdown-minimap-toggle") < tab.indexOf("mdt-zen-btn"), "toggle sits before the focus button");
+  for (const file of ["NotebookDock", "PhoneWriting"]) assert.match(await read(`../src/features/markdown/${file}.jsx`), /onMinimap/, file);
   assert.match(css, /\.mdt-root\.has-minimap \.mdt-editor \{ scrollbar-width: none; \}/, "the minimap replaces the native scrollbar");
   assert.doesNotMatch(css, /\.mdt-minimap \{[^}]*border-left/, "no divider: it belongs to the editor");
   assert.match(css, /\.mdt-editor::-webkit-scrollbar-button \{ display: none;/, "the page scrollbar has no arrow buttons");

@@ -48,7 +48,7 @@ function TrafficAdvice({ diagnostic, canEdit, onFix }) {
 /** The one bar of the tab: Starters, the parts, Test traffic and Code. While traffic runs, a strip above it has the slider and the advice. */
 export default function BottomBar({
   simulate, onSimulateChange, loadRps, onLoadChange,
-  onLoadBlueprint, canEdit = true, nodes = [], edges = [], diagnostic = null, onFix, onAddPart, onMoreParts, partsOnly = false, barRef = null,
+  onLoadBlueprint, canEdit = true, nodes = [], edges = [], diagnostic = null, onFix, onAddPart, onMoreParts, partsOnly = false, barRef = null, phone = false,
 }) {
   const oneBar = useOneBar();
   const [menu, setMenu] = useState(null); // "starters" | "more" | null
@@ -115,7 +115,7 @@ export default function BottomBar({
           {diagnostic && <TrafficAdvice diagnostic={diagnostic} canEdit={canEdit} onFix={onFix} />}
         </div>
       )}
-      {oneBar ? oneBarDock : <div className="sd-surface sd-parts" role="toolbar" aria-label="System design workspace">
+      {oneBar ? oneBarDock : phone ? null : <div className="sd-surface sd-parts" role="toolbar" aria-label="System design workspace">
         {!partsOnly && canEdit && <>
           <div className="sd-bar-slot" ref={startersRef}>
             <button type="button" className={menu === "starters" ? "is-open" : ""} aria-haspopup="menu" aria-expanded={menu === "starters"}

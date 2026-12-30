@@ -1,3 +1,4 @@
+import { uprightNodes } from "./uprightNodes.js";
 import { showElements } from "../canvas/showElements.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CaptureUpdateAction, newElementWith, restoreElements } from "@excalidraw/excalidraw";
@@ -340,6 +341,15 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     if (over > 0) api.updateScene({ appState: { scrollX: state.scrollX - over / zoom }, captureUpdate: CaptureUpdateAction.NEVER });
   }, [apiRef]);
 
+  /** The part, chosen and in the middle of the window. */
+  const showNode = useCallback((id) => {
+    const api = apiRef.current;
+    const el = api?.getSceneElements().find((candidate) => candidate.id === id);
+    if (!el) return;
+    api.updateScene({ appState: { selectedElementIds: { [id]: true } }, captureUpdate: CaptureUpdateAction.NEVER });
+    showElements(api, [el]);
+  }, [apiRef]);
+
   /** Several cards changed by one click, as one undo step. */
   const applyPatches = useCallback((patches) => {
     const api = apiRef.current;
@@ -400,9 +410,11 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
    * Drop a starter architecture into the scene as ONE undo step. On an empty canvas it is centred in view; on a canvas
    * that already has nodes it is placed below them, so loading a blueprint never overwrites or overlaps existing work.
    */
-  const loadBlueprint = useCallback((id) => {
+  const loadBlueprint = useCallback((id, { upright = false } = {}) => {
     const api = apiRef.current;
-    const blueprint = getBlueprint(id);
+    const wide = getBlueprint(id);
+    // Held upright, a phone shows a design that runs down the screen much larger than one that runs across it.
+    const blueprint = upright && wide ? { ...wide, nodes: uprightNodes(wide.nodes) } : wide;
     if (!api || !canEdit || !blueprint) return false;
     setEnabled(true);
     const existing = api.getSceneElements().map(readNode).filter(Boolean);
@@ -482,6 +494,6 @@ export function useSystemDesignWorkspace({ apiRef, apiReady, activeCanvasId, gri
     mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen,
     getTabState, restoreTabState,
     gridEnabled, setGridEnabled, gridSize, canEdit,
-    actions: { addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, revealNode, updateEdge, deleteSelection, autoLayout, loadBlueprint },
-  }), [store, enabled, open, close, toggle, activeCanvasId, workspaceByTabId, mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen, getTabState, restoreTabState, gridEnabled, setGridEnabled, gridSize, canEdit, addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, revealNode, updateEdge, deleteSelection, autoLayout, loadBlueprint]);
+    actions: { addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, revealNode, showNode, updateEdge, deleteSelection, autoLayout, loadBlueprint },
+  }), [store, enabled, open, close, toggle, activeCanvasId, workspaceByTabId, mode, setMode, simulate, setSimulate, loadRps, setLoadRps, inspectorOpen, setInspectorOpen, getTabState, restoreTabState, gridEnabled, setGridEnabled, gridSize, canEdit, addNode, addUpstreamClient, connect, updateNodeMeta, applyPatches, revealNode, showNode, updateEdge, deleteSelection, autoLayout, loadBlueprint]);
 }

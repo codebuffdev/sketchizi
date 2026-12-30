@@ -2,32 +2,17 @@ import React from "react";
 import MapDock from "./MapDock.jsx";
 
 /**
- * Bottom-right dock: the Todo pill and the Map pill sit immediately left of the Zen pill
+ * Bottom-right dock: the Map pill sits immediately left of the Zen pill
  * (Zen is always present; Map is hidden, and its radar unmounted, in Zen
  * Mode). Also renders the standalone top-right AI capsule that replaces the
- * header's AI pill while Zen Mode hides the header (Markdown tabs turn it off and
- * put an AI button in their own bottom bar instead, clear of the minimap).
+ * header's AI pill while Zen Mode hides the header (on a computer a Notebook turns
+ * it off: its dock has the button).
  */
-export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, showMarkdownZenTools = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null, onOpenTodo = null }) {
+export default function ZenHud({ hidden = false, showZenPill = true, showZenAiCapsule = true, showMarkdownZenTools = false, isZenMode, onToggleZen, aiOpen, onToggleAi, mapProps = null }) {
   if (hidden) return null;
   return (
     <>
       <div className="sk-hud-dock">
-        {/* Todo List is a workspace action, not a drawing tool, so it lives here instead of in the tool dock. */}
-        {!isZenMode && onOpenTodo && (
-          <button
-            type="button"
-            className="sk-map-pill sk-todo-pill"
-            onClick={onOpenTodo}
-            aria-label="Todo List"
-            title="Todo List"
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="4" y="3.5" width="16" height="17" rx="2" />
-              <path d="m7.5 9 1.5 1.5L12 7.5M14 9h3M7.5 15l1.5 1.5 3-3M14 15h3" />
-            </svg>
-          </button>
-        )}
         {!isZenMode && mapProps && <MapDock {...mapProps} />}
         {/* Markdown tabs portal their outline / minimap toggles in here (see MarkdownTab), so they share the dock's gap and pill size. */}
         {isZenMode && showMarkdownZenTools && <div className="sk-hud-zen-tools" data-md-zen-tools="" />}

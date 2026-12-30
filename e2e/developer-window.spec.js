@@ -7,10 +7,14 @@ for (const [width, height, theme] of [[1440, 900, "dark"], [1280, 620, "light"],
     await page.setViewportSize({ width, height });
     await page.addInitScript((t) => localStorage.setItem("diagram-app-theme", t), theme);
     await page.goto("/?editor=1");
-    await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
-    await page.waitForTimeout(500);
-    await page.getByRole("button", { name: "Close Canvas 1" }).click();   // no tab left: the welcome screen
-    const open = page.locator(".startup-canvas-open-actions button").first();
+    const phone = width < 768;
+    if (phone) await page.getByRole("navigation", { name: "Sketchizi" }).getByRole("button", { name: "You" }).click();
+    else {
+      await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
+      await page.waitForTimeout(500);
+      await page.getByRole("button", { name: "Close Canvas 1" }).click();   // no tab left: the welcome screen
+    }
+    const open = phone ? page.getByRole("button", { name: "Developer Mode" }) : page.locator(".startup-canvas-open-actions button").first();
     await open.click();
     const box = page.getByRole("dialog", { name: "Custom Postgres DB" });
     await expect(box).toBeVisible();

@@ -274,11 +274,9 @@ test("PrimaryDock wires persistence, pinning (context menu + long press) and var
   }
 });
 
-test("Todo List lives in the bottom-right HUD next to Map and opens the Todo tab", () => {
+test("the Todo tab opens from the menu and under + on a computer, and from Tasks on a phone; no pill over the drawing", () => {
   const hud = read("../src/components/app/ZenHud.jsx");
-  assert.match(hud, /onOpenTodo/);
-  assert.match(hud, /aria-label="Todo List"/);
-  assert.ok(hud.indexOf("sk-todo-pill") < hud.indexOf("<MapDock"), "Todo pill sits left of the Map pill");
-  assert.match(hud, /!isZenMode && onOpenTodo/);
-  assert.match(read("../src/App.jsx"), /onOpenTodo=\{mapProps && !oneBar \? openTodoTab : null\}/); // from 768px up it is in the menu and under +
+  assert.doesNotMatch(hud, /todo/i);
+  assert.match(read("../src/App.jsx"), /onOpenTodoTab=\{openTodoTab\}/);
+  assert.match(read("../src/components/app/phone/PhoneHome.jsx"), /PhoneTasks/);
 });

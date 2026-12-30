@@ -5,8 +5,10 @@ import { BarIcon, BarPopover } from "./barParts.jsx";
 
 const historyButton = (name) => document.querySelector(`[data-testid="button-${name}"]`);
 
+export const runHistory = (name) => historyButton(name)?.click();
+
 /** Zoom, and whether there is something to undo: the editor tells it only through its own (hidden) buttons. */
-function useCanvasView(api) {
+export function useCanvasView(api) {
   const [view, setView] = useState({ percent: 100, undo: false, redo: false });
   useEffect(() => {
     if (!api?.onChange) return undefined;

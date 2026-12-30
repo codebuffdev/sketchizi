@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import BottomBar from "./BottomBar.jsx";
+import PhoneBoard from "./PhoneBoard.jsx";
 import StartScreen from "./StartScreen.jsx";
 import SystemDesignNodeOverlay from "./SystemDesignNodeOverlay.jsx";
 import ContextualInspectorDrawer from "./ContextualInspectorDrawer.jsx";
@@ -116,11 +117,13 @@ export default function SystemDesignStudio({ workspace, isDarkTheme, onOpenIconL
     <div ref={rootRef} className={`sd-root${isDarkTheme ? " is-dark" : ""}${raised ? " is-raised" : ""}`} data-testid="system-design-studio">
       <SystemDesignNodeOverlay graph={graph} simulation={simulation} simulate={showTelemetry} snapshot={snapshot}
         offset={offset} getHost={getHost} actions={actions} canEdit={canEdit} onOpenIconLibrary={onOpenIconLibrary} />
-      {showStart && <StartScreen cards={oneBar} onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={actions.loadBlueprint} />}
-      {(canEdit || !showStart) && <BottomBar barRef={barRef} partsOnly={showStart} simulate={simulate} onSimulateChange={onSimulateChange}
+      {showStart && <StartScreen cards onBlank={() => setStartedTabs((tabs) => [...tabs, workspace.activeTabId])} onLoadBlueprint={(id) => actions.loadBlueprint(id, { upright: !oneBar })} />}
+      {(canEdit || !showStart) && <BottomBar phone={!oneBar} barRef={barRef} partsOnly={showStart} simulate={simulate} onSimulateChange={onSimulateChange}
         loadRps={loadRps} onLoadChange={workspace.setLoadRps} onLoadBlueprint={actions.loadBlueprint} canEdit={canEdit}
         nodes={infra.nodes} edges={infra.edges} diagnostic={showTelemetry ? diagnostic : null} onFix={actions.applyPatches}
         onAddPart={actions.addNode} onMoreParts={onOpenIconLibrary} />}
+      {!oneBar && <PhoneBoard canEdit={canEdit} partsOnly={showStart} nodes={infra.nodes} edges={infra.edges} simulate={simulate} simulation={simulation} showTelemetry={showTelemetry}
+        onSimulateChange={onSimulateChange} onAddPart={actions.addNode} onMoreParts={onOpenIconLibrary} onLoadBlueprint={(id) => actions.loadBlueprint(id, { upright: true })} onPick={(node) => actions.showNode(node.id)} />}
       {toast && <div className="sd-toast" role="status" aria-live="polite">{toast}</div>}
       <ContextualInspectorDrawer selection={selection} simulation={simulation} simulate={simulate} actions={actions} canEdit={canEdit}
         hasUpstreamConnections={selection?.kind === "node" && graph.edges.some((edge) => edge.to === selection.item.id)}

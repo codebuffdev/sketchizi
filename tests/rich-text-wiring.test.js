@@ -12,7 +12,7 @@ test("text uses the capsule dock inside the single ToolOptionsDock mount", () =>
   assert.equal((canvas.match(/<ToolOptionsDock/g) || []).length, 1, "still exactly one contextual options surface");
   assert.match(dock, /import TextContextDock from "\.\/textDock\/TextContextDock\.jsx"/);
   assert.match(dock, /const textDockMode = isText && !iconOnlySelection/);
-  assert.match(dock, /\{textDockMode \? \(\s*<TextContextDock/);
+  assert.match(dock, /const textDock = textDockMode && \(\s*<TextContextDock/);
   assert.match(dock, /is-text-dock/);
 });
 

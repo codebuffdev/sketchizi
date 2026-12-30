@@ -812,6 +812,7 @@ export default function SketchiziCanvas({
       frame = requestAnimationFrame(() => {
         const dock = root.querySelector(".sketchizi-tool-options-dock");
         if (!dock) return;
+        if (root.closest(".is-phone")) { dock.removeAttribute("style"); return; } // the bottom edge, phone.css
         const canvasRect = root.getBoundingClientRect();
         const dockRect = dock.getBoundingClientRect();
         // In the installed PWA the canvas box can extend below the visible viewport (OS taskbar / title-bar overlay),

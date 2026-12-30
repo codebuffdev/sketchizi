@@ -4,7 +4,7 @@ import CustomColor from "./CustomColor.jsx";
 import { Icon, ICONS } from "./markdownIcons.jsx";
 
 const heading = (level) => <text x="12" y="17" textAnchor="middle" fontSize="15" fontWeight="600" fill="currentColor" stroke="none">H{level}</text>;
-const INSERT_ICONS = {
+export const INSERT_ICONS = {
   text: ICONS.text, h1: heading(1), h2: heading(2), h3: heading(3), bullet: ICONS.listBullet, number: ICONS.listNumber, todo: ICONS.listTodo, quote: ICONS.outline, callout: ICONS.fileCode,
   code: ICONS.codeBlock, draw: ICONS.draw, "canvas-diagram": ICONS.minimap, mermaid: ICONS.source, table: ICONS.table, hr: ICONS.hr, image: ICONS.image,
 };

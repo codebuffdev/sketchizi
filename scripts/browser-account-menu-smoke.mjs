@@ -17,9 +17,10 @@ try {
         await route.fulfill({ json: body });
       });
       await page.goto(`${process.env.SKETCHIZI_BASE_URL || 'http://127.0.0.1:4173'}/?editor=1`);
-      await openStartupCanvas(page);
-
-      const header = page.locator('.desktop-app-header');
+      // A phone shows the account on Home; a computer in the bar of the open canvas.
+      const phone = width < 768;
+      if (!phone) await openStartupCanvas(page);
+      const header = page.locator(phone ? '.ph-home-top' : '.desktop-app-header');
       const trigger = header.getByRole('button', { name: 'Open account menu' });
       await trigger.waitFor();
       await page.locator('.app').evaluate((app, theme) => {

@@ -107,16 +107,8 @@ test("side list: switch, reorder, hide, and drawing lands under the pointer", as
   await expect(side(page)).toBeVisible();
 });
 
-test("side list on a phone, or next to the AI panel, opens over the page and closes after a choice", async ({ page }) => {
-  await open(page, { style: "side", modes: ["markdown"], size: { width: 390, height: 780 } });
-  await expect(side(page)).toHaveCount(0);
-  await page.getByRole("button", { name: /^Show the tab list/ }).click();
-  expect((await page.locator(".mdt-root").boundingBox()).x).toBe(0);
-  await rows(page).first().locator(".tabs-side-open").click();
-  await expect(active(page)).toHaveText("Canvas 1");
-  await expect(side(page)).toHaveCount(0);
-
-  await page.setViewportSize({ width: 1280, height: 780 });
+test("side list next to the AI panel opens over the page", async ({ page }) => {
+  await open(page, { style: "side", modes: ["markdown"], size: { width: 1280, height: 780 } });
   await expect(side(page)).toBeVisible();
   await page.keyboard.press("Alt+a");
   await expect(side(page)).toHaveCount(0);

@@ -11,6 +11,8 @@ import CanvasTabDownload from "./CanvasTabDownload.jsx";
 import NotionTabButton from "../../features/notion/NotionTabButton.jsx";
 import CanvasStyleChoices from "./CanvasStyleChoices.jsx";
 import ShareMenu from "./ShareMenu.jsx";
+import PhoneBar, { NOTION_PUBLISH_EVENT, downloadPicture } from "./phone/PhoneBar.jsx";
+import { fitToContent } from "../../features/canvas/mapRadar.js";
 import SavePanel from "./SavePanel.jsx";
 import AppMenu from "./AppMenu.jsx";
 import { BarIcon, BarPopover } from "./barParts.jsx";
@@ -220,6 +222,9 @@ export default function DesktopAppHeader({
   canvasAppearance = "clean",
   onCanvasAppearanceChange,
   isPageTab = false,
+  onPhoneHome, // phones: opens the first page
+  onPhoneCreate,
+  onToggleZen,
   onToggleGrid,
   onGridStyleChange,
   openCommandPalette,
@@ -842,7 +847,7 @@ export default function DesktopAppHeader({
       name: browserCopy ? "Save a copy in browser" : "Save in browser", state: saveState === "error" ? "Issue" : currentDocumentInBrowser ? "Saved" : "", bad: saveState === "error", run: () => { onSaveNow?.(); onSaveInBrowser?.(); } },
     { id: "cloud", icon: "cloud", label: cloudNeedsChoice ? "Resolve conflict…" : isCustomPostgres ? "Your database" : "Sketchizi cloud", note: "Open it on any device",
       name: cloudNeedsChoice ? "Resolve cloud conflict" : isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files", state: cloudRow.state, bad: dbSyncView.tone === "error", disabled: cloudRow.disabled, run: cloudRow.run },
-    { id: "file", icon: "files", label: "This computer", note: currentDocumentFileBacked ? "Update the file it came from" : "A file you can open again", name: currentDocumentFileBacked ? "Save" : "Save to file…", state: currentDocumentFileBacked && !currentDocumentDirty ? "Saved" : "", run: () => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); } },
+    { id: "file", icon: "files", label: oneBar ? "This computer" : "This phone", note: currentDocumentFileBacked ? "Update the file it came from" : "A file you can open again", name: currentDocumentFileBacked ? "Save" : "Save to file…", state: currentDocumentFileBacked && !currentDocumentDirty ? "Saved" : "", run: () => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); } },
     currentDocumentFileBacked && { id: "file-as", icon: "files", label: "Another file", note: "A separate copy", name: "Save As", run: () => onSaveAs?.() },
   ].filter(Boolean);
   const pinnedCount = canvasTabs.filter((tab) => tab.pinned && !tab.isTodoTab).length;
@@ -851,6 +856,63 @@ export default function DesktopAppHeader({
   };
   const canShowSlides = useCanPresent();
   const runCommand = (id) => { const command = commandMap.get(id); return canRun(command) ? () => command.execute?.() : null; };
+
+  const closeTab = (tab) => { if (tab?.isTodoTab) onCloseTodoTab?.(tab.canvasId); else if (tab) onCloseCanvasTab?.(tab.id); };
+  const panels = <>
+      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} />
+      <WorkspaceQuickPopover
+        open={isWorkspacePopoverOpen}
+        anchorRef={workspaceAnchorRef}
+        isDark={Boolean(isDarkTheme)}
+        activeProjectId={activeCloudProjectId}
+        activeDiagramId={activeCloudDiagramId}
+        onClose={() => setIsWorkspacePopoverOpen(false)}
+        onOpenDiagram={onOpenWorkspaceDiagram}
+        onCreateChapter={onCreateWorkspaceChapter}
+        onOpenDashboard={() => { void openDashboardOverlay(); }}
+        isAuthenticated={isAuthenticated}
+        authUser={authUser}
+        onOpenSignIn={onOpenSignIn}
+        localFiles={localFiles}
+        onOpenLocal={() => onCreateCanvasTab?.({ type: "open-local" })}
+        onOpenNotion={() => onCreateCanvasTab?.({ type: "notion-open" })}
+        onManageBrowserFiles={() => onCreateCanvasTab?.({ type: "open-browser" })}
+        onDeleteDraft={onDeleteClosedTab} onDeleteAllDrafts={onClearClosedTabs}
+        workspaceProjects={workspaceProjects}
+      />
+      <PostgresWorkspaceDashboard
+        open={isDashboardOpen}
+        onClose={() => setIsDashboardOpen(false)}
+        onOpenChapter={onOpenWorkspaceDiagram}
+        activeProjectId={activeCloudProjectId}
+        activeChapterId={activeCloudDiagramId}
+        isDark={Boolean(isDarkTheme)}
+      />
+  </>;
+
+  if (!oneBar) {
+    const drawing = canvasApi && !isPageTab;
+    return <>
+      <PhoneBar key={activeCanvasId} name={activeCanvasTabName} note={saveNote} tabs={canvasTabs} activeId={activeCanvasId} onSelect={onSelectCanvasTab} onCloseTab={closeTab}
+        onHome={() => onPhoneHome?.("home")} onChoose={onPhoneCreate} onBeforeOpen={onBeforeOpenPanel} aiOpen={aiAskOpen} onAi={() => { onBeforeOpenPanel?.(); onToggleAiAsk?.(); }}
+        details={{ status: saveSentence, places: savePlaces, onRename: activeIsTodoTab ? null : (next) => onRenameDocument?.(next), pin: savePin,
+          onHistory: historyProps ? () => openHistoryRef.current?.() : null, onSlides: canShowSlides && !activeIsTodoTab ? showSlides : null, onBackup: onDownloadRecoveryBackup }}
+        share={{ session: collaborationActive ? liveSession : null, starting: collaborationCreationState === "creating", signedOut: isAuthenticated === false, onStart: startCollaboration,
+          onExport: activeIsTodoTab ? null : onOpenExportStudio, onPicture: () => downloadPicture(canvasApi, activeCanvasTabName, () => onOpenExportStudio?.()),
+          onNotion: () => window.dispatchEvent(new CustomEvent(NOTION_PUBLISH_EVENT)), onFile: onDownloadCanvas }}
+        more={{ canvas: drawing ? { gridEnabled, gridStyle, onGridStyleChange, onToggleGrid } : null, map: drawing && onToggleMinimap ? { on: minimapOpen, toggle: onToggleMinimap } : null, onFocus: onToggleZen,
+          onFit: drawing ? () => fitToContent(canvasApi) : null, run: runCommand, onDev: () => onOpenByodbModal?.(), devOn: isCustomPostgres, clearApi: canEditCanvas && drawing ? canvasApi : null }} />
+      <div className="ph-hidden-account"><AuthenticationControl getElementCount={getElementCount} /></div>
+      <div className="desktop-app-top-controls ph-under-bar">
+        <div className="session-slot" ref={sessionSlotRef} />
+        <DeveloperModeTrigger onClick={() => { onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
+        {collaborationCreationState !== "idle" && <div className="ob-collab-note">{collaborationStatusNote}</div>}
+        {historyProps && <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} />}
+        {panels}
+        {children ? <div className="desktop-app-global-ai-control">{children}</div> : null}
+      </div>
+    </>;
+  }
 
   return (
     <>
@@ -896,8 +958,7 @@ export default function DesktopAppHeader({
         onSelect={onSelectCanvasTab}
         onClose={(tabId) => {
           const closingTab = canvasTabs.find((tab) => tab.id === tabId);
-          if (closingTab?.isTodoTab) onCloseTodoTab?.(closingTab.canvasId);
-          else onCloseCanvasTab?.(tabId);
+          closeTab(closingTab);
         }}
         closedTabs={closedTabs}
         onReopenClosedTab={onReopenClosedTab}
@@ -1189,8 +1250,7 @@ export default function DesktopAppHeader({
           switcher={tabSwitcher}
           onClose={(tabId) => {
             const closingTab = canvasTabs.find((tab) => tab.id === tabId);
-            if (closingTab?.isTodoTab) onCloseTodoTab?.(closingTab.canvasId);
-            else onCloseCanvasTab?.(tabId);
+            closeTab(closingTab);
           }}
           onRename={(tabId) => {
             const renamedTab = canvasTabs.find((tab) => tab.id === tabId);
@@ -1335,35 +1395,7 @@ export default function DesktopAppHeader({
           />
         )}
       {/* Theme + canvas background live inside the hamburger menu (portaled into its injected slot). */}
-      <HamburgerAppearanceBlock setThemeMode={setThemeMode} themeMode={themeMode} isDarkTheme={isDarkTheme} canvasAppearance={canvasAppearance} onCanvasAppearanceChange={onCanvasAppearanceChange} api={canvasApi} canEdit={canEditCanvas} isPage={isPageTab} />
-      <WorkspaceQuickPopover
-        open={isWorkspacePopoverOpen}
-        anchorRef={workspaceAnchorRef}
-        isDark={Boolean(isDarkTheme)}
-        activeProjectId={activeCloudProjectId}
-        activeDiagramId={activeCloudDiagramId}
-        onClose={() => setIsWorkspacePopoverOpen(false)}
-        onOpenDiagram={onOpenWorkspaceDiagram}
-        onCreateChapter={onCreateWorkspaceChapter}
-        onOpenDashboard={() => { void openDashboardOverlay(); }}
-        isAuthenticated={isAuthenticated}
-        authUser={authUser}
-        onOpenSignIn={onOpenSignIn}
-        localFiles={localFiles}
-        onOpenLocal={() => onCreateCanvasTab?.({ type: "open-local" })}
-        onOpenNotion={() => onCreateCanvasTab?.({ type: "notion-open" })}
-        onManageBrowserFiles={() => onCreateCanvasTab?.({ type: "open-browser" })}
-        onDeleteDraft={onDeleteClosedTab} onDeleteAllDrafts={onClearClosedTabs}
-        workspaceProjects={workspaceProjects}
-      />
-      <PostgresWorkspaceDashboard
-        open={isDashboardOpen}
-        onClose={() => setIsDashboardOpen(false)}
-        onOpenChapter={onOpenWorkspaceDiagram}
-        activeProjectId={activeCloudProjectId}
-        activeChapterId={activeCloudDiagramId}
-        isDark={Boolean(isDarkTheme)}
-      />
+      {panels}
       {children ? <div className="desktop-app-global-ai-control">{children}</div> : null}
       </div>
     </>

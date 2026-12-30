@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openOnPhone } from "./phone-steps.js";
 
 const add = async (page, mode) => {
   await page.goto("/?editor=1");
@@ -40,14 +41,13 @@ test.describe("on a phone", () => {
 
   for (const mode of ["infinity", "thinking", "network", "system-design"]) {
     test(`a message can be read and closed: ${mode}`, async ({ page }) => {
-      await add(page, mode);
-      await page.waitForTimeout(700);
+      await openOnPhone(page, mode);
       await page.evaluate(() => window.dispatchEvent(new CustomEvent("sketchizi:pwa", { detail: { type: "offline-ready" } })));
       const toast = page.locator(".sk-offline-toast");
       await expect(toast).toBeVisible();
       expect(await free(toast.locator("span"))).toBe(true);
       const box = await toast.boundingBox();
-      for (const el of await page.locator(".sk-hud-dock button:visible, .tb-toolbar:visible, .App-bottom-bar button:visible").all()) {
+      for (const el of await page.locator(".sk-hud-dock button:visible, .tb-toolbar:visible, .ph-bar:visible, .ph-tools:visible, .ph-ideas:visible, .ph-corner:visible").all()) {
         const b = await el.boundingBox();
         const apart = !b || b.y >= box.y + box.height || b.y + b.height <= box.y || b.x >= box.x + box.width || b.x + b.width <= box.x;
         expect(apart, await el.getAttribute("aria-label")).toBe(true);
@@ -58,9 +58,7 @@ test.describe("on a phone", () => {
   }
 
   test("nothing lies over the to-do list", async ({ page }) => {
-    await page.goto("/?editor=1");
-    await page.locator(".canvas-tab-item").first().waitFor({ timeout: 20_000 });
-    await page.getByRole("button", { name: /to-?do|tasks/i }).first().click();
+    await openOnPhone(page, "todo");
     const rail = page.locator(".tm-rail");
     await expect(rail).toBeVisible();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/audit-todo.png` });

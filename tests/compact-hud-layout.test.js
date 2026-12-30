@@ -29,10 +29,11 @@ test("compact HUD is the default: root class, stylesheet order, auto-fade hook",
   assert.ok(imports.indexOf("compact-hud") > imports.indexOf("hud-capsules"));
   assert.ok(imports.indexOf("compact-hud") > imports.indexOf("map-dock"));
   assert.equal(imports.at(-1), "responsive-fluid", "responsive-fluid must stay last");
-  assert.equal(imports.at(-2), "drawing-dock", "the drawing dock and its options bar are laid out in one sheet");
-  assert.equal(imports.at(-3), "one-bar");
-  assert.equal(imports.at(-4), "narrow-hud", "phone overrides sit on top of the compact HUD");
-  assert.equal(imports.at(-5), "compact-hud");
+  assert.equal(imports.at(-2), "phone", "the phone layout, on top of everything it shares with a computer");
+  assert.equal(imports.at(-3), "drawing-dock", "the drawing dock and its options bar are laid out in one sheet");
+  assert.equal(imports.at(-4), "one-bar");
+  assert.equal(imports.at(-5), "narrow-hud", "phone overrides sit on top of the compact HUD");
+  assert.equal(imports.at(-6), "compact-hud");
 });
 
 test("laptop tokens: 10px edge, 34px pills, 12.5px type, 6px gaps", () => {
@@ -208,8 +209,9 @@ test("the rail has no second Saved Files button; phones, without the one beside 
 
 test("one AI button on every tab: in the top row between zoom and the account, also on phones", () => {
   const row = header.indexOf('className="desktop-app-top-controls"');
-  const ai = header.indexOf("desktop-app-ai-trigger");
-  assert.ok(row > 0 && header.indexOf("<CanvasZoomControl", row) < ai && ai < header.indexOf("<HamburgerAppearanceBlock", row));
+  const ai = header.indexOf("desktop-app-ai-trigger", row);
+  assert.match(read("../src/components/app/phone/PhoneBar.jsx"), /AI Assistant/);
+  assert.ok(row > 0 && header.indexOf("<CanvasZoomControl", row) < ai && ai < header.indexOf('className="desktop-app-global-ai-control"', row));
   assert.doesNotMatch(header, /desktop-app-rail-ai/);
   assert.doesNotMatch(read("../src/components/app/ZenHud.jsx"), /sk-ai-pill/);
   assert.match(read("../src/styles/narrow-hud.css"), /\.desktop-app-ai-trigger\.desktop-app-ai-trigger \{\s*position: fixed !important;\s*top: var\(--header-top\)/);

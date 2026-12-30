@@ -28,6 +28,9 @@ import { ICON_RESTORE_PATCH, ICON_WIDTHS, iconColorPatch, iconWidthPatch } from 
 import TextContextDock from "./textDock/TextContextDock.jsx";
 import { registerHostFonts } from "../../features/canvas/richText/hostFonts.js";
 import { inertAttr } from "../../utils/inertAttribute.js";
+import PhoneStyleBar, { deleteSelection } from "./phone/PhoneStyleBar.jsx";
+import { TOOL_STYLE_EVENT } from "./phone/PhoneDock.jsx";
+import { useOneBar } from "../../features/hud/useOneBar.js";
 import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, SteadinessSlider, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
 import { getSteadiness, setSteadiness } from "../../features/canvas/mousePen.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
@@ -151,6 +154,14 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const [openIconBar, setOpenIconBar] = useState(null); // the icons whose full bar was asked for
   const compact = useCompactOptions();
   const isRow = useDockRow();
+  const isPhone = !useOneBar();
+  const [phoneOpen, setPhoneOpen] = useState(false); // phones: the options of the armed tool, or More of what is selected
+  useEffect(() => {
+    if (!isPhone) return undefined;
+    const toggle = () => setPhoneOpen((open) => !open);
+    window.addEventListener(TOOL_STYLE_EVENT, toggle);
+    return () => window.removeEventListener(TOOL_STYLE_EVENT, toggle);
+  }, [isPhone]);
   const knownLineElementIdsRef = useRef(null);
   useEffect(() => {
     const handleCustomTool = (event) => {
@@ -249,6 +260,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     if (previousSelectionKeyRef.current === selectionKey) return;
     previousSelectionKeyRef.current = selectionKey;
     closePanel();
+    setPhoneOpen(false);
     setOpenIconBar(null);
   }, [selectionKey, closePanel]);
   const editingTextElement = appState.editingTextElement?.type === "text" ? appState.editingTextElement : null;
@@ -263,6 +275,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     if (previousToolRef.current === tool) return;
     previousToolRef.current = tool;
     closePanel();
+    setPhoneOpen(false);
   }, [tool, closePanel]);
   const isNote = selected.length > 0 && selected.every(isNoteLikeElement);
   // A stamp is a few shapes that belong together: one color for all of it, and none of the options of a single shape.
@@ -667,7 +680,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const kindOfColor = isStamp ? "stamp" : isNote ? "note" : iconOnlySelection ? "icon" : filling ? "fill" : "stroke";
   const colorControls = (
     <>
-      {isShape && compact && <Choices label="Color applies to" value={shapeColorTarget} onChange={setShapeColorTarget} options={[{ value: "stroke", label: "Stroke" }, { value: "fill", label: "Fill" }]} />}
+      {isShape && compact && !(isPhone && isSelection) && <Choices label="Color applies to" value={shapeColorTarget} onChange={setShapeColorTarget} options={[{ value: "stroke", label: "Stroke" }, { value: "fill", label: "Fill" }]} />}
       {isShape && !compact && (
         <div className="sk-opt-target" role="group" aria-label="Color applies to">
           {[["stroke", "Line"], ["fill", "Fill"]].map(([value, label]) => <button key={value} type="button" aria-pressed={shapeColorTarget === value} onMouseDown={keepFocus} onClick={() => setShapeColorTarget(value)}>{label}</button>)}
@@ -838,10 +851,45 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     <PanelButton label="Details" name="More options" open={openId === "more"} stacked onClick={() => togglePanel("more")}><OptIcon d={ICONS.sliders} /></PanelButton>
   );
 
+  const textDock = textDockMode && (
+    <TextContextDock
+      apiRef={apiRef} theme={appState.theme} hasTextTarget={hasTextTarget} compact={compact} defaultFontFamily={appState.currentItemFontFamily}
+      textElement={first?.type === "text" ? first : null}
+      strokeColor={strokeColor} opacity={opacity} fontSize={fontSize} textAlign={textAlign}
+      update={update} updateTextFormat={updateTextFormat} mapTextTargets={mapTextTargets}
+      moveLayers={moveLayers} layerDisabled={!hasLayerTarget} resetTextFormatting={resetTextFormatting}
+      textWrap={textWrap} onTextWrap={wrapTargets.length ? updateTextWrap : null}
+      recentCustomColors={recentCustomColors} onCommitColor={colorPickerProps.onCommit} onEndColorSession={endPickSession}
+      canConvertToMarkdown={canConvertToMarkdown} convertToMarkdownBox={convertToMarkdownBox} rememberStyle={rememberStyle}
+    />
+  );
+  if (isPhone && canEdit && !isDesignPart && (everySelected.length > 0 || isSelection)) {
+    const done = () => { document.activeElement?.blur?.(); onClearSelection?.(); };
+    const known = isVisible && !textDockMode;
+    return (
+      <PhoneStyleBar
+        label={known ? `${title} options` : textDockMode ? "Text options" : "Selection"}
+        target={shapeColorTarget} onTarget={known && isShape ? setShapeColorTarget : null}
+        middle={textDockMode && <div ref={dockRef} className="ph-text-dock sketchizi-tool-options-dock is-open is-compact is-text-dock">{textDock}</div>}
+        colours={known && showColor ? colorControls : null}
+        more={(known || selected.length >= 2) && <>
+          {known && <>
+            {showStrokeWidth && <PanelRow label="Width">{widthControls}</PanelRow>}
+            {showStrokeStyle && <PanelRow label="Line style">{styleControls}</PanelRow>}
+          </>}
+          {arrangeButton && arrangeRows}
+          {known && detailRows}
+        </>}
+        moreOpen={phoneOpen} onMore={() => setPhoneOpen(!phoneOpen)}
+        onDelete={() => deleteSelection(apiRef.current)} onDone={done}
+      />
+    );
+  }
+
   return (
     <div
       ref={dockRef}
-      className={`sketchizi-tool-options-dock${isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}${compact ? " is-compact" : ""}${wasIconBarClosedRef.current ? " is-icon-dot" : ""}`}
+      className={`sketchizi-tool-options-dock${isPhone && !phoneOpen ? " is-put-away" : ""}${isVisible ? " is-open" : " is-collapsed"}${textDockMode ? " is-text-dock" : ""}${compact ? " is-compact" : ""}${wasIconBarClosedRef.current ? " is-icon-dot" : ""}`}
       role="toolbar"
       aria-label={`${title} options`}
       data-tool={type}
@@ -849,18 +897,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       inert={inertAttr(!isVisible)}
       onMouseDown={keepFocus}
     >
-      {textDockMode ? (
-        <TextContextDock
-          apiRef={apiRef} theme={appState.theme} hasTextTarget={hasTextTarget} compact={compact} defaultFontFamily={appState.currentItemFontFamily}
-          textElement={first?.type === "text" ? first : null}
-          strokeColor={strokeColor} opacity={opacity} fontSize={fontSize} textAlign={textAlign}
-          update={update} updateTextFormat={updateTextFormat} mapTextTargets={mapTextTargets}
-          moveLayers={moveLayers} layerDisabled={!hasLayerTarget} resetTextFormatting={resetTextFormatting}
-          textWrap={textWrap} onTextWrap={wrapTargets.length ? updateTextWrap : null}
-          recentCustomColors={recentCustomColors} onCommitColor={colorPickerProps.onCommit} onEndColorSession={endPickSession}
-          canConvertToMarkdown={canConvertToMarkdown} convertToMarkdownBox={convertToMarkdownBox} rememberStyle={rememberStyle}
-        />
-      ) : <>
+      {textDockMode ? textDock : <>
         {/* The panel sits outside the bar: the bar may scroll sideways, and would clip it. */}
         {openId && panelContent && <OptionsPanel label={panelLabel} className={panelClass} anchored={!compact}>{panelContent}</OptionsPanel>}
         <div className="sk-opt-bar">

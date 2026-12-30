@@ -136,28 +136,6 @@ test("the settings panel closes with the selection and stays closed", async ({ p
   await expect(panel).toHaveCount(0);
 });
 
-test("on a phone the bars stay inside the screen", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto("/?editor=1");
-  await page.locator(".sketchizi-tool-sidebar").waitFor();
-  await page.keyboard.press("Control+K");
-  await page.locator(".sketchizi-command-palette").waitFor();
-  await page.keyboard.type("system design");
-  await page.getByRole("option", { name: /Open System Design Studio/ }).first().click();
-  const studio = page.getByTestId("system-design-studio");
-  await studio.getByRole("button", { name: /^Order pipeline/ }).click();
-  await studio.getByRole("button", { name: "Test traffic" }).click();
-  for (const selector of [".sd-test", ".sd-advice", ".sd-parts"]) {
-    const box = await studio.locator(selector).boundingBox();
-    expect(box.x, selector).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, selector).toBeLessThanOrEqual(390);
-  }
-  await expect(studio.getByRole("button", { name: "Code", exact: true })).toBeInViewport({ ratio: 0.99 }); // the parts scroll, the rest stays in reach
-  const tools = await page.locator(".sketchizi-tool-sidebar").boundingBox();
-  const row = await studio.locator(".sd-parts").boundingBox();
-  expect(row.y + row.height).toBeLessThanOrEqual(tools.y);
-});
-
 test("the machine of a part shows on its card, can be changed, and survives a reload", async ({ page }) => {
   const studio = await openSystemDesign(page);
   await studio.getByRole("button", { name: /^Order pipeline/ }).click();

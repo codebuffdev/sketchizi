@@ -35,9 +35,9 @@ const openTasks = async (page) => {
   await page.goto("/");
   const box = page.locator(".tm-quickadd input").first();
   const phone = page.viewportSize().width < 768; // there it has its own button
-  const button = page.getByRole("button", { name: phone ? "Todo List" : "Create new tab" }).first();
+  const button = page.getByRole("button", { name: phone ? "Tasks" : "Create new tab", exact: true }).first();
   await expect(box.or(button).first()).toBeVisible();
-  if (!await box.isVisible()) { await button.click(); if (!phone) await page.locator(".canvas-tabs-create-option--todo").click(); }   // after a reload the tab is open already
+  if (!await box.isVisible()) { await button.click(); await (phone ? page.getByRole("button", { name: "Board, week and timer" }) : page.locator(".canvas-tabs-create-option--todo")).click(); }   // after a reload the tab is open already
   await expect(box).toBeVisible();
 };
 const add = async (page, title) => { const box = page.locator(".tm-quickadd input").first(); await box.fill(title); await box.press("Enter"); };
