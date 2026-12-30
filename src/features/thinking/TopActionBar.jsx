@@ -1,3 +1,4 @@
+import useOnePanel from "../navigation/onePanel.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FRAMEWORKS, quickPickFrameworks, searchFrameworks } from "./frameworksData.js";
 import { FrameworkTile } from "./FrameworkVisuals.jsx";
@@ -25,6 +26,7 @@ export default function TopActionBar({ menu, onMenu, onAddFramework, onExploreMo
   const searchRef = useRef(null);
   const [query, setQuery] = useState("");
 
+  useOnePanel("parts", Boolean(menu), () => onMenu(null));
   useEffect(() => {
     if (!menu) return undefined;
     const onDown = (event) => { if (rootRef.current && !rootRef.current.contains(event.target)) onMenu(null); };

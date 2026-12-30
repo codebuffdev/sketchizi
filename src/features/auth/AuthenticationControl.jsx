@@ -1,3 +1,4 @@
+import useOnePanel from "../navigation/onePanel.js";
 import { Suspense, lazy, useEffect, useState, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { closeOnEscape } from "../hud/popoverEscape.js";
@@ -34,6 +35,7 @@ export default function AuthenticationControl({ getElementCount, handlesAuthRequ
   const [auth, setAuth] = useState({ status: "loading", user: null, error: "" });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  useOnePanel("account", profileMenuOpen, () => setProfileMenuOpen(false));
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [quotasOpen, setQuotasOpen] = useState(false);
   // Settings → Integrations → Notion. Reopens with the result after Notion's authorization page sends the user back.

@@ -1,3 +1,4 @@
+import useOnePanel, { closeOpenPanels } from "../../features/navigation/onePanel.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { strokeWidthAppStatePatch } from "../../features/canvas/strokeWidthKey.js";
@@ -89,6 +90,7 @@ export default function PrimaryDock({
   onActiveToolChange = null,
   onOpenIcons = null,
   iconsOpen = false,
+  iconsPinned = false, // it stays open beside the tools, which then show the one in use
   onOpenLayers = null,
 }) {
   const [activeTool, setActiveTool] = useState(() => dockToolIdOf(apiRef.current?.getAppState?.()?.activeTool));
@@ -215,6 +217,7 @@ export default function PrimaryDock({
   /* ---------------------------------------------------------------- menus */
   const selectionKey = selected.map((element) => element.id).sort().join("|");
   const closeMenu = useCallback(() => setOpenSlotId(null), []);
+  useOnePanel("tool-menu", Boolean(openSlotId), closeMenu);
   const openMenu = (slotId) => {
     clearTimer(tooltipTimerRef);
     setTooltip(null);
@@ -440,6 +443,7 @@ export default function PrimaryDock({
   };
 
   const chooseChild = (child, event) => {
+    if (!isPhone) closeOpenPanels(); // the icon library, say
     rememberChild(child);
     if (!retypeSelection(child)) runChild(child);
     closeMenu();
@@ -456,6 +460,7 @@ export default function PrimaryDock({
 
   // Keyboard shortcuts take the exact same runChild path as a click, and never move the focus.
   const chooseChildFromKeyboard = (child) => {
+    if (!isPhone) closeOpenPanels();
     rememberChild(child);
     runChild(child);
   };
@@ -578,6 +583,8 @@ export default function PrimaryDock({
         {renderSlots.map((slot, slotIndex) => {
           const grouped = isGroupedSlot(slot);
           const isActive = activeSlotId === slot.id;
+          // One button looks active: the one whose menu or panel is open, else the tool in use.
+          const looksActive = isActive && (openSlotId ? openSlotId === slot.id : !iconsOpen || iconsPinned);
           const shown = slot.more ? (isActive ? activeChild : null)
             : isActive && activeChild && !slot.pinned ? activeChild : rememberedChild(slot);
           const label = slot.more ? (isActive ? `${slot.label}: ${shown.label}` : slot.label)
@@ -587,7 +594,7 @@ export default function PrimaryDock({
           return (
             <React.Fragment key={slot.id}>
               {slot.more && !isRow && onOpenIcons && (
-                <button type="button" ref={(node) => { slotButtonRefs.current.icons = node; }} className={`sketchizi-tool-sidebar-button${iconsOpen ? " is-open" : ""}`} data-slot="icons"
+                <button type="button" ref={(node) => { slotButtonRefs.current.icons = node; }} className={`sketchizi-tool-sidebar-button${iconsOpen && !iconsPinned && !openSlotId ? " is-open" : ""}`} data-slot="icons"
                   aria-label={iconsOpen ? "Close icon library" : "Open icon library"} aria-expanded={iconsOpen} disabled={!canEdit}
                   onClick={onOpenIcons} onPointerEnter={(event) => showTooltip("icons", "Icon library", event)} onPointerLeave={hideTooltip}
                   onKeyDown={(event) => { const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (step) { event.preventDefault(); focusSlotByOffset("icons", step); } }}>
@@ -597,7 +604,7 @@ export default function PrimaryDock({
               <button
                 type="button"
                 ref={(node) => { slotButtonRefs.current[slot.id] = node; if (slotIndex === 0) firstSlotButtonRef.current = node; }}
-                className={`sketchizi-tool-sidebar-button${isActive ? " is-active" : ""}${grouped && !slot.more ? " has-children" : ""}${openSlotId === slot.id ? " is-open" : ""}${slot.pinned ? " is-pinned" : ""}`}
+                className={`sketchizi-tool-sidebar-button${looksActive ? " is-active" : ""}${grouped && !slot.more ? " has-children" : ""}${openSlotId === slot.id ? " is-open" : ""}${slot.pinned ? " is-pinned" : ""}`}
                 aria-label={label}
                 aria-pressed={isActive}
                 aria-haspopup={grouped ? "true" : undefined}

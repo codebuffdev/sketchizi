@@ -39,6 +39,7 @@ import { useFollow } from "./features/collaboration/useFollow.js";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
+import useOnePanel from "./features/navigation/onePanel.js";
 // These stylesheets belong to the lazy tab components below (and what they import). They stay here so the cascade order does not depend on which tab opens first.
 import "./features/thinking/BrainDumpPanel.css";
 import "./features/thinking/mindmap/MindMapLayer.css";
@@ -397,6 +398,12 @@ function App() {
     aiAskOpen, setAiAskOpen, toggleAiAsk,
     libraryOpen, propertiesOpen, moreToolsOpen, shortcutHelpOpen,
   } = panelState;
+  useOnePanel("icon-library", libraryOpen, () => closePanel("icon-library"), panelState.isIconLibraryPinned);
+  useOnePanel("properties", propertiesOpen, () => closePanel("properties"));
+  useOnePanel("more-tools", moreToolsOpen, () => closePanel("more-tools"));
+  useOnePanel("shortcuts", shortcutHelpOpen, () => closePanel("shortcuts"));
+  useOnePanel("search", commandPaletteOpen, closeCommandPalette);
+  useOnePanel("ai", aiAskOpen, () => setAiAskOpen(false), true); // a conversation: it stays beside the drawing
   const rightRailOpen = propertiesOpen;
   const libraryPresence = useDrawerPresence(libraryOpen);
   // Icon Library hygiene: whichever way the drawer closes (x button, Escape,
@@ -2411,7 +2418,7 @@ function App() {
             onTodoItemsChange={updateCanvasTodoItems}
             onOpenTodoTab={openTodoTab}
               onOpenIcons={toggleIconLibrary}
-              iconsOpen={libraryOpen}
+              iconsOpen={libraryOpen} iconsPinned={panelState.isIconLibraryPinned}
               onOpenLayers={() => openPanel("layers")}
             handleExcalidrawAPI={handleExcalidrawAPI}
             handleChange={handleThemeAwareExcalidrawChange}

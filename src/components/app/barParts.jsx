@@ -1,3 +1,4 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import { useEffect, useRef, useState } from "react";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 
@@ -46,6 +47,7 @@ export function BarIcon({ name, size = 18 }) {
 export function BarPopover({ name, label, className = "", panelClassName = "", panelLabel, button, onOpen, children }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  useOnePanel(name, open, () => setOpen(false));
   useEffect(() => {
     if (!open) return undefined;
     const outside = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };

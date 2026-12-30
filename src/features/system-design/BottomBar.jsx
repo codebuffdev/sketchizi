@@ -1,3 +1,4 @@
+import useOnePanel from "../navigation/onePanel.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BLUEPRINTS } from "./blueprints.js";
 import { LOAD_STEPS, formatRps } from "./trafficSimulator.js";
@@ -56,6 +57,7 @@ export default function BottomBar({
   const startersRef = useRef(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   useDismiss(startersRef, menu !== null, closeMenu);
+  useOnePanel("parts", menu !== null, closeMenu);
   const step = Math.max(0, LOAD_STEPS.indexOf(loadRps));
 
   const startersMenu = (

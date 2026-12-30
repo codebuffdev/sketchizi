@@ -1,3 +1,4 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
@@ -23,6 +24,7 @@ export default function AppMenu({ onOpen, run, onOpenDev, devOn, clearApi }) {
   const [asking, setAsking] = useState(false);
   const rootRef = useRef(null);
   const { style } = useTabStyle();
+  useOnePanel("menu", open, () => setOpen(false));
   const grammar = useSyncExternalStore(subscribeWritingSettings, getWritingSettings);
   useEffect(() => {
     if (!open) { setAsking(false); return undefined; }

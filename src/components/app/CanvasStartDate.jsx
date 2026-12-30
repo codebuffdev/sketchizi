@@ -1,5 +1,5 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
 import { createPortal } from "react-dom";
 import { getLocalDateString, isValidCanvasStartDate } from "../../features/canvas/canvasStartDate.js";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
@@ -76,7 +76,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
   const [tabPopoverPos, setTabPopoverPos] = useState(null);
   useSyncExternalStore(versionSnapshotStore.subscribe, versionSnapshotStore.getVersion);
   const popoverPresence = usePresence(open, 130);
-  useExclusiveTabPanel("activity-history", open, () => setOpen(false)); // never open together with the canvas options panel
+  useOnePanel("activity-history", open, () => setOpen(false));
 
   useEffect(() => {
     setVisibleMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));

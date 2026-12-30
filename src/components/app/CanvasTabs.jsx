@@ -1,10 +1,10 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import TabsSideList, { SidePanelGlyph } from "./TabsSideList.jsx";
 import { setSideOpen, useTabStyle } from "../../features/workspace/tabStyle.js";
 import { BarIcon } from "./barParts.jsx";
 import { useOneBar } from "../../features/hud/useOneBar.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { startPresenting, useCanPresent } from "../../features/frames/presentEvent.js";
-import { useExclusiveTabPanel } from "./tabPanelExclusive.js";
 import { createPortal } from "react-dom";
 import { getTabDisplayName, getTabLabel } from "../../features/workspace/tabLabel.js";
 import { BROWSER_FILES_ICON, describeTabSync, getTabStatusClass } from "../../features/workspace/tabCloudState.js";
@@ -218,9 +218,12 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const canPresent = useCanPresent(); // the open canvas has frames
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [activeMenuOpen, setActiveMenuOpen] = useState(false);
-  useExclusiveTabPanel("canvas-options", activeMenuOpen, () => setActiveMenuOpen(false)); // never open together with the activity history panel
   const [closedMenuOpen, setClosedMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  useOnePanel("tab-list", overflowOpen, () => setOverflowOpen(false));
+  useOnePanel("tab-menu", activeMenuOpen, () => setActiveMenuOpen(false));
+  useOnePanel("closed-tabs", closedMenuOpen, () => setClosedMenuOpen(false));
+  useOnePanel("new-tab", createMenuOpen, () => setCreateMenuOpen(false));
   const menuAfterSwitchRef = useRef(null); // right-click on another tab: it opens first, then its menu
   const [hoverPreview, setHoverPreview] = useState(null); // { id, rect, open, instant }
   const hoverExitTimerRef = useRef(null);

@@ -1,3 +1,4 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useDismiss } from "../../features/system-design/useDismiss.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
@@ -12,6 +13,7 @@ export default function BoardDock({ label, isDark, tools, more = [] }) {
   const ref = useRef(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(ref, open, close);
+  useOnePanel("tool-menu", open, close);
   const menuRef = useRef(null);
   // Beside the button, moved as far as it takes to be between the title bar and the view bar.
   useLayoutEffect(() => {
@@ -31,7 +33,7 @@ export default function BoardDock({ label, isDark, tools, more = [] }) {
     <nav ref={ref} className={`sketchizi-tool-sidebar is-expanded is-board${isDark ? " is-dark" : ""}`} aria-label={label} style={{ "--dd-count": count }}>
       <div className="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation="vertical" aria-label={label}>
         {tools.map((tool, index) => (tool ? (
-          <button key={tool.id} type="button" className={`sketchizi-tool-sidebar-button${tool.on ? " is-active" : ""}`} data-slot={tool.id} aria-label={tool.label} aria-pressed={tool.on} title={tool.title || tool.label} disabled={tool.disabled} onPointerDown={tool.onPointerDown} onClick={() => { close(); tool.run(); }}>
+          <button key={tool.id} type="button" className={`sketchizi-tool-sidebar-button${tool.on && !open ? " is-active" : ""}`} data-slot={tool.id} aria-label={tool.label} aria-pressed={tool.on} title={tool.title || tool.label} disabled={tool.disabled} onPointerDown={tool.onPointerDown} onClick={() => { close(); tool.run(); }}>
             {icon(tool.icon, 20)}
           </button>
         ) : <div key={`line-${index}`} className="sketchizi-tool-sidebar-divider" aria-hidden="true" />))}

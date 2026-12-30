@@ -1,3 +1,4 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import { closeOnEscape as onEscape } from "../../features/hud/popoverEscape.js";
 import { showSlides, useCanPresent } from "../../features/frames/presentEvent.js";
 import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
@@ -457,6 +458,7 @@ export default function DesktopAppHeader({
     _tick: retryTick,
   });
   const [isWorkspacePopoverOpen, setIsWorkspacePopoverOpen] = useState(false);
+  useOnePanel("files", isWorkspacePopoverOpen, () => setIsWorkspacePopoverOpen(false));
   const localFiles = useSearchFiles({ open: isWorkspacePopoverOpen, closedTabs, reopenClosedTab: onReopenClosedTab, openBrowserFile: onOpenBrowserFile });
   workspacePopoverOpenRef.current = isWorkspacePopoverOpen;
   // Closing the rail closes the Saved Files popover that was opened from it.

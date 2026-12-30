@@ -1,3 +1,4 @@
+import useOnePanel from "../navigation/onePanel.js";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { closeOnEscape } from "../hud/popoverEscape.js";
 import CustomColor from "./CustomColor.jsx";
@@ -26,6 +27,7 @@ export default function NotebookDock({
   const toggle = (next) => show(open === next ? null : next);
   const act = (run) => () => { close(); run(); };
 
+  useOnePanel("tool-menu", Boolean(open), close);
   useEffect(() => { setPanel(null); }, [source, Boolean(zen)]);
   useEffect(() => {
     if (!panel) return undefined;

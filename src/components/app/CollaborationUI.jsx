@@ -1,3 +1,4 @@
+import useOnePanel from "../../features/navigation/onePanel.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import SessionChat from "../session/SessionChat.jsx";
@@ -21,6 +22,7 @@ export default function CollaborationUI({
 }) {
   const [panel, setPanel] = useState(""); // "people", "chat" or none
   const chatOpen = panel === "chat";
+  useOnePanel("room", Boolean(panel), () => setPanel(""), panel === "chat"); // the chat stays open while you draw
   const [recipient, setRecipient] = useState("everyone"); // or "host", or for the host one person's id
   const [draft, setDraft] = useState("");
   const [unreadIds, setUnreadIds] = useState(() => new Set());

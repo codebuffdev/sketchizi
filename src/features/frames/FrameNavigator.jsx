@@ -1,3 +1,4 @@
+import useOnePanel from "../navigation/onePanel.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CaptureUpdateAction, getCommonBounds } from "@excalidraw/excalidraw";
 import {
@@ -200,6 +201,7 @@ export default function FrameNavigator({ storyboard = true, apiRef, apiReady, ac
     return () => clearTimeout(timer);
   }, [apiRef, apiReady, canEdit, activeCanvasId, goToFrame, storyboard]);
 
+  useOnePanel("frames", menuOpen, () => setMenuOpen(false));
   // Jump popover: close on outside press / Escape.
   useEffect(() => {
     if (!menuOpen) return undefined;

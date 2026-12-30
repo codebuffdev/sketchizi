@@ -1,3 +1,4 @@
+import useOnePanel from "../../../features/navigation/onePanel.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { closeOnEscape } from "../../../features/hud/popoverEscape.js";
 import { createSteadySmoother } from "../../../features/canvas/mousePen.js";
@@ -24,6 +25,7 @@ export function useOptionsPanel(rootRef, onClose = null) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const close = useCallback(() => { setOpenId(null); onCloseRef.current?.(); }, []);
+  useOnePanel("tool-options", Boolean(openId), close);
   const toggle = (id) => (openId === id ? close() : setOpenId(id));
   useEffect(() => {
     if (!openId) return undefined;
