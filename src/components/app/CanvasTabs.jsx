@@ -13,7 +13,6 @@ import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, creat
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { closeOnEscape as registerEscape } from "../../features/hud/popoverEscape.js";
-import { MAX_PINNED_TABS, PIN_LIMIT_MESSAGE } from "../../features/workspace/tabPinning.js";
 import { MAX_VISIBLE_TABS, MAX_VISIBLE_TABS_WIDE, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
 import { DEVOPS_STUDIOS } from "../../features/devops/devopsStudio.js";
 import StudioGlyph from "../../features/devops/StudioGlyph.jsx";
@@ -113,7 +112,7 @@ function useTabsThatFit(tabs, enabled) {
   }, [enabled]);
   return useMemo(() => {
     if (room === null) return null;
-    let left = room - 20 - 48 - 34; // the divider, + and the ×
+    let left = room - 20 - 48 - 72; // the divider, +, and the dot, arrow and × of the open tab
     const widths = tabs.map(tabWidth).sort((a, b) => b - a);
     if (tabs.length > MAX_VISIBLE_TABS_WIDE || widths.reduce((sum, width) => sum + width, 0) > left) left -= 76; // "All 12"
     let count = 0;
@@ -219,7 +218,7 @@ const OPEN_OPTIONS = [
   ["open-local", "This computer", "Drawing files", "M4 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z"],
 ];
 
-export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, activeStatusClass = "is-saved", activeStatusLabel = "Saved", disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false, liveTabId = "", liveTabStatus = "" }) {
+export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCreate, onClose, onReorder, onTogglePin, switcher = null, onRename, closedTabs = [], onReopenClosedTab, onDeleteClosedTab, onClearClosedTabs, activeMenu = null, activeHistory = null, activeRenameField = null, disabled = false, showAddButton = true, previewWorkspaceName = "", previewStorageLabel = "Cloud", aiPanelOpen = false, liveTabId = "", liveTabStatus = "" }) {
   // Saved "Frames N" tabs read as "Storyboard N"; stored ids, type and mode are untouched.
   const tabs = useMemo(() => (storedTabs || []).map((tab) => { const name = getTabLabel(tab); return name === tab.name ? tab : { ...tab, name }; }), [storedTabs]);
   const canPresent = useCanPresent(); // the open canvas has frames
@@ -228,7 +227,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   useExclusiveTabPanel("canvas-options", activeMenuOpen, () => setActiveMenuOpen(false)); // never open together with the activity history panel
   const [closedMenuOpen, setClosedMenuOpen] = useState(false);
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
-  const [tabMenuId, setTabMenuId] = useState(null);
+  const menuAfterSwitchRef = useRef(null); // right-click on another tab: it opens first, then its menu
   const [hoverPreview, setHoverPreview] = useState(null); // { id, rect, open, instant }
   const hoverExitTimerRef = useRef(null);
   const hoverContextRef = useRef({});
@@ -252,7 +251,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const dismissHoverPreview = useCallback(() => hoverIntentRef.current?.dismiss(), []);
   const [pinPulse, setPinPulse] = useState({ count: 0, on: false });
   const pinPulseTimerRef = useRef(null);
-  const tabMenuRef = useRef(null);
+  const activeMenuRef = useRef(null);
   const rootRef = useRef(null);
   const sideRef = useRef(null);
   const tabRoots = useMemo(() => ({ contains: (node) => Boolean(rootRef.current?.contains(node) || sideRef.current?.contains(node)) }), []); // the bar and the side list
@@ -285,8 +284,6 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   // With the button or the side list only the open tab is in the bar: the rest are in the list.
   const collapsed = style !== "bar" || (collapsedPref && tabs.length > 1);
   const isPinnedTab = (tab) => Boolean(tab?.pinned && !tab.isTodoTab);
-  const pinnedCount = tabs.filter(isPinnedTab).length;
-  const atPinLimit = pinnedCount >= MAX_PINNED_TABS;
   // Pinned tabs are always on screen, at the far left. The remaining slots show
   // a window of the unpinned tabs that keeps the active one in view.
   const visibleTabs = useMemo(() => {
@@ -427,10 +424,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
 
   useEffect(() => {
     setOverflowOpen(false);
-    setActiveMenuOpen(false);
+    setActiveMenuOpen(menuAfterSwitchRef.current === activeId);
+    menuAfterSwitchRef.current = null;
     setClosedMenuOpen(false);
     setCreateMenuOpen(false);
-    setTabMenuId(null);
   }, [activeId]);
 
   useEffect(() => () => { if (pinPulseTimerRef.current) window.clearTimeout(pinPulseTimerRef.current); }, []);
@@ -438,7 +435,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const toggleList = () => { setActiveMenuOpen(false); setClosedMenuOpen(false); setCreateMenuOpen(false); setOverflowOpen((open) => !open); };
 
   // The pop-out never competes with a drag, a menu or a layout change.
-  const hoverBlocked = Boolean(dragState) || Boolean(tabMenuId) || overflowOpen || activeMenuOpen || closedMenuOpen || createMenuOpen || disabled;
+  const hoverBlocked = Boolean(dragState) || overflowOpen || activeMenuOpen || closedMenuOpen || createMenuOpen || disabled;
   hoverContextRef.current = { blocked: hoverBlocked };
   useEffect(() => { if (hoverBlocked) dismissHoverPreview(); }, [hoverBlocked, dismissHoverPreview]);
   useEffect(() => { dismissHoverPreview(); }, [activeId, dismissHoverPreview]);
@@ -453,32 +450,15 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     };
   }, [dismissHoverPreview]);
 
-  // Right-click menu for a single tab (Pin tab / Unpin tab).
-  useEffect(() => {
-    if (!tabMenuId) return undefined;
-    tabMenuRef.current?.querySelector("[role='menuitem']")?.focus();
-    const closeOnOutsideInteraction = (event) => {
-      if (!tabMenuRef.current?.contains(event.target)) setTabMenuId(null);
-    };
-    const closeOnEscape = (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      setTabMenuId(null);
-    };
-    document.addEventListener("pointerdown", closeOnOutsideInteraction, true);
-    document.addEventListener("keydown", closeOnEscape, true);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsideInteraction, true);
-      document.removeEventListener("keydown", closeOnEscape, true);
-    };
-  }, [tabMenuId]);
+  // One menu for a tab, from its arrow or a right-click: where it is saved, its name, its pin, its versions.
+  const openTabMenu = (tabId) => {
+    setOverflowOpen(false); setClosedMenuOpen(false); setCreateMenuOpen(false);
+    if (tabId === activeId) { setActiveMenuOpen(true); return; }
+    menuAfterSwitchRef.current = tabId;
+    selectTab(tabId);
+  };
 
-  useEffect(() => {
-    if (tabMenuId && !tabs.some((tab) => tab.id === tabMenuId)) setTabMenuId(null);
-  }, [tabs, tabMenuId]);
-
-  // Pin from the badge button or the context menu. When the cap refuses it,
+  // Pin from the badge button. When the cap refuses it,
   // briefly highlight the pinned badges so it is clear which ones to release.
   const requestPinToggle = (tabId) => {
     const result = onTogglePin?.(tabId);
@@ -500,7 +480,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     const dismissOnCanvasInteraction = (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (rootRef.current?.contains(target) || overflowMenuRef.current?.contains(target)) return;
+      if (rootRef.current?.contains(target) || overflowMenuRef.current?.contains(target) || activeMenuRef.current?.contains(target)) return;
       if (!target.closest(CANVAS_SURFACE_SELECTOR)) return;
       setOverflowOpen(false);
       setActiveMenuOpen(false);
@@ -533,18 +513,16 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     return () => window.removeEventListener("resize", place);
   }, [createMenuOpen, closedMenuOpen]);
 
-  // The tab options menu opens under its own tab, nudged back inside the window. Phones keep the full-width sheet
-  // from narrow-hud.css.
+  // The tab's menu opens under its own tab, nudged back inside the window.
   useLayoutEffect(() => {
     const root = rootRef.current;
-    const menu = activeMenuOpen ? root?.querySelector(".canvas-tabs-active-menu") : null;
+    const menu = activeMenuOpen ? activeMenuRef.current : null;
     if (!menu) return undefined;
     const place = () => {
       const tab = root.querySelector(".canvas-tab-item.is-active");
-      if (!tab || window.matchMedia?.("(max-width: 520px)").matches) { menu.style.left = ""; return; }
-      const margin = 8;
-      const left = Math.max(margin, Math.min(tab.getBoundingClientRect().left, window.innerWidth - menu.offsetWidth - margin));
-      menu.style.left = `${Math.round(left - root.getBoundingClientRect().left)}px`;
+      if (!tab) return;
+      const margin = 12;
+      menu.style.left = `${Math.round(Math.max(margin, Math.min(tab.getBoundingClientRect().left, window.innerWidth - menu.offsetWidth - margin)))}px`;
     };
     place();
     window.addEventListener("resize", place);
@@ -596,9 +574,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   useEffect(() => {
     if (!activeMenuOpen) return undefined;
     const closeOnOutsideInteraction = (event) => {
-      if (!rootRef.current?.contains(event.target)) setActiveMenuOpen(false);
+      if (activeMenuRef.current?.contains(event.target) || event.target.closest?.(".ob-save")) return;
+      setActiveMenuOpen(false);
     };
-    const releaseEscape = registerEscape(() => setActiveMenuOpen(false)); // wherever the focus is
+    const releaseEscape = registerEscape(() => { setActiveMenuOpen(false); rootRef.current?.querySelector(".ob-save")?.focus(); }); // wherever the focus is
     document.addEventListener("pointerdown", closeOnOutsideInteraction, true);
     return () => {
       document.removeEventListener("pointerdown", closeOnOutsideInteraction, true);
@@ -648,7 +627,6 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
 
   const renderTab = (tab) => {
     const pinned = isPinnedTab(tab);
-    const pinBlocked = !pinned && atPinLimit;
     const pinLabel = `Unpin ${tab.name}`;
     return (
     <div
@@ -659,11 +637,10 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       onMouseEnter={(event) => { if (activeId !== tab.id && !hoverContextRef.current.blocked && event.buttons === 0) hoverIntentRef.current?.enter(tab.id); }}
       onMouseLeave={() => hoverIntentRef.current?.leave()}
       onContextMenu={(event) => {
-        if (tab.isTodoTab || !onTogglePin) return;
+        if (!activeMenu) return;
         event.preventDefault();
         event.stopPropagation();
-        setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(false); setCreateMenuOpen(false);
-        setTabMenuId(tab.id);
+        openTabMenu(tab.id);
       }}
     >
       <button
@@ -686,7 +663,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         {tab.isTodoTab ? <TodoGlyph /> : liveTabId === tab.id ? <span className={`canvas-tab-icon canvas-tab-live is-${liveTabStatus}`} role="img" aria-label={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} title={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
         <span className="canvas-tab-name">{getTabDisplayName(tab.name)}</span>
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
-        {tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : activeId === tab.id ? <span className={`canvas-tab-status-dot ${activeStatusClass}`} role="status" aria-label={activeStatusLabel} title={activeStatusLabel} /> : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
+        {activeId === tab.id && activeMenu ? null : tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
       {/* With frames on the canvas the tab's icon is the play button, in the same place, so the tab keeps its size. */}
       {activeId === tab.id && canPresent && !tab.isTodoTab && (
@@ -694,17 +671,17 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3.5h18M4.5 3.5v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-11M12 16.5v2M8 21.5l4-3 4 3" /><path d="M10.3 7.3v5.4l4.4-2.7z" fill="currentColor" stroke="none" /></svg>
         </button>
       )}
-      {/* The tab options dropdown. With a mouse it shares one slot with the status dot: the dot at rest, the chevron on hover or focus. */}
+      {/* The dot says whether it is saved; the arrow opens where, and everything else about this tab. */}
       {activeId === tab.id && activeMenu && (
-        <span className="canvas-tab-inline-tools">
-          <button type="button" className={`canvas-tab-menu-trigger${activeMenuOpen ? " is-open" : ""}`} aria-label="Canvas options" aria-haspopup="dialog" aria-expanded={activeMenuOpen} title={activeMenuOpen ? "Close tab options" : "Tab options"} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen((open) => !open); }} disabled={disabled}><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m4.25 6.25 3.75 3.75 3.75-3.75" /></svg></button>
-        </span>
+        <button type="button" className={`ob-save is-${activeMenu.tone}${activeMenuOpen ? " is-open" : ""}`} aria-label={`${activeMenu.state}. Canvas options`} title={`${activeMenu.state}. Save, rename and more`} aria-haspopup="dialog" aria-expanded={activeMenuOpen} disabled={disabled}
+          onClick={(event) => { event.stopPropagation(); if (activeMenuOpen) setActiveMenuOpen(false); else openTabMenu(tab.id); }}>
+          {activeMenu.tone === "bad" ? <BarIcon name="alert" size={15} /> : <i className="ob-dot" aria-hidden="true" />}<BarIcon name="down" size={15} />
+        </button>
       )}
-      {/* Everything else the active tab offers (rename, pin, history, save, download, export) is in that one menu.
-          Renaming covers the name in place, so the tab never changes size. */}
+      {/* Renaming covers the name in place, so the tab never changes size. */}
       {activeId === tab.id && !tab.isTodoTab && activeRenameField && <span className="canvas-tab-inline-rename">{activeRenameField}</span>}
       {activeId === tab.id && !tab.isTodoTab && activeHistory}
-      {/* A pinned tab shows its pin (click to unpin); pinning is in the tab menu and the right-click menu. */}
+      {/* A pinned tab shows its pin (click to unpin); pinning is in the tab menu. */}
       {onTogglePin && !tab.isTodoTab && pinned && (
           <button
             type="button"
@@ -719,28 +696,6 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         )}
       {activeId === tab.id && !tab.isTodoTab && onClose && !pinned && <span className="canvas-tab-cluster-divider" aria-hidden="true" />}
       {onClose && !pinned && <button type="button" className="canvas-tab-close" aria-label={`Close ${tab.name}`} title={`Close ${tab.name}`} onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); onClose(tab.id); }} disabled={disabled}><CloseGlyph /></button>}
-      {tabMenuId === tab.id && (
-        <div ref={tabMenuRef} className="canvas-tab-context-menu" role="menu" aria-label={`${tab.name} tab options`}>
-          <button
-            type="button"
-            role="menuitem"
-            className={pinBlocked ? "is-blocked" : ""}
-            aria-disabled={pinBlocked || undefined}
-            title={pinBlocked ? PIN_LIMIT_MESSAGE : undefined}
-            onClick={() => { setTabMenuId(null); requestPinToggle(tab.id); }}
-          >
-            <span aria-hidden="true">📌</span>
-            <span>{pinned ? "Unpin tab" : "Pin tab"}</span>
-            {pinBlocked && <small>{pinnedCount}/{MAX_PINNED_TABS} pinned</small>}
-          </button>
-          {style === "bar" && (tabs.length > 1 || collapsedPref) && (
-            <button type="button" role="menuitem" className="canvas-tab-context-collapse" onClick={() => { setTabMenuId(null); dismissHoverPreview(); setCollapsed((value) => !value); }}>
-              <span aria-hidden="true">{collapsed ? "›" : "‹"}</span>
-              <span>{collapsed ? "Expand tab bar" : "Collapse tab bar"}</span>
-            </button>
-          )}
-        </div>
-      )}
     </div>
     );
   };
@@ -749,13 +704,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
   const tabStatus = (tab) => (tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.syncMeta && !tab.isTodoTab && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />);
   const sideHost = typeof document === "undefined" ? null : document.querySelector(".app"); // outside the header, so nothing there clips or moves it
 
-  const activeTab = tabs.find((tab) => tab.id === activeId);
-  const activeTabPinned = Boolean(activeTab && isPinnedTab(activeTab));
-  const activeTabPin = !onTogglePin || !activeTab || activeTab.isTodoTab ? null : {
-    pinned: activeTabPinned,
-    blocked: !activeTabPinned && atPinLimit,
-    toggle: () => { setActiveMenuOpen(false); requestPinToggle(activeTab.id); },
-  };
+  const foldBar = style === "bar" && (tabs.length > 1 || collapsedPref) ? { folded: collapsed, toggle: () => { setActiveMenuOpen(false); dismissHoverPreview(); setCollapsed((value) => !value); } } : null;
 
   return (
     <div className={`canvas-tabs-bar${collapsed ? " is-collapsed" : ""}`} role="tablist" aria-label="Workspace tabs" ref={rootRef} onContextMenu={(event) => { if (!closedTabs.length || !onReopenClosedTab) return; event.preventDefault(); setOverflowOpen(false); setActiveMenuOpen(false); setClosedMenuOpen(true); }}>
@@ -904,7 +853,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
             if (narrow) setSideOpen(false);
             if (tabId !== activeId) selectTab(tabId);
           }}
-          onRename={onRename} onClose={onClose} onUnpin={requestPinToggle} isPinned={isPinnedTab}
+          onRename={onRename} onMenu={activeMenu ? openTabMenu : null} onClose={onClose} onUnpin={requestPinToggle} isPinned={isPinnedTab}
           renderIcon={tabIcon} renderStatus={tabStatus} closeGlyph={<CloseGlyph />} pinGlyph={<PinGlyph />}
         />, sideHost)}
       {hoverPreview && typeof document !== "undefined" && (() => {
@@ -914,7 +863,8 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         const dark = Boolean(rootRef.current?.closest(".app")?.classList.contains("theme-dark"));
         return <TabHoverCard id="canvas-tab-hover-card" preview={preview} anchorRect={hoverPreview.rect} open={hoverPreview.open} instant={hoverPreview.instant} dark={dark} />;
       })()}
-      {activeMenuOpen && activeMenu && <div className="canvas-tabs-active-menu" role="dialog" aria-label="Canvas options">{activeMenu({ close: () => setActiveMenuOpen(false), pin: activeTabPin })}</div>}
+      {activeMenuOpen && activeMenu && sideHost && createPortal(
+        <div ref={activeMenuRef} className="ob-panel ob-save-panel" role="dialog" aria-label="Canvas options">{activeMenu.panel({ close: () => setActiveMenuOpen(false), foldBar })}</div>, sideHost)}
       {switcher?.open && tabs.length > 1 && <TabSwitcherHud tabs={tabs} activeId={switcher.activeId} />}
     </div>
   );

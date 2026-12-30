@@ -61,11 +61,6 @@
   .app .canvas-tabs-bar .canvas-tabs-collapse { display: none !important; }
 
   /* The active tab's options menu spans the screen. */
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu {
-    left: calc(-1 * (var(--ch-pill-h) + var(--ch-pill-gap)));
-    width: calc(100vw - var(--ch-edge) * 2 - var(--safe-left, 0px) - var(--safe-right, 0px));
-    max-height: calc(100dvh - 74px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
-  }
 
   /* Zoom and Save to Notion: a second row, shown while the rail is open. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-top-controls { top: calc(var(--header-top) + var(--ch-pill-h) + var(--ch-pill-gap)); }

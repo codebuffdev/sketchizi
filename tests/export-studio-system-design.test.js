@@ -9,13 +9,9 @@ const app = read("src/App.jsx");
 const modal = read("src/components/app/ExportStudioModal.jsx");
 const nativeMenu = read("src/features/navigation/useNativeSketchiziMenu.js");
 
-test("document tab popover restores Export Studio after Recovery backup", () => {
-  const recovery = header.indexOf(">Recovery backup</span>");
-  const studio = header.indexOf(">Export studio...</span>");
-  assert.ok(header.includes('aria-label="Download and export"'));
-  assert.ok(recovery >= 0 && studio > recovery);
-  assert.ok(header.includes("Choose PNG, SVG, clipboard and export settings"));
-  assert.ok(header.includes('aria-label="Export studio"'));
+test("Export Studio is in the Share menu, the recovery backup in the tab's menu", () => {
+  assert.match(header, /<ShareMenu[\s\S]*?onExport=\{activeIsTodoTab \? null : onOpenExportStudio\}/);
+  assert.match(header, /<SavePanel[\s\S]*?onBackup=\{onDownloadRecoveryBackup\}/);
 });
 
 test("Export Studio subscribes to the active System Design graph and composes it into exports", () => {

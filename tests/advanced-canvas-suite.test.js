@@ -26,13 +26,11 @@ test("Capability 1: Canvas Mini-Map Navigator is integrated with header toggle a
   assert.ok(mapDockCss.includes("rgba(255, 255, 255, 0.92)"), "Day popover surface");
 });
 
-test("Capability 2: Export Studio is available in document dropdown while native image export and find stay disabled", () => {
+test("Capability 2: Export Studio is available in the Share menu while native image export and find stay disabled", () => {
   const nativeMenu = readFileSync(new URL("../src/features/navigation/useNativeSketchiziMenu.js", import.meta.url), "utf8");
   const commands = readFileSync(new URL("../src/features/commands/commandRegistry.js", import.meta.url), "utf8");
   const stackExport = readFileSync(new URL("../src/features/system-design/ExportStackModal.jsx", import.meta.url), "utf8");
-  assert.ok(appHeader.includes('aria-label="Download and export"'));
-  assert.ok(appHeader.includes("Export studio..."));
-  assert.ok(appHeader.includes("Choose PNG, SVG, clipboard and export settings"));
+  assert.match(appHeader, /<ShareMenu[\s\S]*?onExport=\{activeIsTodoTab \? null : onOpenExportStudio\}/);
   assert.match(appSource, /ExportStudioModal/);
   assert.match(appSource, /exportStudioOpen/);
   assert.match(appSource, /systemDesignWorkspace = systemDesign/);

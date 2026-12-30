@@ -196,16 +196,7 @@
 }
 
 /* ---------- small ghost buttons inside a tab: save-to-cloud, options ⌄, pin, close ---------- */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-inline-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) {
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-pin, .canvas-tab-close) {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -222,46 +213,16 @@
   opacity: 1;
   cursor: pointer;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close) svg { width: 13px; height: 13px; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):hover,
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-menu-trigger.is-open {
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-pin, .canvas-tab-close) svg { width: 13px; height: 13px; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-pin, .canvas-tab-close):hover {
   background: var(--gt-hover);
   color: var(--gt-ink);
 }
 /* On the coloured active tab, hover and open are a tint of the text colour, not a white or black patch. */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-close:hover { background: color-mix(in srgb, currentColor 13%, transparent); }
-/* The chevron's tint is a 20px square in the middle of the button, so a taller touch target never paints over the tab's border. */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-menu-trigger { position: relative; background: none; color: var(--gt-text); opacity: 1; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-menu-trigger::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 20px;
-  height: 20px;
-  margin: auto;
-  border-radius: 6px;
-  background: currentColor;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-menu-trigger:hover::before { opacity: .1; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-menu-trigger.is-open::before { opacity: .16; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-menu-trigger:is(:hover, .is-open) { color: var(--gt-ink); }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active .canvas-tab-menu-trigger svg { position: relative; width: 14px; height: 14px; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-pin.is-pinned { color: var(--gt-accent); }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-menu-trigger, .canvas-tab-pin, .canvas-tab-close):focus-visible { outline: none; box-shadow: var(--gt-focus); }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tab-pin, .canvas-tab-close):focus-visible { outline: none; box-shadow: var(--gt-focus); }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-cluster-divider { display: none; }
-
-/* Browser tab with a mouse: the options chevron shares one slot with the status dot, so a resting tab shows only icon, name, dot and ×,
-   and nothing changes width on hover. (The Todo tab has no dot; the installed app's title bar has its own layout.) */
-@media (hover: hover) and (display-mode: browser) {
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) > .canvas-tab .canvas-tab-status-dot { margin: 0 4px 0 3px; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) > .canvas-tab .canvas-tab-sync { margin: 0; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) > .canvas-tab-inline-tools { position: relative; z-index: 1; margin-left: -22px; opacity: 0; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]) .canvas-tab-menu-trigger { width: 20px; min-width: 20px; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]):is(:hover, :has(:focus-visible), :has(.canvas-tab-menu-trigger.is-open)) > .canvas-tab-inline-tools { opacity: 1; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active:not([data-tab-mode="todo"]):has(> .canvas-tab-inline-tools):is(:hover, :has(:focus-visible), :has(.canvas-tab-menu-trigger.is-open)) > .canvas-tab :is(.canvas-tab-status-dot, .canvas-tab-sync) { opacity: 0; }
-}
 
 /* Close: on every tab, quieter on the inactive ones until they are hovered or focused. */
 @media (hover: hover) {
@@ -325,7 +286,7 @@
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-dot.is-pending { background: var(--gt-pending); }
 
 /* ---------- menus: new canvas, recently closed, +N (portal), tab options, right-click ---------- */
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu, .canvas-tabs-active-menu, .canvas-tab-context-menu),
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu),
 .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal {
   border: 1px solid var(--gt-island-border);
   border-radius: 12px;
@@ -334,13 +295,13 @@
   box-shadow: var(--tv-shadow);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu, .canvas-tab-context-menu) [role="menuitem"],
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu) [role="menuitem"],
 .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal [role="menuitem"] {
   border-radius: 8px;
   background: transparent;
   color: var(--gt-ink);
 }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu, .canvas-tab-context-menu) [role="menuitem"]:is(:hover, :focus-visible),
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu) [role="menuitem"]:is(:hover, :focus-visible),
 .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal [role="menuitem"]:is(:hover, :focus-visible),
 .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal [role="menuitem"].is-active {
   background: var(--gt-hover);
@@ -438,21 +399,6 @@
 }
 
 /* ---------- menu placement (was canvas-tab-v4 / canvas-tab-unified) ---------- */
-@media screen {
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu {
-    top: calc(100% + 8px);
-    left: 0;
-    right: auto;
-    z-index: 55;
-    transform: none;
-    width: min(256px, calc(100vw - 24px));
-    max-height: calc(100dvh - 120px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: 14px;
-    animation: gt-menu-in 160ms cubic-bezier(.2, .7, .2, 1) both;
-  }
-}
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar :is(.canvas-tabs-create-menu, .canvas-tabs-closed-menu) {
   left: 0;
   right: auto;
@@ -511,7 +457,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item { transition: none !important; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar > .canvas-tabs-active-menu { animation: none; }
 }
 
 /* ---------- per-type tab icons ----------

@@ -25,7 +25,7 @@ test("version history is a row of the tab menu: last edit, and a dot for changes
 test("the menu opens the history under the tab; Escape closes it and gives the focus back", () => {
   assert.match(jsx, /openerRef\.current = togglePopover;/);
   assert.match(jsx, /const anchor = rootRef\.current\?\.closest\("\.canvas-tab-item"\);/);
-  assert.match(jsx, /closeOnEscape\(\(\) => \{\s*setOpen\(false\);\s*if \(inTab\) [^\n]*canvas-tab-menu-trigger[^\n]*focus\(\)/);
+  assert.match(jsx, /closeOnEscape\(\(\) => \{\s*setOpen\(false\);\s*if \(inTab\) [^\n]*\.ob-save[^\n]*focus\(\)/);
 });
 
 test("popover is one unified 310px accordion: Activity open, Version Control and Start Date collapsed", () => {

@@ -140,7 +140,6 @@ test("editor exposes an explicit Save to Cloud action and creates a cloud diagra
   const app = await readAppSource();
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const dialog = await read("../src/features/workspace/CloudSaveDialog.jsx");
-  assert.match(header, /canvas-tabs-active-menu-action-button/);
   assert.ok(header.includes('"Save to Saved Files"'));
   assert.match(header, /onSaveToCloud\?\.\(\)/);
   assert.match(app, /workspaceClient\.createDiagram\(/);

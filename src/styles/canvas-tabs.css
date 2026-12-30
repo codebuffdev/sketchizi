@@ -684,7 +684,7 @@
    canvas-side layer (page resize grips, page navigator, Excalidraw UI, which
    sit in the 10020-10050 band) so the popover is never painted over. The
    in-canvas Page Header stays at z-index: 10 and cannot compete. */
-.app .desktop-app-document-title-float:has(.canvas-tabs-create-menu, .canvas-tabs-active-menu, .canvas-tabs-closed-menu) {
+.app .desktop-app-document-title-float:has(.canvas-tabs-create-menu, .canvas-tabs-closed-menu) {
   z-index: 10065;
 }
 
@@ -769,69 +769,8 @@
 .canvas-tab-status-dot.is-ready, .canvas-tab-status-dot.is-restoring,
 .canvas-tab-status-dot.is-loading { background: #d69a32; box-shadow: 0 0 0 2px rgb(214 154 50 / 13%); }
 .canvas-tab-status-dot.is-error, .canvas-tab-status-dot.is-conflict { background: #d34b4b; box-shadow: 0 0 0 2px rgb(211 75 75 / 13%); }
-.canvas-tab-menu-trigger {
-  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 26px;
-  margin-right: 4px; padding: 0; border: 0; border-radius: 6px; background: transparent;
-  color: var(--ct-text, #647084); cursor: pointer;
-}
-.canvas-tab-menu-trigger:hover, .canvas-tab-menu-trigger.is-open { background: var(--ct-hover, #e9edf3); color: var(--ct-strong, #202a3a); }
-.canvas-tab-menu-trigger svg { transition: transform .16s ease; }
-.canvas-tab-menu-trigger.is-open svg { transform: rotate(180deg); }
-.canvas-tabs-active-menu {
-  position: absolute; z-index: 50; top: calc(100% + 8px); left: 0;
-  width: min(310px, calc(100vw - 24px)); padding: 12px;
-  border: 1px solid var(--ct-active-border, #d5dce7); border-radius: 13px;
-  background: var(--ct-active, #fff); color: var(--ct-strong, #202a3a);
-  box-shadow: 0 12px 34px rgb(15 23 42 / 16%);
-}
-.canvas-tabs-active-menu-action { display: flex; align-items: center; min-height: 34px; }
-.canvas-tabs-active-menu-action .desktop-app-save-status-wrap { position: relative; display: inline-flex; }
-.canvas-tabs-active-menu-action .desktop-app-save-status-trigger,
-.canvas-tabs-active-menu-action .desktop-app-document-rename,
-.canvas-tabs-active-menu-action .desktop-app-save-to-cloud-button {
-  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 32px;
-  min-width: 34px; padding: 0; border: 1px solid var(--ct-strip-border, #dfe4ec);
-  border-radius: 8px; background: var(--ct-active, #fff); color: var(--ct-text, #647084);
-}
-.canvas-tabs-active-menu-action .desktop-app-save-status-trigger:hover,
-.canvas-tabs-active-menu-action .desktop-app-document-rename:hover,
-.canvas-tabs-active-menu-action .desktop-app-save-to-cloud-button:hover { background: var(--ct-hover, #e9edf3); color: var(--ct-strong, #202a3a); }
-.canvas-tabs-active-menu-action .desktop-app-save-status-popover { top: 38px; left: 0; right: auto; z-index: 10070; }
-.canvas-tabs-active-menu-action .desktop-app-document-identity-name-input { max-width: 190px; }
-.canvas-tabs-active-menu-export {
-  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 0 9px;
-  border: 1px solid var(--ct-strip-border, #dfe4ec); border-radius: 8px;
-  background: var(--ct-active, #fff); color: var(--ct-strong, #202a3a);
-  font: inherit; font-size: 11px; text-align: left; cursor: pointer;
-}
-.canvas-tabs-active-menu-export:hover { background: var(--ct-hover, #e9edf3); }
-.app.theme-dark .canvas-tabs-active-menu {
-  border-color: #46546a; background: #202834; color: #f3f5fa; box-shadow: 0 12px 34px rgb(0 0 0 / 42%);
-}
-.app.theme-dark .canvas-tabs-active-menu-action .desktop-app-save-status-trigger,
-.app.theme-dark .canvas-tabs-active-menu-action .desktop-app-document-rename,
-.app.theme-dark .canvas-tabs-active-menu-action .desktop-app-save-to-cloud-button,
-.app.theme-dark .canvas-tabs-active-menu-export { border-color: #354154; background: #202834; color: #c3ccda; }
-.app.theme-dark .canvas-tabs-active-menu-action .desktop-app-save-status-trigger:hover,
-.app.theme-dark .canvas-tabs-active-menu-action .desktop-app-document-rename:hover,
-.app.theme-dark .canvas-tabs-active-menu-action .desktop-app-save-to-cloud-button:hover,
-.app.theme-dark .canvas-tabs-active-menu-export:hover { background: #303a4b; color: #fff; }
-
-.canvas-tabs-active-menu .desktop-app-document-identity-dirty-dot { width: 7px; height: 7px; flex: 0 0 7px; }
-.canvas-tabs-active-menu .desktop-app-document-identity-dirty-dot.is-saved { background: #22a06b; box-shadow: 0 0 0 3px rgba(34,160,107,.14); animation: none; }
-.canvas-tabs-active-menu .desktop-app-document-identity-dirty-dot.is-pending,
-.canvas-tabs-active-menu .desktop-app-document-identity-dirty-dot.is-saving { background: #d97706; }
-.canvas-tabs-active-menu .desktop-app-document-identity-dirty-dot.is-error { background: #d34b4b; box-shadow: 0 0 0 3px rgba(211,75,75,.14); animation: none; }
 
 /* Tab options menu: the document and its state, then one line per action. */
-.canvas-tabs-active-menu { padding: 6px; }
-.canvas-tabs-active-menu-content { display: flex; flex-direction: column; }
-.canvas-tabs-active-menu-heading { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 6px 8px 8px; }
-.canvas-tabs-active-menu-heading strong { overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.canvas-tabs-active-menu-status { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--gt-text, #4c5266); font-size: 11.5px; }
-.canvas-tabs-active-menu-status-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.canvas-tabs-active-menu-actions { display: flex; flex-direction: column; padding: 4px 0; border-top: 1px solid var(--gt-island-border, #e4e6ee); }
-.canvas-tabs-active-menu-actions:last-child { padding-bottom: 0; }
 .canvas-tabs-active-menu-action-button {
   display: flex; align-items: center; gap: 9px; width: 100%; min-width: 0; min-height: 32px; padding: 0 8px;
   border: 0; border-radius: 7px; background: transparent; color: inherit;
@@ -955,40 +894,18 @@
   flex: 0 0 8px;
 }
 
-.app.theme-dark .canvas-tab-menu-trigger,
 .app.theme-dark .canvas-tab-close {
   color: #cbd5e1;
   opacity: .55;
   transition: opacity .14s ease, background-color .14s ease, color .14s ease;
 }
 
-.app.theme-dark .canvas-tab-menu-trigger {
-  width: 24px;
-  height: 26px;
-  margin: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-}
-
-.app.theme-dark .canvas-tab-menu-trigger:hover,
-.app.theme-dark .canvas-tab-menu-trigger.is-open {
-  background: rgba(255, 255, 255, 0.08);
-  color: #f1f5f9;
-  opacity: 1;
-}
-
-.app.theme-dark .canvas-tab-item:hover .canvas-tab-menu-trigger,
 .app.theme-dark .canvas-tab-item:hover .canvas-tab-close,
-.app.theme-dark .canvas-tab-item.is-active .canvas-tab-menu-trigger,
 .app.theme-dark .canvas-tab-item.is-active .canvas-tab-close {
   opacity: .55;
 }
 
-.app.theme-dark .canvas-tab-menu-trigger:hover,
-.app.theme-dark .canvas-tab-menu-trigger.is-open,
 .app.theme-dark .canvas-tab-close:hover:not(:disabled),
-.app.theme-dark .canvas-tab-menu-trigger:focus-visible,
 .app.theme-dark .canvas-tab-close:focus-visible {
   opacity: 1;
 }
@@ -1118,7 +1035,6 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 
 /* Browser drafts: a hollow amber ring. Green is reserved for file/cloud saves. */
 .canvas-tab-status-dot.is-draft { background: transparent; box-shadow: inset 0 0 0 1.6px #d69a32; }
-.canvas-tabs-active-menu .desktop-app-document-identity-dirty-dot.is-draft { background: transparent; box-shadow: inset 0 0 0 1.6px #d69a32; animation: none; }
 
 /* Recently closed / local drafts menu */
 .canvas-tabs-closed { position: relative; display: inline-flex; }
@@ -1170,7 +1086,6 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
   overflow: visible;
 }
 .canvas-tabs-overflow-menu,
-.canvas-tabs-active-menu,
 .canvas-tabs-closed-menu {
   z-index: 50;
 }
@@ -1261,8 +1176,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .canvas-tab-pin:hover:not(.is-blocked) { opacity: 1; background: rgba(127, 127, 127, .16); filter: none; }
 .canvas-tab-pin:focus-visible { outline: 2px solid var(--ct-active-border, #8aa4d6); outline-offset: 1px; }
 .canvas-tab-pin.is-pinned { opacity: 1; filter: none; }
-.canvas-tab-pin.is-blocked,
-.canvas-tab-context-menu button.is-blocked { cursor: not-allowed; }
+.canvas-tab-pin.is-blocked { cursor: not-allowed; }
 .canvas-tab-item:hover .canvas-tab-pin.is-blocked,
 .canvas-tab-item.is-active .canvas-tab-pin.is-blocked { opacity: .3; }
 
@@ -1292,40 +1206,6 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .canvas-tab-pin.is-pulsing { animation: canvas-tab-pin-pulse 1s ease-out 1; }
 
 /* Right-click menu for one tab. Anchored under the tab it was opened on. */
-.canvas-tab-context-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 60;
-  min-width: 176px;
-  padding: 5px;
-  border: 1px solid var(--ct-active-border, #d5dce7);
-  border-radius: 10px;
-  background: var(--ct-active, #fff);
-  color: var(--ct-strong, #202a3a);
-  box-shadow: 0 12px 28px rgb(15 23 42 / 16%);
-  animation: canvas-tabs-create-in .12s ease-out;
-}
-.canvas-tab-context-menu button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  padding: 8px 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-}
-.canvas-tab-context-menu button:hover,
-.canvas-tab-context-menu button:focus-visible { outline: none; background: var(--ct-hover, #e9edf3); }
-.canvas-tab-context-menu button.is-blocked { opacity: .55; }
-.canvas-tab-context-menu small { margin-left: auto; color: var(--ct-muted, #7d8798); font-size: 10.5px; }
-.app.theme-dark .canvas-tab-context-menu { --ct-active:#202936; --ct-active-border:#3b475a; --ct-hover:#2d394a; --ct-strong:#eef2f8; --ct-muted:#9eabbf; box-shadow: 0 14px 30px rgb(0 0 0 / 34%); }
 .app.theme-dark .canvas-tab-item.is-pinned { background: rgba(255, 255, 255, .05); }
 .app.theme-dark .canvas-tab-item.is-pinned.is-active { background: rgba(255, 255, 255, .08); }
 
@@ -1405,7 +1285,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .app.theme-dark .canvas-tab-switcher-item.is-active { background: rgb(110 160 255 / 22%); box-shadow: inset 0 0 0 1px rgb(110 160 255 / 45%); }
 .app.theme-dark .canvas-tab-switcher-badge { background: rgb(240 190 90 / 20%); color: #f2c872; }
 @media (prefers-reduced-motion: reduce) {
-  .canvas-tab-switcher, .canvas-tab-context-menu { animation: none; }
+  .canvas-tab-switcher { animation: none; }
   .canvas-tab-pin.is-pulsing { animation-duration: .01s; }
 }
 
@@ -1441,7 +1321,7 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
   white-space: nowrap;
 }
 .app .canvas-tabs-bar .canvas-tab-item > .canvas-tab > :not(.canvas-tab-name),
-.app .canvas-tabs-bar .canvas-tab-item.is-active > :not(.canvas-tab):not(.canvas-tab-context-menu) {
+.app .canvas-tabs-bar .canvas-tab-item.is-active > :not(.canvas-tab, .ob-save) {
   flex-shrink: 0 !important;
 }
 .app .canvas-tabs-bar .canvas-tab-item:not(.is-active) { flex: 0 1 auto; min-width: 0; }

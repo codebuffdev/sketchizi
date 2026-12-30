@@ -7,7 +7,7 @@
  */
 
 /* In every style a dot shows only when a tab needs attention. The space stays, so nothing changes size. */
-.canvas-tab-status-dot.canvas-tab-status-dot.canvas-tab-status-dot:is(.is-pending, .is-draft, .is-saved, .is-dirty, .is-saving):not(.canvas-tabs-active-menu *) { visibility: hidden; }
+.canvas-tab-status-dot.canvas-tab-status-dot.canvas-tab-status-dot:is(.is-pending, .is-draft, .is-saved, .is-dirty, .is-saving) { visibility: hidden; }
 .app .canvas-tabs-overflow-trigger .canvas-tabs-overflow-dot.is-pending { display: none; }
 
 /* ---------- one joined bar ---------- */

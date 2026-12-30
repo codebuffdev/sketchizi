@@ -7,7 +7,7 @@ export const SidePanelGlyph = () => (
 );
 
 /** The open tabs down the left side. Where it shows is decided by the classes App puts on `.app` (see tab-styles.css). */
-const TabsSideList = forwardRef(function TabsSideList({ tabs, activeId, narrow, disabled, rowClass, onTab, onRename, onClose, onUnpin, isPinned, renderIcon, renderStatus, closeGlyph, pinGlyph }, ref) {
+const TabsSideList = forwardRef(function TabsSideList({ tabs, activeId, narrow, disabled, rowClass, onTab, onRename, onMenu, onClose, onUnpin, isPinned, renderIcon, renderStatus, closeGlyph, pinGlyph }, ref) {
   // On a small window it lies over the page: a press outside puts it away.
   useEffect(() => {
     if (!narrow) return undefined;
@@ -28,7 +28,8 @@ const TabsSideList = forwardRef(function TabsSideList({ tabs, activeId, narrow, 
         {tabs.map((tab) => {
           const active = tab.id === activeId;
           return (
-            <div key={tab.id} className={`tabs-side-row canvas-tabs-overflow-item${active ? " is-active" : ""}${rowClass(tab)}`}>
+            <div key={tab.id} className={`tabs-side-row canvas-tabs-overflow-item${active ? " is-active" : ""}${rowClass(tab)}`}
+              onContextMenu={(event) => { if (!onMenu) return; event.preventDefault(); onMenu(tab.id); }}>
               <button type="button" className="tabs-side-open" {...{ [TAB_ID_ATTRIBUTE]: tab.id }} aria-current={active ? "page" : undefined} title={tab.name} disabled={disabled}
                 onClick={() => onTab(tab.id)} onDoubleClick={() => { if (active && !tab.isTodoTab) onRename?.(tab.id); }}>
                 {renderIcon(tab)}<span className="tabs-side-name">{tab.name}</span>{renderStatus(tab)}

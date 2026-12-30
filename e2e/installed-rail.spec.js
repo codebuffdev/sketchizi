@@ -24,8 +24,11 @@ for (const layout of ["installed", "browser"]) {
       await page.setViewportSize({ width, height: 850 });
       await page.waitForTimeout(400);
       const parts = [page.getByRole("button", { name: "Open application menu" }), page.locator(".desktop-app-workspace-trigger"), page.locator(".canvas-tab-item.is-active"), page.getByRole("button", { name: "Create new tab" }),
-        page.locator(".ob-save"), page.getByRole("button", { name: "Search commands" }), page.locator(".desktop-app-ai-trigger"), page.getByRole("button", { name: "Share", exact: true }), page.locator(".desktop-app-header-right-rail .auth-header-sign-in-icon")];
+        page.getByRole("button", { name: "Search commands" }), page.locator(".desktop-app-ai-trigger"), page.getByRole("button", { name: "Share", exact: true }), page.locator(".desktop-app-header-right-rail .auth-header-sign-in-icon")];
       const boxes = await Promise.all(parts.map((part) => part.boundingBox()));
+      const arrow = await page.locator(".ob-save").boundingBox(); // in the open tab, before its ×
+      expect(arrow.x).toBeGreaterThan(boxes[2].x);
+      expect(arrow.x + arrow.width).toBeLessThanOrEqual((await page.locator(".canvas-tab-item.is-active > .canvas-tab-close").boundingBox()).x + 1);
       boxes.forEach((box, index) => {
         expect(box.y + box.height, `${width}: ${index}`).toBeLessThanOrEqual(56);
         if (index) expect(box.x, `${width}: ${index} after ${index - 1}`).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width - 1);

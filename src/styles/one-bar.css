@@ -148,12 +148,9 @@
 
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls { --ob-h: var(--wco-btn); gap: 4px !important; }
   html:root body .app.canvas-first-header .desktop-app-top-controls .ob-pop { position: relative !important; }
-  .ob-button.ob-save { gap: 9px; color: var(--ob-soft); font-weight: 400; }
-  .ob-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ob-ok); }
-  .ob-save.is-wait .ob-dot { background: var(--ob-gold); }
-  .ob-save.is-bad .ob-dot { background: var(--ob-danger); }
-  .ob-button.ob-save.is-bad { color: var(--ob-danger); }
-  .ob-save-panel, .ob-share-panel { top: calc(100% + 14px); right: 0; }
+  .ob-share-panel { top: calc(100% + 14px); right: 0; }
+  .ob-offline { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 0 10px; color: var(--ob-soft); font: 400 14px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+  .ob-offline .ob-dot { width: 8px; height: 8px; background: var(--ob-gold); }
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; background: transparent; font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
   }
@@ -164,7 +161,6 @@
   .ob-collab-note:empty { display: none; }
 
   /* narrower: the words that the icon already says go first */
-  @media (max-width: 1100px) { .ob-save.is-ok > span, .ob-save:not([class*="is-"]) > span { display: none; } }
   @media (max-width: 1000px) {
     html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .desktop-app-ai-trigger) .ob-label, .ob-share > span { display: none; }
     html:root body .app.canvas-first-header .desktop-app-workspace-trigger { width: var(--wco-btn); padding: 0; justify-content: center; }
@@ -183,14 +179,22 @@
 
   /* tabs: as wide as their name; the open one is filled and has the ×; the others are quiet */
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item { width: auto !important; min-width: 0 !important; max-width: 200px !important; flex: 0 1 auto !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item.is-active { max-width: 256px !important; flex-shrink: 0 !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item > .canvas-tab { width: auto !important; padding-inline: 12px !important; font-size: 14.5px; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item:not(.is-active) > .canvas-tab { font-weight: 400 !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item.is-active > .canvas-tab { padding-inline-end: 4px !important; font-weight: 600 !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item .canvas-tab-name { max-width: 130px; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item:not(.is-active) > .canvas-tab-close { display: none !important; }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-close { width: 30px !important; height: 30px !important; margin: 0 5px 0 0 !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-close { width: 24px !important; min-width: 24px !important; height: 24px !important; margin: 0 4px 0 0 !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-icon { width: 18px; height: 18px; }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-status-dot:not(.is-error) { display: none !important; } /* the save state says it; a failed save is marked on its tab too */
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-status-dot:not(.is-error) { display: none !important; } /* the open tab has its own dot; on the others only a failed save is marked */
+  html:root body .app.canvas-first-header .canvas-tab-item > .ob-save.ob-save { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; width: auto; min-width: 0; height: 24px; min-height: 0; margin: 0; padding: 0 5px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--ob-ink); cursor: pointer; }
+  html:root body .app.canvas-first-header .canvas-tab-item > .ob-save.ob-save:is(:hover, .is-open) { background: var(--ob-hover); }
+  .ob-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ob-off); }
+  .ob-save.is-ok .ob-dot { background: var(--ob-ok); }
+  .ob-save.is-off .ob-dot { background: var(--ob-gold); }
+  .ob-save.is-bad > svg:first-child { color: var(--ob-danger); }
+  .ob-panel.ob-save-panel { position: fixed; z-index: 10070; top: calc(var(--page-top) + 6px); }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; height: var(--wco-btn) !important; padding: 0 10px 0 12px !important; border-radius: 8px !important; color: var(--ob-ink) !important; font: 500 14.5px Inter, "Segoe UI", system-ui, sans-serif !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger:is(:hover, .is-open) { background: var(--ob-hover) !important; }
   html:root body .app.canvas-first-header .titlebar-nav { display: none; }

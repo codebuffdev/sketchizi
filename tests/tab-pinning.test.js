@@ -120,8 +120,8 @@ test("the switcher hook listens on window in the capture phase and swallows the 
 test("tab bar hides the close button on pinned tabs and offers the context menu", () => {
   const source = read("../src/components/app/CanvasTabs.jsx");
   assert.match(source, /onClose && !pinned &&/);
-  assert.match(source, /Unpin tab/);
-  assert.match(source, /Pin tab/);
+  assert.match(source, /aria-label=\{pinLabel\}/);
+  assert.match(read("../src/components/app/SavePanel.jsx"), /pin\.pinned \? "Unpin this tab" : "Pin this tab"/);
   assert.match(source, /aria-label="Switch Tab"/);
   assert.match(source, /Pinned/);
 });

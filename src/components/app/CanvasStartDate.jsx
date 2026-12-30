@@ -89,7 +89,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
     };
     const releaseEscape = closeOnEscape(() => {
       setOpen(false);
-      if (inTab) rootRef.current?.closest(".canvas-tab-item")?.querySelector(".canvas-tab-menu-trigger")?.focus(); // back to where it was opened from
+      if (inTab) rootRef.current?.closest(".canvas-tab-item")?.querySelector(".ob-save")?.focus(); // back to where it was opened from
     });
     document.addEventListener("pointerdown", closeOutside, true);
     return () => {

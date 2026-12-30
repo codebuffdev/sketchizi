@@ -16,11 +16,9 @@ test("download filename is the slugified chapter name + .sketchizi.json", () => 
   assert.equal(downloadFilename("  "), "diagram.sketchizi.json");
 });
 
-test("Download is a row of the tab menu, next to the other file actions", () => {
-  const files = header.slice(header.indexOf('aria-label="Download and export"'));
-  const order = ['"Save to file…"', "<CanvasTabDownload", "Recovery backup", "Export studio..."].map((needle) => files.indexOf(needle));
-  assert.ok(order.every((i, n) => i > 0 && (n === 0 || order[n - 1] < i)), String(order));
-  assert.match(header, /<CanvasTabDownload icon=\{[^}]*\} name=\{activeCanvasTabName\} api=\{canvasApi\} onDownload=\{onDownloadCanvas\}/);
+test("Download is in the Share menu", () => {
+  const share = header.slice(header.indexOf("<ShareMenu"));
+  assert.match(share, /<CanvasTabDownload icon=\{[^}]*\} label="Download as a Sketchizi file" name=\{activeCanvasTabName\} api=\{canvasApi\} onDownload=\{onDownloadCanvas\}/);
 });
 
 test("one click downloads the canvas file, PNG or SVG; the label confirms for 1.2s or says it failed", () => {
@@ -36,7 +34,9 @@ test("one click downloads the canvas file, PNG or SVG; the label confirms for 1.
 });
 
 test("the Todo tab never offers Rename, Pin, History or Download: they would act on the canvas underneath", () => {
-  assert.match(header, /\{!activeIsTodoTab && <section className="canvas-tabs-active-menu-actions" aria-label="This tab">/);
+  assert.match(header, /onRename=\{activeIsTodoTab \? null :/);
+  assert.match(header, /const savePin = activeIsTodoTab \|\| !onTogglePinCanvasTab \? null/);
+  assert.match(header, /const historyProps = !activeIsTodoTab && canvasId/);
   assert.match(header, /\{!activeIsTodoTab && <CanvasTabDownload /);
 });
 
@@ -51,7 +51,7 @@ test("Graphite tokens: one set for light and one for dark, status dots use them"
 });
 
 test("the tab's own icons are skinned here, and nothing separates them", () => {
-  for (const cls of ["canvas-tab-menu-trigger", "canvas-tab-pin", "canvas-tab-close"]) assert.ok(css.includes(cls), cls);
+  for (const cls of ["canvas-tab-pin", "canvas-tab-close"]) assert.ok(css.includes(cls), cls);
   assert.match(css, /\.canvas-tab-cluster-divider \{ display: none; \}/);
 });
 

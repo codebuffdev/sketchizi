@@ -10,14 +10,14 @@ test("top tab bar sits at z-40 and its tab/mode popovers at z-50", () => {
   assert.match(tabsCss, /\.app \.desktop-app-document-title-float \{\s*position: relative;\s*z-index: 40;/);
   assert.match(tabsCss, /\.app \.desktop-app-document-title-float \.canvas-tabs-overflow-menu \{\s*z-index: 50;/);
   assert.match(tabsCss, /\.canvas-tabs-bar \{\s*position: relative;\s*z-index: 40;/);
-  assert.match(tabsCss, /\.canvas-tabs-overflow-menu,\s*\.canvas-tabs-active-menu,\s*\.canvas-tabs-closed-menu \{\s*z-index: 50;/);
+  assert.match(tabsCss, /\.canvas-tabs-overflow-menu,\s*\.canvas-tabs-closed-menu \{\s*z-index: 50;/);
   assert.ok(tabsCss.includes("top:calc(100% + 8px); right:0; z-index:50"), "create-canvas popover stays z-50");
 });
 
 test("an open tab popover lifts the bar above canvas-side layers", () => {
   assert.match(
     tabsCss,
-    /\.desktop-app-document-title-float:has\(\.canvas-tabs-create-menu, \.canvas-tabs-active-menu, \.canvas-tabs-closed-menu\) \{\s*z-index: 10065;/
+    /\.desktop-app-document-title-float:has\(\.canvas-tabs-create-menu, \.canvas-tabs-closed-menu\) \{\s*z-index: 10065;/
   );
 });
 

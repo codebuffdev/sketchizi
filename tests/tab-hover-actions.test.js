@@ -12,8 +12,8 @@ test("the pin button is only rendered on an already pinned tab", () => {
 });
 
 test("pin is still reachable from the right-click menu", () => {
-  assert.match(tabs, /Pin tab/);
-  assert.match(tabs, /onContextMenu=\{\(event\) => \{\s*if \(tab\.isTodoTab \|\| !onTogglePin\) return;/);
+  assert.match(tabs, /onContextMenu=\{\(event\) => \{\s*if \(!activeMenu\) return;[\s\S]{0,80}openTabMenu\(tab\.id\);/, "the same menu as the arrow");
+  assert.match(read("src/components/app/SavePanel.jsx"), /"Unpin this tab" : "Pin this tab"/);
 });
 
 test("inactive tabs keep a fixed width: close is always there and only gets stronger on hover", () => {

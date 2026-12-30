@@ -4,33 +4,39 @@ import { readFileSync } from "node:fs";
 
 const header = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
 const tabs = readFileSync(new URL("../src/components/app/CanvasTabs.jsx", import.meta.url), "utf8");
-const panelCss = readFileSync(new URL("../src/styles/canvas-tabs-graphite.css", import.meta.url), "utf8");
+const panelCss = readFileSync(new URL("../src/styles/one-bar.css", import.meta.url), "utf8");
 
 
 test("the tab menu's cloud row saves, retries or opens the conflict choice, and says what needs attention", () => {
   const row = header.slice(header.indexOf("const cloudRow = {"), header.indexOf("const historyProps"));
   assert.match(header, /const cloudNeedsChoice = isCloudDocument && dbSyncView\.action === "resolve";/);
-  assert.match(row, /"Resolve conflict…" : isCustomPostgres \? "Save to Postgres" : "Save to cloud"/);
+  assert.match(header, /"Resolve conflict…" : isCustomPostgres \? "Your database" : "Sketchizi cloud"/);
   assert.match(row, /if \(cloudNeedsChoice\) window\.dispatchEvent\(new CustomEvent\("sketchizi:show-cloud-conflict"\)\);\s*else onSaveToCloud\?\.\(\);/);
   assert.match(row, /disabled: isCloudDocument \? dbSyncView\.disabled/);
   assert.match(row, /dbSyncView\.key === "saved" \? "Saved" : dbSyncView\.label/);
-  assert.match(header, /disabled=\{cloudRow\.disabled\}/);
+  assert.match(header, /disabled: cloudRow\.disabled, run: cloudRow\.run/);
   assert.doesNotMatch(header, /canvas-tab-local-chip/);
 });
 
 test("the menu offers cloud save on every tab type", () => {
-  const section = header.slice(header.indexOf('aria-label="Save and sync"'), header.indexOf('aria-label="Download and export"'));
-  assert.match(section, /cloudRow\.run\(\)/);
+  const section = header.slice(header.indexOf('{ id: "cloud"', header.indexOf("const savePlaces")), header.indexOf('{ id: "file"', header.indexOf("const savePlaces")));
+  assert.match(section, /run: cloudRow\.run/);
   assert.doesNotMatch(section, /isTodoTab|notionLive/);
 });
 
-test("the options dropdown sits inline in the tab", () => {
-  const inline = tabs.indexOf('className="canvas-tab-inline-tools"');
-  const trigger = tabs.indexOf("canvas-tab-menu-trigger", inline);
-  assert.ok(inline > 0 && inline < trigger && trigger < tabs.indexOf('className="canvas-tab-close"'));
+test("the open tab says whether it is saved and opens the one menu, before its ×", () => {
+  const arrow = tabs.indexOf("className={`ob-save is-${activeMenu.tone}");
+  assert.ok(arrow > 0 && arrow < tabs.indexOf('className="canvas-tab-close"'));
+  assert.match(tabs, /aria-label=\{`\$\{activeMenu\.state\}\. Canvas options`\} title=\{`\$\{activeMenu\.state\}\. Save, rename and more`\}/, "the state is in words too, not only a colour");
+  assert.match(header, /const saveTone = saveNote\[1\] === "bad" \? "bad" : offline \? "off" : saveNote\[1\] === "ok" && saveNote\[0\] !== "Draft in this browser" \? "ok" : "draft";/);
+  for (const [tone, colour] of [["ok", "ok"], ["off", "gold"]]) assert.ok(panelCss.includes(`.ob-save.is-${tone} .ob-dot { background: var(--ob-${colour}); }`));
 });
 
-test("options panel opens under the tab bar from its left edge", () => {
-  const panel = panelCss.slice(panelCss.indexOf("> .canvas-tabs-active-menu {") - 200);
-  assert.match(panel, /> \.canvas-tabs-active-menu \{[^}]*top: calc\(100% \+ 8px\);[^}]*left: 0;[^}]*transform: none;/s);
+test("the save text on the right is gone; only being offline is said there", () => {
+  assert.doesNotMatch(header, /name=\{`save/);
+  assert.match(header, /\{offline && saveTone !== "bad" && <span className="ob-offline" role="status">/);
+});
+
+test("the panel opens under the bar", () => {
+  assert.match(panelCss, /\.ob-panel\.ob-save-panel \{ position: fixed; z-index: 10070; top: calc\(var\(--page-top\) \+ 6px\); \}/);
 });

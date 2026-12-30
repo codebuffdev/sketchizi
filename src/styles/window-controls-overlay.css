@@ -235,15 +235,12 @@
 
   /* Only the name, close, the pin and the options chevron show, so the tab is the same size at rest and on hover. */
   /* (the repeated .canvas-tabs-bar out-ranks the legacy !important rule that forces these actions on for the active tab) */
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > :not(.canvas-tab, .canvas-tab-close, .canvas-tab-context-menu, .canvas-tab-inline-rename, .canvas-tab-pin.is-pinned, .canvas-tab-play) {
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > :not(.canvas-tab, .ob-save, .canvas-tab-close, .canvas-tab-inline-rename, .canvas-tab-pin.is-pinned, .canvas-tab-play) {
     display: none !important; order: 2;
   }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item > .canvas-tab-pin.is-pinned { order: 2; display: inline-grid !important; }
   /* the options chevron sits after the close button, so the × never moves */
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item.is-active > .canvas-tab-inline-tools {
-    display: inline-flex !important; order: 2; align-items: center; margin: 0 4px 0 0;
-  }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item :is(.canvas-tab-menu-trigger, .canvas-tab-pin) {
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item .canvas-tab-pin {
     min-width: 0 !important; min-height: 0 !important; width: 24px !important; height: 24px !important;
   }
   /* the + button, nav arrows, overflow count */

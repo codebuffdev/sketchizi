@@ -65,7 +65,7 @@ test("file-management regression test is part of the UI modernization suite", ()
 test("canvas document names can be edited without forcing a file save", () => {
   assert.match(header, /onRenameDocument/);
   assert.match(header, /desktop-app-document-identity-name-input/);
-  assert.match(header, /aria-label="Rename canvas"/);
+  assert.match(readFileSync(new URL("../src/components/app/SavePanel.jsx", import.meta.url), "utf8"), /aria-label="Rename canvas"/);
   assert.match(app, /onRenameDocument=\{renameActiveDocument\}/);
   assert.match(fileManager, /const renameCurrentDocument = async \(requestedName\)/);
   assert.match(fileManager, /file\.handle\.move\(targetName\)/);
@@ -83,7 +83,7 @@ test("cloud canvas rename persists through the existing workspace metadata endpo
 test("saved file exposes distinct Save and Save As actions", () => {
   assert.match(app, /onSaveAs=\{\(\) => fileActionsRef\.current\.saveDrawingAs\?\.\(\)\}/);
   assert.match(header, /currentDocumentFileBacked \? "Save" : "Save to file…"/);
-  assert.match(header, /Save As…/);
+  assert.match(header, /name: "Save As"/);
   assert.match(header, /onSaveAs\?\.\(\)/);
   assert.match(header, /currentDocumentFileBacked &&/);
 });

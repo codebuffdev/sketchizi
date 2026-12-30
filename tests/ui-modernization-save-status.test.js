@@ -6,6 +6,7 @@ const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const header = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
 const tabs = readFileSync(new URL("../src/components/app/CanvasTabs.jsx", import.meta.url), "utf8");
 const tabStyles = readFileSync(new URL("../src/styles/canvas-tabs.css", import.meta.url), "utf8");
+const panel = readFileSync(new URL("../src/components/app/SavePanel.jsx", import.meta.url), "utf8");
 const persistence = readFileSync(new URL("../src/features/persistence/useSketchPersistence.js", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/styles/document-save-status.css", import.meta.url), "utf8");
 const stylesheetEntry = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
@@ -13,8 +14,8 @@ const stylesheetEntry = readFileSync(new URL("../src/styles.css", import.meta.ur
 test("persistence exposes explicit restore, pending, saving, saved, and error states", () => {
   for (const state of ["restoring", "ready", "pending", "saving", "saved", "error"]) {
     assert.ok(persistence.includes(`state: "${state}"`), `missing ${state} save state`);
-    assert.ok(header.includes(`${state}:`), `missing ${state} presentation label`);
   }
+  assert.match(header, /saveState === "error" \? \["Save issue", "bad"\]/, "a failed save is said in the tab");
   assert.match(persistence, /record\.savedAt/);
   assert.match(persistence, /saveRevisionRef/);
 });
@@ -31,15 +32,12 @@ test("header wires Save now and recovery download to existing persistence callba
   assert.match(app, /onSaveNow=\{retryLocalSave\}/);
   assert.match(app, /onDownloadRecoveryBackup=\{downloadRecoveryBackup\}/);
   assert.match(header, /onSaveNow\?\.\(\)/);
-  assert.match(header, /onDownloadRecoveryBackup\?\.\(\)/);
+  assert.match(header, /onBackup=\{onDownloadRecoveryBackup\}/);
 });
 
 test("recovery details explain browser-local storage and expose current-canvas backup", () => {
-  assert.match(header, /className="canvas-tabs-active-menu-heading" title=\{localRecoveryHint\}/);
-  assert.match(header, /Autosaved in this browser only/);
-  assert.match(header, /autosaves this canvas in this browser on this device/);
-  assert.match(header, /Download recovery backup/);
-  assert.match(header, /Local autosave is not a cloud backup/);
+  assert.match(header, /Every change is kept in this browser as a draft\. Save it to find it under Files\./);
+  assert.match(panel, /Download recovery backup/);
   assert.match(header, /role="dialog"/);
 });
 
@@ -59,14 +57,13 @@ test("save status stylesheet is imported with the other stylesheets before CSS r
 
 test("document identity distinguishes cloud-backed drawings from local files in the active-tab menu", () => {
   assert.match(header, /isCloudDocument\s+\? \(cloudStatusLabels\[cloudSaveState\] \|\| "Saved Files"\)/);
-  assert.match(header, /`Browser draft · \$\{saveStateLabel\}`/);
-  assert.match(header, /currentDocumentFileBacked \? \(currentDocumentDirty \? "Unsaved file changes" : "Saved to disk"\)/);
+  assert.match(header, /currentDocumentFileBacked \? \(currentDocumentDirty \? \["File not saved", "wait"\] : \["Saved to file", "ok"\]\)/);
+  assert.match(header, /\["Draft in this browser", "ok"\]/);
 });
 
 test("active-tab status dot follows local autosave state, not file dirty state", () => {
-  assert.match(header, /!isCloudDocument && !currentDocumentFileBacked && \["pending", "saving", "saved", "error"\]\.includes\(saveState\)/);
-  assert.match(header, /desktop-app-document-identity-dirty-dot is-\$\{saveState === "saved" \? \(currentDocumentInBrowser \? "saved" : "draft"\) : saveState\}/);
-  assert.match(header, /canvas-tab-status-dot is-\$\{cloudSaveState\}/);
+  assert.match(header, /saved: \["Saved to cloud", "ok"\]/);
+  assert.match(header, /: saveState === "error" \? \["Save issue", "bad"\]\s*: currentDocumentFileBacked/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-saved\s*\{/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-pending/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-error/);
@@ -75,23 +72,19 @@ test("active-tab status dot follows local autosave state, not file dirty state",
 
 
 test("canvas menu groups save, cloud, download and backup actions, one line each with its description as a tooltip", () => {
-  assert.match(header, /aria-label="Save and sync"/);
-  assert.match(header, /aria-label="Download and export"/);
-  assert.match(header, /aria-label=\{browserCopy \? "Save a copy in browser" : "Save in browser"\}/);
+  assert.match(panel, /<PanelHead>Keep a copy in<\/PanelHead>/);
+  assert.match(header, /name: browserCopy \? "Save a copy in browser" : "Save in browser"/);
   assert.ok(header.includes('"Save to Saved Files"') && header.includes('"Save to Custom Postgres"'));
-  assert.ok(header.includes('aria-label={currentDocumentFileBacked ? "Save" : "Save to file…"}'));
-  assert.match(header, /aria-label="Download recovery backup"/);
-  assert.match(header, /aria-label="Export studio"/);
-  assert.ok(header.includes("Export studio..."));
-  assert.match(header, /title="Choose PNG, SVG, clipboard and export settings"/);
-  assert.match(header, /Stays in this browser until you delete it/);
-  assert.match(header, /Sync with your Saved Files/);
+  assert.ok(header.includes('name: currentDocumentFileBacked ? "Save" : "Save to file…"'));
+  assert.match(panel, /aria-label="Download recovery backup"/);
+  assert.match(header, /Stays after you close the tab/);
+  assert.match(header, /Open it on any device/);
   assert.match(tabStyles, /\.canvas-tabs-active-menu-action-copy/);
   assert.match(tabStyles, /\.canvas-tabs-action-state\.is-saved/);
 });
 
-test("rename is in the tab's options menu and edits the name in place, on the tab", () => {
+test("rename is in the tab's menu, and a double-click edits the name in place, on the tab", () => {
   assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeRenameField && <span className="canvas-tab-inline-rename">/);
-  assert.match(header, /onClick=\{\(\) => \{ close\(\); startDocumentRename\(activeCanvasTabName\); \}\} aria-label="Rename canvas"/);
+  assert.match(panel, /aria-label="Rename canvas" onClick=\{\(\) => setDraft\(name\)\}/);
   assert.match(header, /activeRenameField=\{activeTabRenameField\}/);
 });

@@ -187,7 +187,7 @@ test("canvas title floats independently at the top center and retains rename con
   const title = header.indexOf("desktop-app-document-title-float");
   const headerEnd = header.indexOf("</header>");
   assert.ok(title > headerEnd, "document title must be outside the hideable header rail");
-  assert.match(header, /aria-label="Rename canvas"/);
+  assert.match(await read("../src/components/app/SavePanel.jsx"), /aria-label="Rename canvas"/);
   assert.match(header, /onRenameDocument\?\.\(nextName\)/);
   assert.match(styles, /\.desktop-app-document-title-float\s*\{[\s\S]*?left:\s*50%/);
   assert.match(styles, /\.desktop-app-document-title-float \.desktop-app-document-identity-name-input\s*\{[\s\S]*?position:\s*absolute/);
