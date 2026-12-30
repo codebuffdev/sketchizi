@@ -80,6 +80,8 @@ test("the view bar is thin: zoom by wheel and keys, the percentage goes back, ma
   for (const kind of [null, "network", "thinking"]) {
     if (kind) await add(page, kind);
     await expect(press("Map")).toHaveCount(kind ? 0 : 1);
+    await expect.poll(percent, `${kind} is there`).toBe(100);
+    if (kind) await page.waitForTimeout(400); // it starts at 100% once more when it has measured itself
     await page.mouse.move(1000, 700);
     await page.keyboard.press("Control+=");
     await expect.poll(percent, `${kind} key in`).toBeGreaterThan(100);

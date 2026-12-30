@@ -154,6 +154,7 @@ test("a template can be opened from the command palette", async ({ page }) => {
 test("on a phone nothing is wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openCanvas(page);
+  await expect(page.getByRole("region", { name: "Sketchizi home" })).toBeVisible(); // it closes what is open as it comes up
   await page.keyboard.press("Control+K");
   await page.getByRole("searchbox", { name: "Search commands" }).fill("Browse Templates");
   await page.getByRole("option", { name: /Browse Templates/ }).click();
