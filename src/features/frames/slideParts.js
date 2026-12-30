@@ -1,10 +1,12 @@
 // Showing a slide step by step: which parts it has, in which order. No Excalidraw import, so it runs in node tests.
 
+import { isOutlineShape, readConnectorBindings } from "../canvas/connectorBinding.js";
+
 /** On the frame's customData: the slide is shown one part at a time. */
 export const SLIDE_STEPS_KEY = "slideSteps";
 export const hasSlideSteps = (frame) => Boolean(frame?.customData?.[SLIDE_STEPS_KEY]);
 
-const isConnector = (element) => element.type === "arrow" || element.type === "line";
+const isConnector = (element) => element.type === "arrow" || (element.type === "line" && !isOutlineShape(element));
 
 /**
  * The parts of a slide as arrays of element ids, in the order they were drawn. A group is one part, a text belongs to its
@@ -35,7 +37,7 @@ export function slideParts(elements) {
   const order = [...parts.keys()];
   const alone = new Set(connectors.map(({ id }) => id));
   for (const connector of connectors) {
-    const ends = [connector.startBinding?.elementId, connector.endBinding?.elementId]
+    const ends = Object.values(readConnectorBindings(connector)).map((binding) => binding?.elementId)
       .map((id) => partOf.get(id) || partOf.get(byId.get(id)?.containerId))
       .filter((key) => key && !alone.has(key));
     if (!ends.length) continue;

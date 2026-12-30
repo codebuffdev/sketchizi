@@ -1,11 +1,12 @@
 /** Path styles of lines and arrows (straight, curved, elbow, rounded elbow), shared by the options bar and the tool dock. */
 import { absolutePointsToPatch, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "./arrowRouting.js";
+import { readConnectorBindings } from "./connectorBinding.js";
 
 const LINE_GEOMETRIES = ["straight", "curved", "elbow", "rounded-elbow"];
 
 /** Direction in which an attached end leaves its shape: [1, 0] on the right side, [0, -1] on top ... null when unattached. */
 function sideOf(binding) {
-  const [x, y] = Array.isArray(binding?.fixedPoint) ? binding.fixedPoint : [];
+  const [x, y] = Array.isArray(binding?.fixedPoint) ? binding.fixedPoint : [binding?.normalizedOffset?.x, binding?.normalizedOffset?.y];
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   const sides = [[x, [-1, 0]], [1 - x, [1, 0]], [y, [0, -1]], [1 - y, [0, 1]]];
   return sides.reduce((nearest, side) => (side[0] < nearest[0] ? side : nearest))[1];
@@ -16,8 +17,9 @@ function sideOf(binding) {
  * Null when the ends are not attached or point away from each other; the plain elbow is used then.
  */
 function cornersBetweenShapes(element, [a, b]) {
-  const from = sideOf(element.startBinding);
-  const to = sideOf(element.endBinding);
+  const bound = readConnectorBindings(element);
+  const from = sideOf(element.startBinding || bound.start);
+  const to = sideOf(element.endBinding || bound.end);
   if (!from || !to) return null;
   const dx = b.x - a.x;
   const dy = b.y - a.y;

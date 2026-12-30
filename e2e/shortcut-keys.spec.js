@@ -4,6 +4,9 @@ import { expect, test } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.goto("/?editor=1");
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
+  // The bar is there before the canvas listens to keys: under load the first key was lost.
+  await expect(page.locator("canvas.excalidraw__canvas.interactive")).toBeVisible();
+  await page.waitForTimeout(500);
 });
 const list = (page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });
 const add = async (page, kind) => {

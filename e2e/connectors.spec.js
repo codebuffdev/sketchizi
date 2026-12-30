@@ -70,3 +70,36 @@ test("icons from the library are joined like boxes, and the arrow comes out unde
   expect(gap).toBeGreaterThan(3);
   expect(gap).toBeLessThan(10);
 });
+
+for (const kind of ["triangle", "hexagon"]) {
+  test(`a ${kind} is joined on its outline, and the arrow follows it, also after a reload`, async ({ page }) => {
+    await arrow(page); // finds the app
+    await page.evaluate((shape) => window.__skApp.setActiveTool({ type: "custom", customType: `sketchizi-shape-${shape}` }), kind);
+    await page.waitForTimeout(400);
+    await page.keyboard.down("Control"); await drag(page, 500, 560, 640, 680); await page.keyboard.up("Control");
+    await press(page, "Escape", "Escape", "a"); await drag(page, 570, 630, 960, 390);
+    const state = () => page.evaluate((shape) => {
+      const all = window.__skApp.scene.getNonDeletedElements(), c = all.find((e) => e.type === "arrow"), s = all.find((e) => e.customData?.presetShape === shape);
+      const own = c?.customData?.connectorBinding?.start;
+      if (!own) return null;
+      const xs = s.points.map((p) => s.x + p[0]), ys = s.points.map((p) => s.y + p[1]);
+      const [left, top] = [Math.min(...xs), Math.min(...ys)];
+      return { joined: own.elementId === s.id, side: own.side, other: Boolean(c.endBinding), at: [(c.x - left) / s.width, (c.y - top) / s.height].map((v) => Math.round(v * 100) / 100) };
+    }, kind);
+    const right = { joined: true, side: "right", other: true, at: [kind === "triangle" ? 0.75 : 1, 0.5] };
+    const above = { joined: true, side: "top", other: true, at: [0.5, 0] };
+    await expect.poll(async () => { const s = await state(); return s && [s.joined, s.other]; }).toEqual([true, true]);
+    await press(page, "Escape", "Escape", "Shift+Alt+V"); await page.mouse.click(1300, 780);
+    await drag(page, 570, 680, 970, 720); // by its lower edge, to below the right box
+    await expect.poll(state).toEqual(above);
+    await page.waitForTimeout(2000);
+    await page.reload();
+    await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(500);
+    await arrow(page);
+    await expect.poll(state).toEqual(above);
+    await page.mouse.click(1300, 780);
+    await drag(page, 970, 720, 570, 450);
+    await expect.poll(state).toEqual(right);
+  });
+}

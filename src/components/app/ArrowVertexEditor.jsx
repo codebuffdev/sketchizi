@@ -18,6 +18,8 @@ import {
   isConnectableShape,
   isIcon,
   isIconName,
+  outlineCorners,
+  outlineLabelIds,
   measureIconNames,
   normalizeBounds,
   readConnectorBindings,
@@ -40,7 +42,8 @@ const wholeScene = (api) => api.getSceneElementsIncludingDeleted?.() || api.getS
 const liveElements = (api) => (api?.getSceneElements?.() || []).filter((el) => el && !el.isDeleted);
 const connectableShapes = (elements) => {
   measureIconNames(elements);
-  return elements.filter((element) => isConnectableShape(element) && !isIconName(element));
+  const words = outlineLabelIds(elements);
+  return elements.filter((element) => isConnectableShape(element) && !isIconName(element) && !words.has(element.id));
 };
 const isBypass = (event) => Boolean(event?.altKey || event?.metaKey); // Alt / Cmd: freehand, no magnetism
 
@@ -128,7 +131,7 @@ function writePoints(api, elementId, absolutePoints, { binding = null, capture =
   const shapeUpdates = new Map();
   if (binding) {
     for (const [which, snap] of Object.entries(binding)) {
-      if (!snap && !target[`${which}Binding`]) continue; // nothing to clear
+      if (!snap && !readConnectorBindings(target)[which]) continue; // nothing to clear
       const changes = getBindingChanges({ ...target, ...patch }, which, snap, scene);
       patch = { ...patch, ...changes.patch };
       changes.shapeUpdates.forEach((value, key) => shapeUpdates.set(key, value));
@@ -154,9 +157,11 @@ function TargetOutline({ shape, view }) {
   const h = (isIcon(shape) ? shape.height : b.height) * view.zoom;
   const deg = ((Number(shape.angle) || 0) * 180) / Math.PI;
   const r = getShapeCornerRadius(shape) * view.zoom;
+  const corners = outlineCorners(shape)?.map(({ x, y }) => `${x * view.zoom},${y * view.zoom}`).join(" ");
   // CSS custom properties only resolve inside `style`, not in SVG presentation attributes.
   const draw = ({ fill, stroke, strokeWidth }) => {
     const props = { style: { fill, stroke }, strokeWidth };
+    if (corners) return <polygon points={corners} {...props} />;
     if (shape.type === "ellipse") return <ellipse rx={w / 2} ry={h / 2} {...props} />;
     if (shape.type === "diamond") return <polygon points={`0,${-h / 2} ${w / 2},0 0,${h / 2} ${-w / 2},0`} {...props} />;
     return <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={r} ry={r} {...props} />;
@@ -397,7 +402,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       if (endSnap) points[last] = { x: endSnap.x, y: endSnap.y };
       else if (!alt && !closed) points[last] = softSnapAngle(points[last - 1], points[last], { maxShift }).point;
       const changed = points.some((p, i) => Math.abs(p.x - original[i].x) > 1e-6 || Math.abs(p.y - original[i].y) > 1e-6);
-      if (!changed && !startSnap && !endSnap && !element.startBinding && !element.endBinding) return;
+      if (!changed && !startSnap && !endSnap && !Object.values(readConnectorBindings(element)).some(Boolean)) return;
       writePoints(api, id, points, {
         // line and arrow take the same binding path; an end without a target loses any binding Excalidraw gave it
         binding: { start: startSnap, end: endSnap },

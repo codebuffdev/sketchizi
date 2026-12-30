@@ -1,3 +1,4 @@
+import { readConnectorBindings } from "../features/canvas/connectorBinding.js";
 import { NOTE_COLORS, NOTE_DATA_KEY, paperColor } from "../features/canvas/note/noteModel.js";
 
 const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -51,7 +52,7 @@ function logicalUnits(elements, selectedIds) {
   }
 
   // An arrow that holds on to a shape follows it: it takes no place of its own.
-  const follows = ({ startBinding, endBinding }) => byId.has(startBinding?.elementId) || byId.has(endBinding?.elementId);
+  const follows = (element) => Object.values(readConnectorBindings(element)).some((binding) => byId.has(binding?.elementId));
   const selectedRoots = new Set([...selectedIds].filter((id) => byId.has(id) && !follows(byId.get(id))).map(find));
   const grouped = new Map();
   for (const element of liveElements) {

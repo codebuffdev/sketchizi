@@ -7,6 +7,8 @@
 // handed back as fresh objects with a capture, which makes each nudge one undo step, like a drag. Fresh objects are
 // needed because the history store detects changes by object identity, and in-place mutation keeps the old ones.
 
+import { readConnectorBindings } from "./connectorBinding.js";
+
 const ARROW_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
 /** Pure: did Excalidraw just nudge the selection with this keydown? */
@@ -31,7 +33,8 @@ export function nudgedElementIds(elements, selectedElementIds) {
     for (const bound of element.boundElements || []) ids.add(bound.id);
   }
   for (const element of elements) {
-    if (ids.has(element.startBinding?.elementId) || ids.has(element.endBinding?.elementId) || ids.has(element.containerId)) ids.add(element.id);
+    const { start, end } = readConnectorBindings(element);
+    if ([element.startBinding, element.endBinding, start, end].some((binding) => ids.has(binding?.elementId)) || ids.has(element.containerId)) ids.add(element.id);
   }
   return ids;
 }

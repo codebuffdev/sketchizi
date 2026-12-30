@@ -10,12 +10,13 @@
 // identical at 50 %, 100 % and 200 %. Anchors are always projected onto the exact outer
 // border (gap 0): arrowheads and line ends touch the shape, they never float.
 import { NOTE_DATA_KEY, outlineOf } from "./note/noteModel.js";
+import { rigidShapeKind } from "./presetShapes.js";
 import { absolutePointsToPatch, getAbsolutePoints } from "./arrowRouting.js";
 
 export const SNAP_RADIUS_PX = 22;   // stickiness of the shape currently being targeted
 export const BORDER_REACH_PX = 14;  // outside (or just inside) the border still binds
 export const PORT_MAGNET_PX = 16;   // pull onto the 4 cardinal edge midpoints
-export const BINDING_DATA_KEY = "connectorBinding"; // customData mirror (lines lose top-level bindings on restore)
+export const BINDING_DATA_KEY = "connectorBinding"; // customData mirror (lines lose top-level bindings on restore; arrows use it for outline shapes)
 export const SIDES = ["top", "right", "bottom", "left"];
 export const CONNECTOR_TYPES = new Set(["arrow", "line"]);
 
@@ -64,12 +65,49 @@ export function measureIconNames(elements) {
   return changed;
 }
 
+/* ---------- triangles and hexagons ---------- */
+
+const OUTLINE_KINDS = new Set(["triangle", "hexagon"]);
+/**
+ * A finished triangle or hexagon. To Excalidraw it is a closed line, which nothing can be bound to: an arrow keeps its
+ * binding to one in customData only (BINDING_DATA_KEY), the way lines keep all of theirs.
+ */
+export const isOutlineShape = (element) => element?.type === "line" && Array.isArray(element.points) && OUTLINE_KINDS.has(rigidShapeKind(element));
+
+/** The box of a line lies around its points; its x and y are those of the first one. */
+function boxOfPoints({ x, y, points }) {
+  const xs = points.map((point) => point[0]); const ys = points.map((point) => point[1]);
+  const [left, top] = [Math.min(...xs), Math.min(...ys)];
+  return { x: x + left, y: y + top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+}
+
+/** Corners of a triangle or hexagon around its middle, unrotated; null for any other shape. */
+export function outlineCorners(element) {
+  if (!isOutlineShape(element)) return null;
+  const box = boxOfPoints(element);
+  return element.points.slice(0, -1).map(([x, y]) => ({ x: element.x + x - box.x - box.width / 2, y: element.y + y - box.y - box.height / 2 }));
+}
+
+/**
+ * The words on a triangle or hexagon: free text, as a line cannot hold any. An arrow dropped on them means the shape.
+ * Only where nothing but text lies in the shape; otherwise it is an area with things in it.
+ */
+export function outlineLabelIds(elements) {
+  const ids = new Set();
+  for (const shape of elements || []) {
+    if (!isOutlineShape(shape) || shape.isDeleted) continue;
+    const inside = (elements || []).filter((el) => liesIn(el, shape));
+    if (inside.every((el) => el.type === "text")) inside.forEach((el) => ids.add(el.id));
+  }
+  return ids;
+}
+
 /* ---------- normalised shape frame ---------- */
 
 /** minX/minY/maxX/maxY with width,height > 0 regardless of draw direction; null when degenerate. */
 export function normalizeBounds(element) {
   if (!element) return null;
-  const box = outlineOf(element);
+  const box = isOutlineShape(element) ? boxOfPoints(element) : outlineOf(element);
   const x = Number(box.x) || 0;
   const y = Number(box.y) || 0;
   const w = Number(box.width) || 0;
@@ -95,7 +133,7 @@ export function isConnectableShape(element) {
   // Free text is a first-class target (its real width / height / angle are the geometry). Text that lives
   // inside a container (`containerId`) is part of that container and binds through it, like Excalidraw does.
   const ok = t === "rectangle" || t === "stickynote" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
-    || (t === "text" && !element.containerId)
+    || (t === "text" && !element.containerId) || isOutlineShape(element)
     || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY] || element.customData?.[NOTE_DATA_KEY] || isIcon(element)));
   return ok && Boolean(normalizeBounds(element));
 }
@@ -119,12 +157,14 @@ export function getShapeCornerRadius(element) {
 
 function frameOf(element) {
   const b = normalizeBounds(element);
+  const corners = outlineCorners(element);
   return {
     ...b,
+    corners,
     a: b.width / 2,
     b: b.height / 2,
     angle: Number(element.angle) || 0,
-    kind: element.type === "ellipse" ? "ellipse" : element.type === "diamond" ? "diamond" : "rect",
+    kind: corners ? "corners" : element.type === "ellipse" ? "ellipse" : element.type === "diamond" ? "diamond" : "rect",
     r: cornerRadius(element, b),
     icon: isIcon(element),
     room: nameRoom.get(element.id) || 0,
@@ -192,24 +232,41 @@ function projectEllipse(u, v, a, b) {
   return { x, y, signed: inside ? -dist : dist };
 }
 
-function projectDiamond(u, v, a, b) {
-  const verts = [{ x: 0, y: -b }, { x: a, y: 0 }, { x: 0, y: b }, { x: -a, y: 0 }];
-  let best = null;
-  for (let i = 0; i < 4; i += 1) {
-    const p = verts[i]; const q = verts[(i + 1) % 4];
+function projectCorners(u, v, verts) {
+  let best = null; let inside = false;
+  for (let i = 0; i < verts.length; i += 1) {
+    const p = verts[i]; const q = verts[(i + 1) % verts.length];
+    if ((p.y > v) !== (q.y > v) && u < p.x + ((v - p.y) / (q.y - p.y)) * (q.x - p.x)) inside = !inside;
     const ex = q.x - p.x; const ey = q.y - p.y;
     const t = clamp(((u - p.x) * ex + (v - p.y) * ey) / (ex * ex + ey * ey), 0, 1);
     const x = p.x + ex * t; const y = p.y + ey * t;
     const d = Math.hypot(u - x, v - y);
     if (!best || d < best.d) best = { x, y, d };
   }
-  const inside = Math.abs(u) / a + Math.abs(v) / b <= 1;
   return { x: best.x, y: best.y, signed: inside ? -best.d : best.d };
+}
+
+const diamondCorners = (a, b) => [{ x: 0, y: -b }, { x: a, y: 0 }, { x: 0, y: b }, { x: -a, y: 0 }];
+
+/** How far the outline reaches towards `side`, `shift` away from the middle. */
+function reachOfCorners(verts, side, shift) {
+  const [along, out] = side === "left" || side === "right" ? ["y", "x"] : ["x", "y"];
+  const sign = side === "left" || side === "top" ? -1 : 1;
+  let reach = 0;
+  verts.forEach((p, i) => {
+    const q = verts[(i + 1) % verts.length];
+    if (shift < Math.min(p[along], q[along]) - 1e-6 || shift > Math.max(p[along], q[along]) + 1e-6) return;
+    const span = q[along] - p[along];
+    const at = Math.abs(span) < 1e-6 ? [p[out], q[out]] : [p[out] + ((shift - p[along]) / span) * (q[out] - p[out])];
+    reach = Math.max(reach, ...at.map((value) => value * sign));
+  });
+  return reach;
 }
 
 function projectToPerimeter(f, local) {
   if (f.kind === "ellipse") return projectEllipse(local.x, local.y, f.a, f.b);
-  if (f.kind === "diamond") return projectDiamond(local.x, local.y, f.a, f.b);
+  if (f.kind === "diamond") return projectCorners(local.x, local.y, diamondCorners(f.a, f.b));
+  if (f.corners) return projectCorners(local.x, local.y, f.corners);
   return projectRoundedRect(local.x, local.y, f.a, f.b, f.r);
 }
 
@@ -220,11 +277,15 @@ export function projectOntoBorder(element, point) {
   return { ...toWorld(f, proj), signed: proj.signed };
 }
 
+/** The middles of the four sides (local). On a slanted side: the place straight beside the middle of the shape. */
+const portsOf = (f) => [["top", 0, -1], ["right", 1, 0], ["bottom", 0, 1], ["left", -1, 0]].map(([side, x, y]) => (
+  f.corners ? [side, x * reachOfCorners(f.corners, side, 0), y * reachOfCorners(f.corners, side, 0)] : [side, x * f.a, y * f.b]));
+
 /** World positions of the 4 cardinal edge midpoints, [{ side, shapeId, x, y }]. */
 export function getConnectionPorts(element) {
   if (!isConnectableShape(element)) return [];
   const f = frameOf(element);
-  return [["top", 0, -f.b], ["right", f.a, 0], ["bottom", 0, f.b], ["left", -f.a, 0]]
+  return portsOf(f)
     .map(([side, x, y]) => ({ side, shapeId: element.id, ...toWorld(f, { x, y }) }));
 }
 
@@ -272,7 +333,7 @@ export function resolveSmartBinding(point, elements, { zoom = 1, bypass = false,
 /** Snap record for a point on the border of `el` (local coordinates), pulled onto a port when one is close. */
 function snapAt(el, f, onBorder, signed, magnet) {
   let local = { x: onBorder.x, y: onBorder.y };
-  const ports = [["top", 0, -f.b], ["right", f.a, 0], ["bottom", 0, f.b], ["left", -f.a, 0]];
+  const ports = portsOf(f);
   let nearest = null;
   for (const [side, x, y] of ports) {
     const d = Math.hypot(local.x - x, local.y - y);
@@ -333,14 +394,16 @@ function refineByDirection(snap, raw, neighbor, z) {
   return snap;
 }
 
+function liesIn(el, shape) {
+  if (!el || el.isDeleted || el.id === shape.id || el.containerId || (CONNECTOR_TYPES.has(el.type) && !isOutlineShape(el))) return false;
+  const box = normalizeBounds(shape); const b = normalizeBounds(el);
+  return Boolean(box && b) && b.minX >= box.minX && b.maxX <= box.maxX && b.minY >= box.minY && b.maxY <= box.maxY;
+}
+
 /** An empty box with nothing drawn in it is a thing to point at; one with things in it is an area to draw across. */
 const holdsSomething = (shape, scene) => {
-  const box = normalizeBounds(shape);
-  return (scene || []).some((el) => {
-    if (!el || el.isDeleted || el.id === shape.id || el.containerId || CONNECTOR_TYPES.has(el.type)) return false;
-    const b = normalizeBounds(el);
-    return b && b.minX >= box.minX && b.maxX <= box.maxX && b.minY >= box.minY && b.maxY <= box.maxY;
-  });
+  const words = isOutlineShape(shape); // its label lies on it as free text
+  return (scene || []).some((el) => !(words && el?.type === "text") && liesIn(el, shape));
 };
 
 /**
@@ -460,7 +523,7 @@ function onSide(f, side, shift = 0) {
   const upright = isUpright(side);
   const half = upright ? f.b : f.a;
   const share = Math.min(1, Math.abs(shift) / half);
-  const reach = (upright ? f.a : f.b) * (f.kind === "ellipse" ? Math.sqrt(1 - share * share) : f.kind === "diamond" ? 1 - share : 1);
+  const reach = f.corners ? reachOfCorners(f.corners, side, clamp(shift, -half, half)) : (upright ? f.a : f.b) * (f.kind === "ellipse" ? Math.sqrt(1 - share * share) : f.kind === "diamond" ? 1 - share : 1);
   const normal = NORMALS[side];
   return upright ? { x: normal.x * reach, y: shift } : { x: shift, y: normal.y * reach };
 }
@@ -558,7 +621,8 @@ export function makeBinding(snap) {
 /**
  * Bindings of a connector as { start, end }, each null | { elementId, side, normalizedOffset }
  * | { elementId, native: true } (bound by Excalidraw without our metadata - adopted on reconcile).
- * Arrows: top-level fields are authoritative (Excalidraw clears them when the user unbinds).
+ * Arrows: top-level fields are authoritative (Excalidraw clears them when the user unbinds); the mirror is only ever
+ * written for an end on a triangle or hexagon, which has no top-level binding.
  * Lines: top-level, falling back to the customData mirror (restore strips top-level on load).
  */
 export function readConnectorBindings(connector) {
@@ -567,7 +631,7 @@ export function readConnectorBindings(connector) {
   const mirror = connector.customData?.[BINDING_DATA_KEY];
   for (const which of ["start", "end"]) {
     const top = connector[`${which}Binding`];
-    const record = top || (connector.type === "line" ? mirror?.[which] : null);
+    const record = top || mirror?.[which];
     if (!record?.elementId) continue;
     out[which] = record.normalizedOffset
       ? { elementId: record.elementId, side: record.side, normalizedOffset: record.normalizedOffset }
@@ -584,11 +648,14 @@ export function readConnectorBindings(connector) {
 export function getBindingChanges(connector, which, snap, scene = []) {
   const key = `${which}Binding`;
   const next = snap ? makeBinding(snap) : null;
-  const patch = { [key]: next };
-  if (connector.type === "line") {
+  const byId = new Map(scene.map((el) => [el.id, el]));
+  const own = Boolean(snap) && isOutlineShape(snap.shape || byId.get(snap.shapeId)); // Excalidraw must not see this one
+  const patch = { [key]: own && connector.type === "arrow" ? null : next };
+  if (connector.type === "line" || own || connector.customData?.[BINDING_DATA_KEY]?.[which]) {
     const mirror = { ...(connector.customData?.[BINDING_DATA_KEY] || {}) };
-    if (next) mirror[which] = next; else delete mirror[which];
+    if (next && (own || connector.type === "line")) mirror[which] = next; else delete mirror[which];
     patch.customData = { ...(connector.customData || {}), [BINDING_DATA_KEY]: mirror };
+    if (connector.type === "arrow" && !Object.keys(mirror).length) delete patch.customData[BINDING_DATA_KEY];
   }
   const notes = connector.customData?.[HOME_KEY];
   const moved = snap?.home && !samePlace(snap.home, snap.normalizedOffset);
@@ -601,9 +668,8 @@ export function getBindingChanges(connector, which, snap, scene = []) {
   const shapeUpdates = new Map();
   if (connector.type === "arrow") {
     const previous = connector[key]?.elementId || null;
-    const nextId = snap?.shapeId || null;
+    const nextId = own ? null : snap?.shapeId || null;
     if (previous !== nextId) {
-      const byId = new Map(scene.map((el) => [el.id, el]));
       if (previous && byId.get(previous)) shapeUpdates.set(previous, (byId.get(previous).boundElements || []).filter((b) => b.id !== connector.id));
       if (nextId && byId.get(nextId)) {
         const existing = shapeUpdates.get(nextId) || byId.get(nextId).boundElements || [];
@@ -653,7 +719,7 @@ function changeFingerprint(el) {
   return `${el.version}|${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.isDeleted ? 1 : 0}|${pts ? `${pts[0]},${pts[1]},${el.points.length}` : ""}|${el.startBinding?.elementId || ""}|${el.endBinding?.elementId || ""}|${el.customData?.[BINDING_DATA_KEY] ? 1 : 0}`;
 }
 
-const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}|${nameRoom.get(el.id) || 0}`;
+const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}|${nameRoom.get(el.id) || 0}${isOutlineShape(el) ? `|${el.points.slice(0, 3).join()}` : ""}`;
 const DEVIATION = 0.5;
 
 /** How a shape moved since the last pass: null = not at all, { dx, dy } = as a whole, "changed" = any other way. */
@@ -708,7 +774,7 @@ function syncBoundElements(all, live, patches, activeIds, candidates = null) {
   const wanted = new Map();
   const arrowById = new Map();
   for (const el of all) if (el?.type === "arrow") arrowById.set(el.id, el);
-  const shapes = new Map(live.filter(isConnectableShape).map((el) => [el.id, el]));
+  const shapes = new Map(live.filter((el) => isConnectableShape(el) && !isOutlineShape(el)).map((el) => [el.id, el]));
   for (const arrow of live) {
     if (arrow.type !== "arrow") continue;
     const effective = patches.has(arrow.id) ? { ...arrow, ...patches.get(arrow.id) } : arrow;
@@ -752,7 +818,7 @@ function syncBoundElementsFor(candidates, byId, byShape, activeIds) {
   const out = new Map();
   for (const shapeId of candidates) {
     const shape = byId.get(shapeId);
-    if (!shape || shape.isDeleted || !isConnectableShape(shape)) continue;
+    if (!shape || shape.isDeleted || !isConnectableShape(shape) || isOutlineShape(shape)) continue;
     const want = new Set();
     for (const id of byShape.get(shapeId) || []) {
       const el = byId.get(id);
@@ -931,8 +997,8 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
       let binding = bindings[which];
       if (!binding) continue;
       let shape = byIdAll.get(binding.elementId);
-      if (!shape) { // target gone for good: lines are ours to clean up, arrows are handled natively
-        if (connector.type === "line") {
+      if (!shape) { // target gone for good: what is kept in the mirror is ours to clean up, the rest is handled natively
+        if (connector.type === "line" || !connector[`${which}Binding`]) {
           const changes = getBindingChanges(current, which, null, all);
           current = { ...current, ...changes.patch }; dirty = true;
         }
@@ -968,7 +1034,7 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
         const local = toLocal(f, projected);
         const normalizedOffset = { x: clamp((local.x + f.a) / (2 * f.a), 0, 1), y: clamp((local.y + f.b) / (2 * f.b), 0, 1) };
         let side = "top"; let bestD = Infinity;
-        for (const [s, x, y] of [["top", 0, -f.b], ["right", f.a, 0], ["bottom", 0, f.b], ["left", -f.a, 0]]) {
+        for (const [s, x, y] of portsOf(f)) {
           const d = Math.hypot(local.x - x, local.y - y);
           if (d < bestD) { bestD = d; side = s; }
         }

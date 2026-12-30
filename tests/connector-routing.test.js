@@ -1,6 +1,8 @@
 import test from "node:test";
+import { absolutePointsToPatch } from "../src/features/canvas/arrowRouting.js";
+import { presetPoints } from "../src/features/canvas/presetShapes.js";
 import assert from "node:assert/strict";
-import { HOME_KEY, getConnectionPorts, isConnectableShape, resolveConnectorEnd, resolveConnectorEnds, routeConnector, settleSnaps } from "../src/features/canvas/connectorBinding.js";
+import { HOME_KEY, getBindingChanges, getConnectionPorts, isConnectableShape, outlineLabelIds, readConnectorBindings, resolveConnectorEnd, resolveConnectorEnds, resolveSmartBinding, routeConnector, settleSnaps } from "../src/features/canvas/connectorBinding.js";
 import { connector, createEditor, getAbsolutePoints, link, rect, text } from "./helpers/connector-scene-sim.js";
 
 const P = (x, y) => ({ x, y });
@@ -10,7 +12,7 @@ const BOTTOM = { side: "bottom", normalizedOffset: { x: 0.5, y: 1 } };
 const TOP = { side: "top", normalizedOffset: { x: 0.5, y: 0 } };
 const scene = (kind, a, b, from = RIGHT, to = LEFT) => createEditor([...link([a, b], connector("c", kind, a, b, from, to)), connector("c", kind, a, b, from, to)]);
 const ends = (ed) => getAbsolutePoints(ed.get("c")).map((p) => [Math.round(p.x), Math.round(p.y)]);
-const sides = (ed) => [ed.get("c").startBinding.side, ed.get("c").endBinding.side];
+const sides = (ed) => { const { start, end } = readConnectorBindings(ed.get("c")); return [start.side, end.side]; };
 const snaps = (points, shapes, options = {}) => { const r = resolveConnectorEnds(points, shapes, { scene: shapes, ...options }); return [r.start && `${r.start.shapeId} ${r.start.side}`, r.end && `${r.end.shapeId} ${r.end.side}`]; };
 
 for (const kind of ["arrow", "line"]) {
@@ -143,4 +145,63 @@ test("carried round, an icon is met above, beside, and below its name; a longer 
   place(0, 600); // below: on top of the picture
   assert.deepEqual([sides(ed), ends(ed)[1]], [["bottom", "top"], [60, 302]]);
   assert.equal(getConnectionPorts(ed.get("k1")).find((port) => port.side === "bottom").y, 308 + 64 + 48 + 6);
+});
+
+/* ---------- triangles and hexagons ---------- */
+
+const outline = (kind, id, x, y, w = 120, h = 80, extra = {}) => ({
+  ...rect(id, x, y + (kind === "triangle" ? h : 0), w, h), type: "line", points: presetPoints(kind, w, h), customData: { presetShape: kind }, ...extra,
+});
+const portsOfShape = (shape) => Object.fromEntries(getConnectionPorts(shape).map(({ side, x, y }) => [side, [Math.round(x), Math.round(y)]]));
+
+test("triangles and hexagons can be connected, on their real outline; a plain line cannot", () => {
+  assert.deepEqual(portsOfShape(outline("triangle", "t1", 100, 100)), { top: [160, 100], right: [190, 140], bottom: [160, 180], left: [130, 140] });
+  const hexagon = outline("hexagon", "h1", 100, 100);
+  assert.deepEqual(portsOfShape(hexagon), { top: [160, 100], right: [220, 140], bottom: [160, 180], left: [100, 140] });
+  const turned = portsOfShape({ ...hexagon, angle: Math.PI / 2 });
+  assert.deepEqual(turned.top, [200, 140]);
+  assert.equal(isConnectableShape({ ...hexagon, customData: {}, points: [[0, 0], [50, 20], [120, 80]] }), false);
+  assert.equal(isConnectableShape(outline("funnel", "f1", 0, 0)), false);
+  // The empty corner of the box around a triangle is not the triangle.
+  assert.equal(resolveSmartBinding({ x: 102, y: 102 }, [outline("triangle", "t2", 100, 100)]), null);
+});
+
+test("an arrow between a box and a triangle: its own record only, follows, survives undo and leaves with the shape", () => {
+  for (const type of ["arrow", "line"]) {
+    const A = rect("A", 0, 0); const T = outline("triangle", "T", 400, 0);
+    const snaps = resolveConnectorEnds([P(60, 40), P(460, 50)], [A, T], { type, scene: [A, T] });
+    assert.deepEqual([snaps.start.side, snaps.end.side, snaps.end.x, snaps.end.y], ["right", "left", 430, 40]);
+    let c = { ...connector("c", type, A, A, RIGHT, LEFT), ...absolutePointsToPatch([snaps.start.point, snaps.end.point]), startBinding: null, endBinding: null, customData: {} };
+    for (const which of ["start", "end"]) c = { ...c, ...getBindingChanges(c, which, snaps[which], [A, T]).patch };
+    if (type === "arrow") assert.equal(c.endBinding, null, "Excalidraw cannot bind to a line");
+    assert.equal(readConnectorBindings(c).end.elementId, "T");
+    const ed = createEditor([A, T, c]);
+    ed.replace(ed.scene);
+    assert.deepEqual(ends(ed), [[120, 40], [430, 40]]);
+    const move = (x, y) => ed.replace(ed.scene.map((el) => (el.id === "T" ? { ...el, x: el.x + x, y: el.y + y, version: el.version + 1 } : el)));
+    move(-400, 300);
+    assert.deepEqual([sides(ed), ends(ed)], [["bottom", "top"], [[60, 80], [60, 300]]]);
+    move(400, -300);
+    assert.deepEqual(ends(ed), [[120, 40], [430, 40]]);
+    assert.ok(!(ed.get("T").boundElements || []).length);
+    ed.replace(ed.scene.filter((el) => el.id !== "T"));
+    assert.equal(readConnectorBindings(ed.get("c")).end, null);
+  }
+});
+
+test("moving an arrow from a triangle to a box forgets the triangle", () => {
+  const T = outline("triangle", "T", 400, 0); const A = rect("A", 0, 0); const B = rect("B", 400, 200);
+  let c = { ...connector("c", "arrow", A, B, RIGHT, LEFT) };
+  c = { ...c, ...getBindingChanges(c, "end", { shapeId: "T", ...LEFT }, [A, B, T]).patch };
+  c = { ...c, ...getBindingChanges(c, "end", { shapeId: "B", ...LEFT }, [A, B, T]).patch };
+  assert.equal(c.endBinding.elementId, "B");
+  assert.equal(c.customData.connectorBinding, undefined);
+});
+
+test("the words on a hexagon belong to it, unless other things lie in it as well", () => {
+  const H = outline("hexagon", "H", 0, 0, 300, 200); const words = text("w", 100, 90);
+  assert.deepEqual([...outlineLabelIds([H, words])], ["w"]);
+  assert.deepEqual([...outlineLabelIds([H, words, rect("in", 100, 20, 40, 30)])], []);
+  const snap = resolveConnectorEnds([P(-300, 100), P(120, 100)], [H], { scene: [H, words] }).end;
+  assert.deepEqual([snap.shapeId, snap.side], ["H", "left"]);
 });
