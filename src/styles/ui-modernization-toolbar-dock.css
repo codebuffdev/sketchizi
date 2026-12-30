@@ -2663,8 +2663,6 @@
 }
 
 .app .desktop-canvas-region { position: relative; }
-.canvas-tab-todo-icon { color: #16a34a; }
-.app.theme-dark .canvas-tab-todo-icon { color: #4ade80; }
 
  
 /* Completed tasks — compact summary row with a calm, expandable history. */

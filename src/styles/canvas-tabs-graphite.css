@@ -324,29 +324,27 @@
 
 /* New-canvas menu: each canvas type keeps its own accent (same palette as the welcome screen) instead of one shared tint. */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 167 139 250; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 16 185 129; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 52 211 153; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--network { --co: 96 165 250; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 236 72 153; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 45 212 191; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 249 115 22; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 251 146 60; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--todo { --co: 251 191 36; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--docker { --co: 96 165 250; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 129 140 248; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 250 204 21; }
-.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--terraform { --co: 196 148 255; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 167 139 250; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 251 191 36; }
+.app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--terraform { --co: 192 132 252; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--actions { --co: 125 211 252; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--notion { --co: 248 113 113; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--open-saved { --co: 56 189 248; }
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--open-local { --co: 74 222 128; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--infinity { --co: 109 40 217; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 5 150 105; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--system-design { --co: 4 120 87; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--network { --co: 29 78 216; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--frames { --co: 190 24 93; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 13 148 136; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--thinking { --co: 15 118 110; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--markdown { --co: 194 65 12; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--todo { --co: 168 111 0; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--todo { --co: 146 94 8; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--docker { --co: 29 78 216; }
-.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 67 56 202; }
+.app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--kubernetes { --co: 109 40 217; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--sql { --co: 146 94 8; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--terraform { --co: 126 34 206; }
 .app.theme-light .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option--actions { --co: 3 105 161; }
@@ -459,35 +457,23 @@
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item { transition: none !important; }
 }
 
-/* ---------- per-type tab icons ----------
-   Every surface that shows a tab's type icon (tab strip, overflow list, title-bar nav, tab switcher) gives each canvas type
-   its own accent, matching the New Canvas menu and the welcome screen. Inactive tabs show it slightly softened; the active
-   tab shows it in full. Not scoped to .app: the overflow list is portaled to <body>. !important: the title-bar sheet (window-controls-overlay.css) forces muted icons at very high specificity. */
+/* ---------- the icon of each kind of canvas ----------
+   Wherever a kind is shown (tabs, the lists of tabs, files, search, the + menu, the link picker) it has the drawing
+   (kindIcons.js) and the color it has on the welcome page (startup-canvas-chooser.css). Not scoped to .app: some lists are
+   portaled to <body>. !important: older sheets force muted icons at very high specificity. */
 .canvas-tab-icon--canvas { --ti: 167 139 250; }
-.canvas-tab-icon--system-design { --ti: 16 185 129; }
+.canvas-tab-icon--system-design { --ti: 52 211 153; }
 .canvas-tab-icon--network { --ti: 96 165 250; }
-.canvas-tab-icon--frames { --ti: 236 72 153; }
 .canvas-tab-icon--thinking { --ti: 45 212 191; }
-.canvas-tab-icon--markdown { --ti: 249 115 22; }
-.canvas-tab-todo-icon { --ti: 251 191 36; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--canvas,
-.app.theme-light .canvas-tab-icon--canvas { --ti: 109 40 217; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--system-design,
-.app.theme-light .canvas-tab-icon--system-design { --ti: 5 150 105; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--network,
-.app.theme-light .canvas-tab-icon--network { --ti: 29 78 216; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--frames,
-.app.theme-light .canvas-tab-icon--frames { --ti: 190 24 93; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--thinking,
-.app.theme-light .canvas-tab-icon--thinking { --ti: 13 148 136; }
-.workspace-popover:not(.is-dark) .canvas-tab-icon--markdown,
-.app.theme-light .canvas-tab-icon--markdown { --ti: 194 65 12; }
-.app.theme-light .canvas-tab-todo-icon { --ti: 180 83 9; }
-.canvas-tab-icon[class*="canvas-tab-icon--"],
-.canvas-tab-icon.canvas-tab-todo-icon { color: rgb(var(--ti, 148 163 184) / 78%) !important; opacity: 1 !important; }
-:is(.canvas-tab-item, .canvas-tab-shell, .canvas-tab, .tbn-open-item, .canvas-tab-switcher-item, .canvas-tabs-overflow-item).is-active .canvas-tab-icon[class*="canvas-tab-icon--"],
-:is(.canvas-tab-item, .canvas-tab-shell, .canvas-tab, .tbn-open-item, .canvas-tab-switcher-item, .canvas-tabs-overflow-item).is-active .canvas-tab-icon.canvas-tab-todo-icon,
-.canvas-tab:is(:hover, :focus-visible) .canvas-tab-icon[class*="canvas-tab-icon--"] { color: rgb(var(--ti, 148 163 184)) !important; }
+.canvas-tab-icon--markdown { --ti: 251 146 60; }
+.canvas-tab-icon--todo { --ti: 251 191 36; }
+:root:has(.app.theme-light) .canvas-tab-icon--canvas { --ti: 109 40 217; }
+:root:has(.app.theme-light) .canvas-tab-icon--system-design { --ti: 4 120 87; }
+:root:has(.app.theme-light) .canvas-tab-icon--network { --ti: 29 78 216; }
+:root:has(.app.theme-light) .canvas-tab-icon--thinking { --ti: 15 118 110; }
+:root:has(.app.theme-light) .canvas-tab-icon--markdown { --ti: 194 65 12; }
+:root:has(.app.theme-light) .canvas-tab-icon--todo { --ti: 146 94 8; }
+svg[class*="canvas-tab-icon--"] { color: rgb(var(--ti)) !important; opacity: 1 !important; }
 
 /* The menu for a new tab stays inside a low window and scrolls. */
 .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { max-height: calc(100dvh - 72px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }

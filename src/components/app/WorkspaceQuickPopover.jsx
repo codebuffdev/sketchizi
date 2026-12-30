@@ -40,7 +40,7 @@ const kindOf = (file) => fileKind(file.document) || file.kind || "";
 const withKinds = (rows) => rows.map((row) => ({ ...row, kind: kindOf(row) }));
 
 /** The icon and colour the file's tab has. */
-const KindIcon = ({ kind }) => <WorkspaceModeIcon mode={kind} className={`canvas-tab-icon canvas-tab-icon--${kind}`} />;
+const KindIcon = ({ kind }) => <WorkspaceModeIcon mode={kind} className="canvas-tab-icon" />;
 
 const RailIcon = ({ children }) => <svg className="workspace-popover-project-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
 const FolderIcon = () => <RailIcon><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" /></RailIcon>;

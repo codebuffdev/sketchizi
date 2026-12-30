@@ -106,7 +106,7 @@ export default function TitleBarWorkspaceNav({
                 return (
                   <div className={`tbn-open-item${active ? " is-active" : ""}`} role="none" key={tab.id}>
                     <button type="button" role="menuitem" className="tbn-open-select" title={tab.name} onClick={() => { setOpen(false); if (!active) onSelect?.(tab.id); }}>
-                      <WorkspaceModeIcon mode={modeOf(tab)} className={`canvas-tab-icon canvas-tab-icon--${modeOf(tab)}`} />
+                      <WorkspaceModeIcon mode={modeOf(tab)} className="canvas-tab-icon" />
                       <span className="tbn-open-name">{getTabDisplayName(getTabLabel(tab), 32)}</span>
                       {active && <span className="tbn-open-current">Current</span>}
                     </button>

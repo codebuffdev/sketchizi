@@ -1,3 +1,4 @@
+import { iconKind } from "../src/features/workspace/kindIcons.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -132,10 +133,9 @@ test("New Canvas menu has no Storyboards: any canvas has slides", () => {
   assert.deepEqual(modes, ["infinity", "thinking", "system-design", "network", "todo", "markdown"]);
 });
 
-test("tab pill icon and mode resolution know about frames", () => {
+test("a stored frames tab keeps its mode and shows the Infinity icon", () => {
   const icon = read("src/features/workspace/WorkspaceModeIcon.jsx");
-  assert.match(icon, /frames: \{/);
-  assert.match(icon, /mode === 'frames' && </);
+  assert.equal(iconKind("frames"), "canvas");
   assert.match(icon, /tab\?\.type === "frames" \|\| tab\?\.mode === "frames"\) return "frames"/);
 });
 

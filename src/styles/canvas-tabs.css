@@ -1065,10 +1065,6 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 
 /* Shared monochrome workspace glyph palette; System Design alone uses emerald. */
 .workspace-mode-icon { display:inline-block; flex:0 0 15px; width:15px; height:15px; vertical-align:middle; }
-.workspace-mode-icon--canvas { color:#334155; }
-.workspace-mode-icon--system-design { color:#059669; }
-.app.theme-dark .workspace-mode-icon--canvas { color:#cbd5e1; }
-.app.theme-dark .workspace-mode-icon--system-design { color:#34d399; }
 .canvas-tab-icon { opacity:.9; }
 .canvas-tab-item.is-active>.canvas-tab .canvas-tab-icon { opacity:1; }
 
@@ -1131,21 +1127,16 @@ html[data-sketchizi-theme="dark"] .app .canvas-tab-rename-input::selection,
 .canvas-tabs-create-option:hover,.canvas-tabs-create-option:focus-visible { outline:none; background:var(--ct-hover,#e9edf3); }
 .canvas-tabs-create-option:focus-visible { box-shadow:inset 0 0 0 1px var(--ct-active-border,#d5dce7); }
 .canvas-tabs-create-option-icon { flex:0 0 18px; width:18px; height:18px; color:var(--ct-text,#647084); }
-.canvas-tabs-create-option--system-design .canvas-tabs-create-option-icon { color:#059669; }
-.canvas-tabs-create-option--frames .canvas-tabs-create-option-icon { color:#7c5cd6; }
 .canvas-tabs-create-option-copy { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .canvas-tabs-create-option-copy strong { font-size:12px; font-weight:650; line-height:1.2; }
 .canvas-tabs-create-option-copy small { color:var(--ct-muted,#7d8798); font-size:10px; line-height:1.3; }
 .app.theme-dark .canvas-tabs-create-menu { --ct-active:#202936; --ct-active-border:#3b475a; --ct-hover:#2d394a; --ct-strong:#eef2f8; --ct-muted:#9eabbf; box-shadow:0 14px 30px rgb(0 0 0 / 34%); }
 .app.theme-dark .canvas-tabs-add.is-open { color:#f1f5f9; border-color:#536176; background:#2a3545; }
 .app.theme-dark .canvas-tabs-create-option-icon { color:#cbd5e1; }
-.app.theme-dark .canvas-tabs-create-option--system-design .canvas-tabs-create-option-icon { color:#34d399; }
 
 /* Keep tab mode glyphs monochrome slate, with emerald reserved for System Design. */
 .app.theme-dark .canvas-tab-item .canvas-tab-icon { color:#94a3b8; }
 .app.theme-dark .canvas-tab-item.is-active .canvas-tab-icon { color:#cbd5e1; }
-.app.theme-dark .canvas-tab-item .workspace-mode-icon--system-design,
-.app.theme-dark .canvas-tab-item.is-active .workspace-mode-icon--system-design { color:#34d399; }
 
 /* ── Pinned tabs ───────────────────────────────────────────────────────────
    Pinned tabs are compact pills grouped at the far left. They show a 📌 badge

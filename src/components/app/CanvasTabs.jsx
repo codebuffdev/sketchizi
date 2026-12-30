@@ -11,6 +11,7 @@ import { BROWSER_FILES_ICON, describeTabSync, getTabStatusClass } from "../../fe
 import { describeClosedAt, describeClosedContent } from "../../features/workspace/closedTabs.js";
 import { HOVER_EXIT_ANIMATION_MS, buildTabPreview, computePreviewPosition, createHoverIntent } from "../../features/workspace/tabHoverPreview.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
+import { iconKind } from "../../features/workspace/kindIcons.js";
 import { neighborTabId } from "../../features/workspace/tabNeighbor.js";
 import { closeOnEscape as registerEscape } from "../../features/hud/popoverEscape.js";
 import { MAX_VISIBLE_TABS, MAX_VISIBLE_TABS_WIDE, TAB_ID_ATTRIBUTE, commitCanvasTextEditor, createTabPress, isPassiveBackdrop, tabIdAtPoint, visibleTabLimit } from "../../features/workspace/tabPointerGesture.js";
@@ -31,14 +32,7 @@ const NEW_CANVAS_OPTIONS = [
 ];
 const STUDIO_HINTS = { sql: "Database tables", docker: "compose.yaml", kubernetes: "Manifests, Helm", terraform: ".tf files", actions: "Workflow files" };
 
-function TodoGlyph({ className = "canvas-tab-icon canvas-tab-todo-icon canvas-tab-icon--todo" }) {
-  return (
-    <svg className={className} viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="2.5" width="14" height="15" rx="2" />
-      <path d="m5.5 7 1.2 1.2L9 5.8M11 7h3.5M5.5 13l1.2 1.2L9 11.8M11 13h3.5" />
-    </svg>
-  );
-}
+const TabIcon = ({ tab }) => <WorkspaceModeIcon mode={tab.isTodoTab ? "todo" : tab.type} className="canvas-tab-icon" />;
 
 function TabSyncBadge({ meta }) {
   if (!meta || meta.sourceType !== "cloud") return null;
@@ -200,7 +194,7 @@ function TabSwitcherHud({ tabs, activeId }) {
           const active = tab.id === activeId;
           return (
             <div key={tab.id} id={`canvas-tab-switcher-${tab.id}`} role="option" aria-selected={active} className={`canvas-tab-switcher-item${active ? " is-active" : ""}`}>
-              {tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
+              <TabIcon tab={tab} />
               <span className="canvas-tab-switcher-name" title={tab.name}>{getTabDisplayName(tab.name)}</span>
               {pinned && <span className="canvas-tab-switcher-badge"><span aria-hidden="true">📌</span> Pinned</span>}
             </div>
@@ -660,14 +654,14 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
         onDoubleClick={() => { if (!tab.isTodoTab) { setOverflowOpen(false); setActiveMenuOpen(false); onRename?.(tab.id); } }}
         disabled={disabled}
       >
-        {tab.isTodoTab ? <TodoGlyph /> : liveTabId === tab.id ? <span className={`canvas-tab-icon canvas-tab-live is-${liveTabStatus}`} role="img" aria-label={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} title={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />}
+        {!tab.isTodoTab && liveTabId === tab.id ? <span className={`canvas-tab-icon canvas-tab-live is-${liveTabStatus}`} role="img" aria-label={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} title={liveTabStatus === "connected" ? "Shared now" : "Shared, reconnecting"} /> : <TabIcon tab={tab} />}
         <span className="canvas-tab-name">{getTabDisplayName(tab.name)}</span>
         {tab.isTodoTab && tab.badgeCount > 0 && <span className="canvas-tab-count-badge" aria-label={`${tab.badgeCount} open tasks`}>{tab.badgeCount}</span>}
         {activeId === tab.id && activeMenu ? null : tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.isTodoTab ? null : tab.syncMeta && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />}
       </button>
       {/* With frames on the canvas the tab's icon is the play button, in the same place, so the tab keeps its size. */}
       {activeId === tab.id && canPresent && !tab.isTodoTab && (
-        <button type="button" className={`canvas-tab-play canvas-tab-icon--${tab.type || "canvas"}`} aria-label="Present" title="Present the frames (Esc to exit)" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen(false); startPresenting(); }} disabled={disabled}>
+        <button type="button" className={`canvas-tab-play canvas-tab-icon--${iconKind(tab.type)}`} aria-label="Present" title="Present the frames (Esc to exit)" onClick={(event) => { event.stopPropagation(); setOverflowOpen(false); setActiveMenuOpen(false); startPresenting(); }} disabled={disabled}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3.5h18M4.5 3.5v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-11M12 16.5v2M8 21.5l4-3 4 3" /><path d="M10.3 7.3v5.4l4.4-2.7z" fill="currentColor" stroke="none" /></svg>
         </button>
       )}
@@ -700,7 +694,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
     );
   };
 
-  const tabIcon = (tab) => (tab.isTodoTab ? <TodoGlyph /> : <WorkspaceModeIcon mode={tab.type || "canvas"} className={`canvas-tab-icon canvas-tab-icon--${tab.type || "canvas"}`} />);
+  const tabIcon = (tab) => <TabIcon tab={tab} />;
   const tabStatus = (tab) => (tab.syncMeta?.sourceType === "cloud" ? <TabSyncBadge meta={tab.syncMeta} /> : tab.syncMeta && !tab.isTodoTab && <span className={`canvas-tab-status-dot ${getTabStatusClass(tab.syncMeta)}`} role="status" aria-label={describeTabSync(tab.syncMeta)} title={describeTabSync(tab.syncMeta)} />);
   const sideHost = typeof document === "undefined" ? null : document.querySelector(".app"); // outside the header, so nothing there clips or moves it
 
@@ -786,7 +780,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
                     className={`canvas-tabs-create-option canvas-tabs-create-option--${option.mode}`}
                     onClick={() => { setCreateMenuOpen(false); onCreate?.({ type: option.type, mode: option.mode }); }}
                     onKeyDown={moveInCreateMenu}>
-                    {option.mode === "todo" ? <TodoGlyph className="canvas-tabs-create-option-icon" /> : <WorkspaceModeIcon mode={option.mode === "infinity" ? "canvas" : option.mode} className="canvas-tabs-create-option-icon" />}
+                    <WorkspaceModeIcon mode={option.mode} className="canvas-tabs-create-option-icon" />
                     <span className="canvas-tabs-create-option-copy"><strong>{option.title}</strong><small>{option.subtitle}</small></span>
                   </button>
                 ))}

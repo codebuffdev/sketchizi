@@ -126,7 +126,7 @@ test("App wiring: new-tab menu, startup chooser, hidden canvas, cloud save", asy
   assert.match(tabs, /markdownDoc: createMarkdownDoc/);
   assert.match(persistence, /saveMarkdownDocToCloud/);
   const icon = await read("../src/features/workspace/WorkspaceModeIcon.jsx");
-  assert.match(icon, /markdown: \{/);
+  assert.match(await read("../src/features/workspace/kindIcons.js"), /markdown: "M/);
   assert.match(icon, /tab\?\.type === "markdown" \|\| tab\?\.mode === "markdown"\) return "markdown"/);
 });
 

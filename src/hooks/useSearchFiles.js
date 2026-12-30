@@ -22,8 +22,9 @@ export function useSearchFiles({ open, closedTabs, reopenClosedTab, openBrowserF
   return useMemo(() => {
     if (!open) return [];
     const row = (tab, rest) => {
-      const { mode, icon } = choiceForTabMode(getWorkspaceTabMode(tab));
-      return { mode, tabMode: getWorkspaceTabMode(tab), path: icon, keywords: ["file", "recent"], ...rest };
+      const tabMode = tab.isTodoTab ? "todo" : getWorkspaceTabMode(tab);
+      const { mode, icon } = choiceForTabMode(tabMode);
+      return { mode, tabMode, path: icon, keywords: ["file", "recent"], ...rest };
     };
     const here = openTabs.map((tab) => row(tab, { id: `open-${tab.id}`, name: tab.name, kind: "Open now", isOpen: true, open: () => actRef.current.selectTab(tab.id) }));
     return [...here, ...[

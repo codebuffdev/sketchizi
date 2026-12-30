@@ -221,7 +221,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 
 test("thinking tab wiring: mode resolution, tab creation, persistence hook, board mount", () => {
   const icon = read("src/features/workspace/WorkspaceModeIcon.jsx");
-  assert.match(icon, /thinking: \{/);
+  assert.match(read("src/features/workspace/kindIcons.js"), /thinking: "M/);
   assert.match(icon, /tab\?\.type === "thinking" \|\| tab\?\.mode === "thinking"\) return "thinking"/);
   const tabs = read("src/hooks/useWorkspaceTabs.js");
   assert.match(tabs, /const isThinkingTab = requestedMode === "thinking"/);

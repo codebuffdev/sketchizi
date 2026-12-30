@@ -1,6 +1,7 @@
 // What the welcome page offers, and the example drawing beside it. Pure data: WelcomePage.jsx draws it.
 // Colors are CSS variables of startup-canvas-chooser.css, so that every example follows the theme.
 import { DEVOPS_STUDIOS } from "../devops/devopsStudio.js";
+import { KIND_ICONS } from "./kindIcons.js";
 
 const INK = "var(--pv-ink)", SOFT = "var(--w-soft)", BASE = "var(--w-raised)", EDGE = "var(--pv-edge)", PAPER = "var(--pv-paper)", PALE = "var(--pv-pale)", NOTE = "var(--pv-note)";
 const OWN = "rgb(var(--accent))", TEST = "var(--pv-test)", HOT = "var(--pv-hot)";
@@ -50,7 +51,7 @@ const columns = [
 const BLANK = [
   {
     mode: "infinite", label: "Infinity", tag: "Freeform", description: "A freeform canvas with no page boundaries.", start: "Start blank canvas",
-    icon: "M12 12 C10 9 8.3 7.5 6.3 7.5 a4.5 4.5 0 0 0 0 9 C8.3 16.5 10 15 12 12 C14 9 15.7 7.5 17.7 7.5 a4.5 4.5 0 0 1 0 9 C15.7 16.5 14 15 12 12",
+    icon: KIND_ICONS.canvas,
     example: "Example: a sign-up flow sketched beside loose notes",
     art: {
       lines: ["M226 196 C262 184 286 184 316 194", "M304 184 L318 195 L302 202", "M408 230 V272", "M399 262 L408 273 L417 262", "M296 330 C280 262 520 262 516 326 C512 396 290 400 296 330", "M400 384 C396 412 372 432 338 436", "M350 426 L336 436 L351 445"].map((d) => line(d)),
@@ -63,7 +64,7 @@ const BLANK = [
   },
   {
     mode: "thinking", label: "Brainstorming", tag: "Ideas", description: "Collect ideas, connect them and sort them out.", start: "Start brainstorming",
-    icon: "M8 9.5 h8 v5 h-8 z M8 12 H3 M16 12 H21 M9.5 9.5 L6 4 M14.5 9.5 L18 4 M9.5 14.5 L6 20 M14.5 14.5 L18 20",
+    icon: KIND_ICONS.thinking,
     example: "Example: ideas for a launch week, grouped by theme",
     art: {
       lines: [curve(310, 262, 220, 114), curve(310, 262, 220, 260), curve(310, 262, 220, 406), curve(490, 262, 580, 84), curve(490, 262, 580, 196), curve(490, 262, 580, 322), curve(490, 262, 580, 434)].map((d) => line(d)),
@@ -72,7 +73,7 @@ const BLANK = [
   },
   {
     mode: "system-design", label: "System Design", tag: "Architecture", description: "Architect systems, simulate load & export stacks.", start: "Start a system design",
-    icon: "M9 3 h6 v5 h-6 z M3 16 h6 v5 h-6 z M15 16 h6 v5 h-6 z M12 8 V12 M6 16 V12 H18 V16",
+    icon: KIND_ICONS["system-design"],
     example: "Example: three API servers under simulated load, one running hot",
     art: {
       lines: [line("M140 260 H210"), line(curve(350, 260, 430, 124)), line("M350 260 H430", HOT, 4), line(curve(350, 260, 430, 396)), line(curve(580, 124, 650, 180)), line(curve(580, 260, 650, 180)), line(curve(580, 260, 650, 340)), line(curve(580, 396, 650, 340))],
@@ -81,7 +82,7 @@ const BLANK = [
   },
   {
     mode: "network", label: "Network", tag: "Routing", description: "Connect routers and PCs, then test the routes.", start: "Start a network",
-    icon: "M12 3 a4 4 0 1 0 .01 0 M12 11 V15 M5 18 V15 H19 V18 M3 18 h4 v3 h-4 z M10 18 h4 v3 h-4 z M17 18 h4 v3 h-4 z M12 15 V18",
+    icon: KIND_ICONS.network,
     example: "Example: testing the route from PC 1 to PC 4",
     art: {
       lines: ["M400 96 V160", "M220 346 C220 390 310 380 310 420", "M580 346 C580 390 490 380 490 420"].map((d) => line(d)),
@@ -91,13 +92,13 @@ const BLANK = [
   },
   {
     mode: "todo", label: "Todo", tag: "Tasks", description: "Plan and track tasks for your canvas.", start: "Open your tasks",
-    icon: "M4 5 h16 v14 h-16 z M8 12 l3 3 l5 -6",
+    icon: KIND_ICONS.todo,
     example: "Example: release tasks moving across a board",
     art: { boxes: columns.flatMap((part) => part.boxes), texts: columns.flatMap((part) => part.texts), marks: columns.flatMap((part) => part.marks) },
   },
   {
     mode: "markdown", label: "Notebook", tag: "Notes", description: "Write notes, tick off lists and draw on the page.", start: "Start a notebook",
-    icon: "M7 3 h12 v18 h-12 z M4 7 h5 M4 12 h5 M4 17 h5 M12 8 h4 M12 12 h4",
+    icon: KIND_ICONS.markdown,
     example: "Example: meeting notes with a checklist and a quick sketch",
     art: {
       boxes: [box(150, 30, 500, 460, OWN, 10, PAPER), ...[250, 290, 330].map((y) => box(192, y, 18, 18, OWN, 4))],

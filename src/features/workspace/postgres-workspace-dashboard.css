@@ -127,7 +127,6 @@
 .pgw-card.is-new:hover .pgw-thumb { color: var(--pg-accent) !important; box-shadow: none; }
 .pgw-card-foot { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 9px 0 0 2px; }
 .pgw-kind { flex: none; display: grid; }
-.pgw-root .pgw-kind svg, .pgw-root .pgw-menu-item .workspace-mode-icon { color: var(--pg-muted); opacity: 1; }
 .pgw-card-text { flex: 1; min-width: 0; }
 .pgw-name { display: block; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pgw-card-text small { display: block; color: var(--pg-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
