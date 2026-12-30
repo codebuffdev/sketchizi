@@ -40,6 +40,17 @@ export function groupByDay(tasks, now = Date.now()) {
   ].filter((group) => group.tasks.length);
 }
 
+/** The Board: each column goes by day like the List, and what waits for another task comes last. Done: the newest first. */
+export function boardColumns(tasks, blockerMap, now = Date.now()) {
+  const byDay = groupByDay(tasks, now).flatMap((group) => group.tasks);
+  const open = [...byDay.filter((task) => !blockerMap.has(task.id)), ...byDay.filter((task) => blockerMap.has(task.id))];
+  return {
+    TODO: open.filter((task) => task.status === "TODO"),
+    IN_PROGRESS: open.filter((task) => task.status === "IN_PROGRESS"),
+    DONE: tasks.filter((task) => task.status === "DONE").sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+  };
+}
+
 /**
  * @param {object[]} tasks
  * @param {string} start the Monday, `YYYY-MM-DD`

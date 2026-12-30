@@ -6,9 +6,9 @@ const TASKS = [
   { id: "b", title: "Test the form", dueDate: "2026-12-30" }, { id: "c", title: "Answer the bank", dueDate: "2026-12-21" },
   { id: "d", title: "Release notes", dueDate: "2026-12-31" }, { id: "e", title: "Holiday photos" },
 ];
-const open = async (page) => {
+const open = async (page, edges = []) => {
   await page.clock.install({ time: new Date(2026, 11, 30, 10) });
-  await page.addInitScript(([key, tasks]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, tasks, edges: [], prefs: { view: "list" }, meta: { legacyImported: true } })); }, [KEY, TASKS]);
+  await page.addInitScript(([key, tasks, edges]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, tasks, edges, prefs: { view: "list" }, meta: { legacyImported: true } })); }, [KEY, TASKS, edges]);
   await page.goto("/?editor=1");
   await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
   await page.getByRole("button", { name: "Create new tab" }).click();
@@ -99,4 +99,25 @@ test("a phone keeps the round timer, and it offers the break", async ({ page }) 
   expect(await start.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
   await start.click();
   await expect(page.locator(".tm-dial-time")).toHaveText(/^0[45]:/);
+});
+
+test("Board, Week and Graph say what waits, and start the timer like the List", async ({ page }) => {
+  await open(page, [{ id: "x", from: "a", to: "d" }]);
+  const view = (name) => page.locator(".tm-seg").getByRole("button", { name }).click();
+  await view("Board");
+  const cards = page.locator(".tm-column").first().locator(".tm-card-title");
+  await expect(cards).toHaveText([/^Answer the bank/, /^Plan the launch/, /^Test the form/, /^Holiday photos/, /^Release notes/]);
+  await expect(page.locator(".tm-card", { hasText: "Release notes" })).toContainText("Waits for Plan the launch");
+  await page.locator(".tm-card", { hasText: "Test the form" }).hover();
+  await page.getByRole("button", { name: "Start focus timer for Test the form" }).click();
+  await expect(pill(page)).toContainText("Test the form");
+  await expect(page.getByRole("dialog", { name: "Task", exact: true })).toHaveCount(0);
+  await view("Week");
+  await page.getByRole("button", { name: "Pause timer for Test the form" }).click();
+  await expect(page.getByRole("button", { name: "Pause timer for Test the form" })).toHaveCount(0);
+  await view("Graph");
+  await expect(page.locator(".tm-node", { hasText: "Release notes" })).toContainText("Waits");
+  await page.locator(".tm-node", { hasText: "Holiday photos" }).hover();
+  await page.getByRole("button", { name: "Start focus timer for Holiday photos" }).click();
+  await expect(pill(page)).toContainText("Holiday photos");
 });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createTask, formatDue, isDueToday, parseQuickAdd, shiftDate } from "../src/features/tasks/taskModel.js";
 import { TASK_STORAGE_KEY, createTaskStore } from "../src/features/tasks/taskStore.js";
-import { inDayOrder, isLate, planWeek, weekStart } from "../src/features/tasks/weekModel.js";
+import { boardColumns, inDayOrder, isLate, planWeek, weekStart } from "../src/features/tasks/weekModel.js";
 
 const at = (...parts) => new Date(...parts).getTime();
 const WEDNESDAY = at(2026, 11, 30, 10);
@@ -94,4 +94,17 @@ test("moving what is left to today can be undone, each back to its own day", () 
   assert.deepEqual(dates(), ["2026-12-01", "2026-12-20"]);
   store.actions.moveToDate(["gone"], "2026-12-30");
   assert.deepEqual(dates(), ["2026-12-01", "2026-12-20"]);
+});
+
+test("the Board goes by day in each column, what waits comes last and the newest finished task is first", () => {
+  const make = (id, more) => ({ ...createTask({ title: id }), id, ...more });
+  const tasks = [
+    make("any"), make("waits", { dueDate: "2026-12-30" }), make("tomorrow", { dueDate: "2026-12-31" }), make("today", { dueDate: "2026-12-30" }), make("late", { dueDate: "2026-12-21" }),
+    make("doing", { status: "IN_PROGRESS" }), make("old", { status: "DONE", updatedAt: 1 }), make("new", { status: "DONE", updatedAt: 2 }),
+  ];
+  const columns = boardColumns(tasks, new Map([["waits", [tasks[3]]]]), WEDNESDAY);
+  const ids = (list) => list.map((task) => task.id);
+  assert.deepEqual(ids(columns.TODO), ["late", "today", "tomorrow", "any", "waits"]);
+  assert.deepEqual(ids(columns.IN_PROGRESS), ["doing"]);
+  assert.deepEqual(ids(columns.DONE), ["new", "old"]);
 });

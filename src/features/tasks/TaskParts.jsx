@@ -111,9 +111,10 @@ export function PomodoroDurationPicker({ minutes, onChange, disabled = false, co
   );
 }
 
-export function BlockedPill({ blockers = [] }) {
+/** What the task waits for. `short` is for the graph, where a line already leads to it. */
+export function BlockedPill({ blockers = [], short = false }) {
   const names = blockers.map((t) => t.title).join(", ");
-  return <span className="tm-blocked" title={names ? `Blocked by: ${names}` : "Blocked"}><Lock size={10} strokeWidth={2.4} />Blocked</span>;
+  return <span className="tm-blocked" title={`Waits for: ${names}`}><Lock size={11} strokeWidth={2.2} /><span>{short ? "Waits" : `Waits for ${blockers[0]?.title}${blockers.length > 1 ? ` and ${blockers.length - 1} more` : ""}`}</span></span>;
 }
 
 export function CanvasPill({ link, onOpen }) {

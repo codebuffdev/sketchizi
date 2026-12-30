@@ -284,7 +284,7 @@ test("List, Board and Graph read blockers from the one shared map; none computes
   assert.equal((views.match(/blockerMap\.get\(task\.id\)/g) || []).length, 3, "row, card and graph node all use the shared map");
   assert.match(src("TaskManager.jsx"), /useBlockerMap\(\)/);
   assert.match(src("useTaskStore.js"), /selectBlockerMap/);
-  for (const f of ["TaskTimerRingButton.jsx", "TaskDrawer.jsx"]) assert.match(src(f), /useBlockers\(/, `${f} uses the shared hook`);
+  for (const f of ["FocusButton.jsx", "TaskDrawer.jsx"]) assert.match(src(f), /useBlockers\(/, `${f} uses the shared hook`);
   assert.doesNotMatch(src("TaskDrawer.jsx"), /getBlockers\(/);
 });
 
@@ -292,7 +292,7 @@ test("every blocked surface shows the pill / lock and keeps the click so it can 
   const views = src("TaskViews.jsx");
   assert.equal((views.match(/<BlockedPill/g) || []).length, 3, "List, Board and Graph show the pill");
   assert.equal((views.match(/lockedHint=/g) || []).length, 3, "List, Board and Graph checkboxes are locked with a hint");
-  const ring = src("TaskTimerRingButton.jsx");
+  const ring = src("FocusButton.jsx");
   assert.match(ring, /aria-disabled=\{blocked \|\| undefined\}/);
   assert.match(ring, /Blocked by: /);
   assert.doesNotMatch(ring, /disabled=\{done \|\| blocked\}/, "must stay clickable so the click raises the toast");

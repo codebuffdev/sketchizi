@@ -4,7 +4,7 @@
  */
 
 export const STATUSES = ["TODO", "IN_PROGRESS", "DONE"];
-export const STATUS_LABELS = { TODO: "To Do", IN_PROGRESS: "In Progress", DONE: "Completed" };
+export const STATUS_LABELS = { TODO: "To do", IN_PROGRESS: "In progress", DONE: "Done" };
 export const PRIORITIES = [
   { value: 0, label: "P0", name: "Urgent" },
   { value: 1, label: "P1", name: "High" },
@@ -36,7 +36,7 @@ export const SMART_VIEWS = [
 ];
 
 export const GRAPH_CARD_WIDTH = 188;
-export const GRAPH_CARD_HEIGHT = 64;
+export const GRAPH_CARD_HEIGHT = 76;
 
 const clampPriority = (value) => (Number.isInteger(value) && value >= 0 && value <= 3 ? value : 2);
 /** Without NUL characters: pasted text can hold them, and the database cannot. */

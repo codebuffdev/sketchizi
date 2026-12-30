@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Lock, Pause, Play } from "./icons.jsx";
-import { BlockedPill, CanvasPill, CheckCircle, DueLabel, PriorityBadge } from "./TaskParts.jsx";
-import TaskTimerRingButton from "./TaskTimerRingButton.jsx";
+import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
+import { BlockedPill, CanvasPill, CheckCircle, DueLabel } from "./TaskParts.jsx";
+import FocusButton from "./FocusButton.jsx";
+import { boardColumns, isLate } from "./weekModel.js";
 import {
   GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
 } from "./taskModel.js";
@@ -27,16 +28,11 @@ function Rounds({ count }) {
   return <span className="tm-rounds" role="img" aria-label={`${count} ${count === 1 ? "Pomodoro" : "Pomodoros"} done`} title={`${count} ${count === 1 ? "Pomodoro" : "Pomodoros"} done`}>{count > 4 ? <><i />{count}</> : Array.from({ length: count }, (_, index) => <i key={index} />)}</span>;
 }
 
-function FocusButton({ task, blockers }) {
-  const running = useTaskStore((s) => isTimed(s.timer, task.id));
-  const blocked = blockers.length > 0;
-  const label = running ? `Pause timer for ${task.title}` : `Start focus timer for ${task.title}${blocked ? ` (Blocked by: ${formatBlockerNames(blockers)})` : ""}`;
-  return (
-    <button type="button" className={`tm-row-focus${running ? " is-running" : ""}`} aria-label={label} aria-disabled={blocked || undefined} title={blocked ? `Waits for: ${formatBlockerNames(blockers)}` : undefined}
-      onClick={(e) => { e.stopPropagation(); taskActions.toggleTimer(task.id); }}>
-      {running ? <Pause size={13} fill="currentColor" /> : blocked ? <Lock size={13} /> : <Play size={13} fill="currentColor" />}<span>{running ? "Pause" : "Focus"}</span>
-    </button>
-  );
+/** The day and the time. `today: false` leaves the day out where the list already says it. */
+function When({ task, today = true }) {
+  const day = today && task.dueDate;
+  if (!day && !task.timeSlot) return null;
+  return <span className={`tm-row-when${isLate(task) ? " is-late" : ""}`}>{day && <DueLabel dueDate={task.dueDate} />}{task.timeSlot}</span>;
 }
 
 function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onOpen, onToggleExpand, onOpenCanvas }) {
@@ -56,8 +52,8 @@ function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onO
         {task.tag && <span className="tm-tag">#{task.tag}</span>}
         <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
         <Rounds count={task.pomodorosCompleted} />
-        {(task.timeSlot || (task.dueDate && group !== "today")) && <span className="tm-row-when">{group !== "today" && <DueLabel dueDate={task.dueDate} />}{task.timeSlot}</span>}
-        {!done && <FocusButton task={task} blockers={blockers} />}
+        <When task={task} today={group !== "today"} />
+        <FocusButton task={task} />
       </div>
       {expanded && task.subtasks.length > 0 && (
         <ul className="tm-subtasks">
@@ -104,7 +100,40 @@ export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, comp
 
 // ------------------------------------------------------------------ Board
 
-export function BoardView({ tasks, blockerMap, focusId, onFocus, onOpen, onOpenCanvas }) {
+function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, onOpen, onOpenCanvas }) {
+  const done = task.status === "DONE", steps = task.subtasks.length;
+  const running = useTaskStore((s) => isTimed(s.timer, task.id));
+  const { name } = PRIORITIES[task.priority];
+  const about = blockers.length > 0 || task.dueDate || task.timeSlot || task.tag || steps > 0 || task.pomodorosCompleted > 0;
+  return (
+    <article className={`tm-card is-p${task.priority}${blockers.length ? " is-blocked" : ""}${focused ? " is-focused" : ""}${running ? " is-running" : ""}${done ? " is-done" : ""}${dragging ? " is-dragging" : ""}`}
+      draggable data-task-id={task.id}
+      onDragStart={(e) => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; onDrag(task.id); }}
+      onDragEnd={() => onDrag(null)}
+      onClick={() => { onFocus(task.id); onOpen(task.id); }}>
+      <CheckCircle done={done} locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} hint={`${name} priority`} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleDone(task.id)} />
+      <div className="tm-card-body">
+        <div className="tm-card-title">{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</div>
+        {about && (
+          <div className="tm-card-meta">
+            {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+            <When task={task} />
+            {steps > 0 && <span className="tm-card-steps">{task.subtasks.filter((s) => s.done).length} of {steps}</span>}
+            {task.tag && <span className="tm-tag">#{task.tag}</span>}
+            <Rounds count={task.pomodorosCompleted} />
+          </div>
+        )}
+        <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
+      </div>
+      <div className="tm-card-actions">
+        <FocusButton task={task} />
+        {next && <button type="button" className="tm-card-next" aria-label={`Move ${task.title} to ${STATUS_LABELS[next]}`} title={`Move to ${STATUS_LABELS[next]}`} onClick={(e) => { e.stopPropagation(); taskActions.setStatus(task.id, next); }}><ArrowRight size={16} /></button>}
+      </div>
+    </article>
+  );
+}
+
+export function BoardView({ columns, blockerMap, focusId, onFocus, onOpen, onOpenCanvas }) {
   const [overColumn, setOverColumn] = useState(null);
   const [dragId, setDragId] = useState(null);
   const drop = (status, event) => {
@@ -117,7 +146,7 @@ export function BoardView({ tasks, blockerMap, focusId, onFocus, onOpen, onOpenC
   return (
     <div className="tm-board">
       {STATUSES.map((status) => {
-        const column = tasks.filter((t) => t.status === status);
+        const column = columns[status];
         const next = STATUSES[STATUSES.indexOf(status) + 1];
         return (
           <section key={status} className={`tm-column${overColumn === status ? " is-over" : ""}`} aria-label={STATUS_LABELS[status]}
@@ -126,30 +155,10 @@ export function BoardView({ tasks, blockerMap, focusId, onFocus, onOpen, onOpenC
             onDrop={(e) => drop(status, e)}>
             <header><strong>{STATUS_LABELS[status]}</strong><em className={`tm-count-badge${status === "DONE" ? " is-done" : ""}`}>{column.length}</em></header>
             <div className="tm-column-body">
-              {column.map((task) => {
-                const blockers = blockerMap.get(task.id) || NO_BLOCKERS;
-                return (
-                  <article key={task.id} className={`tm-card${blockers.length ? " is-blocked" : ""}${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${dragId === task.id ? " is-dragging" : ""}`}
-                    draggable data-task-id={task.id}
-                    onDragStart={(e) => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; setDragId(task.id); }}
-                    onDragEnd={() => { setDragId(null); setOverColumn(null); }}
-                    onClick={() => { onFocus(task.id); onOpen(task.id); }}>
-                    <CheckCircle done={task.status === "DONE"} locked={blockers.length > 0} lockedHint={formatBlockerNames(blockers)} label={`Complete ${task.title}`} onToggle={() => taskActions.toggleDone(task.id)} />
-                    <div className="tm-card-body">
-                      <div className="tm-card-title">{task.title}</div>
-                      <div className="tm-card-meta">
-                        <PriorityBadge priority={task.priority} />
-                        <DueLabel dueDate={task.dueDate} />
-                        {task.tag && <span className="tm-tag">#{task.tag}</span>}
-                        {blockers.length > 0 && <BlockedPill blockers={blockers} />}
-                      </div>
-                      <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
-                    </div>
-                    <TaskTimerRingButton task={task} />
-                    {next && <button type="button" className="tm-card-next" aria-label={`Move ${task.title} to ${STATUS_LABELS[next]}`} title={`Move to ${STATUS_LABELS[next]}`} onClick={(e) => { e.stopPropagation(); taskActions.setStatus(task.id, next); }}><ArrowRight size={17} /></button>}
-                  </article>
-                );
-              })}
+              {column.map((task) => (
+                <BoardCard key={task.id} task={task} blockers={blockerMap.get(task.id) || NO_BLOCKERS} next={next} focused={focusId === task.id} dragging={dragId === task.id}
+                  onDrag={(id) => { setDragId(id); if (!id) setOverColumn(null); }} onFocus={onFocus} onOpen={onOpen} onOpenCanvas={onOpenCanvas} />
+              ))}
               {!column.length && <div className="tm-column-empty">Drop tasks here</div>}
             </div>
           </section>
@@ -172,7 +181,7 @@ const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
  * wheel zooms 50–150% (graphZoom). Every pointer position is converted to world coordinates with
  * (clientX - rect.left - graphPan.x) / graphZoom so node drags and dependency wires stay 1:1.
  */
-export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, viewStateRef }) {
+export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, viewStateRef, home }) {
   const rootRef = useRef(null);
   const [graphPan, setGraphPan] = useState(() => viewStateRef?.current?.pan || { x: 0, y: 0 });
   const [graphZoom, setGraphZoom] = useState(() => viewStateRef?.current?.zoom || 1);
@@ -221,7 +230,7 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  const resetView = () => { setGraphZoom(1); setGraphPan({ x: 0, y: 0 }); };
+  const resetView = () => { setGraphZoom(1); setGraphPan(home); };
 
   const onRootPointerDown = (e) => {
     if (e.button !== undefined && e.button !== 0) return;
@@ -337,7 +346,7 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
     const wasOpen = task.status !== "DONE";
     const result = taskActions.toggleDone(task.id);       // refused (with its own toast) while the task is blocked
     // An "unlocked" toast carries a Start action, so it wins over the hidden-completed hint.
-    if (result?.ok && wasOpen && !showCompletedOnGraph && !result.unlocked?.length) onNotice("Completed — hidden. Turn the Completed pill back on to see it.");
+    if (result?.ok && wasOpen && !showCompletedOnGraph && !result.unlocked?.length) onNotice("Done, and hidden. Turn Done back on to see it.");
   };
 
   // The dot grid scales and translates with the view so it feels infinite.
@@ -377,7 +386,7 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
                   <path className={`tm-wire${settled ? " is-settled" : ""}${hot ? " is-hover" : ""}`} d={d} fill="none" markerEnd={`url(#${head})`} />
                   <path className="tm-wire-hit" d={d} fill="none" onPointerEnter={() => setHoverEdge(edge.id)} onPointerLeave={() => setHoverEdge(null)}
                     onClick={() => { taskActions.removeEdge(edge.id); setHoverEdge(null); }}>
-                    <title>{`${from.title} → ${to.title} · Click to delete this dependency`}</title>
+                    <title>{`${from.title} → ${to.title} · Click to remove this line`}</title>
                   </path>
                 </g>
               );
@@ -394,25 +403,25 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
             const valid = validTargets?.has(task.id);
             return (
               <div key={task.id} data-graph-card data-task-id={task.id}
-                className={`tm-node${blockers.length ? " is-blocked" : ""}${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${drag?.id === task.id ? " is-dragging" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
+                className={`tm-node is-p${task.priority}${blockers.length ? " is-blocked" : ""}${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${drag?.id === task.id ? " is-dragging" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
                 style={{ left: p.x, top: p.y, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }}
                 onPointerDown={(e) => onCardPointerDown(e, task)} onPointerMove={(e) => onCardPointerMove(e, task)}
                 onPointerUp={(e) => onCardPointerUp(e, task)} onPointerCancel={(e) => { e.currentTarget.__tmDrag = null; setDrag(null); }}
                 onClick={(e) => { if (e.target.closest?.("[data-port]")) return; if (suppressOpen.current) { suppressOpen.current = false; return; } if (wiringRef.current?.armed) return; onFocus(task.id); onOpen(task.id); }}>
-                <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="Input: tasks that must finish first" />
+                <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="What must be done first arrives here" />
                 <div className="tm-node-top">
-                  <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => toggleNodeDone(task)}
+                  <CheckCircle done={task.status === "DONE"} label={`Mark ${task.title} ${task.status === "DONE" ? "incomplete" : "complete"}`} onToggle={() => toggleNodeDone(task)} hint={`${PRIORITIES[task.priority].name} priority`}
                     locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} />
                   <span className="tm-node-title" title={task.title}>{task.title}</span>
                 </div>
                 <div className="tm-node-bottom">
-                  <PriorityBadge priority={task.priority} />
-                  {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+                  <When task={task} />
+                  {blockers.length > 0 && <BlockedPill blockers={blockers} short />}
                   <span className="tm-node-spacer" />
-                  <TaskTimerRingButton task={task} showMinutes={false} />
+                  <FocusButton task={task} />
                 </div>
                 <span data-port="out" role="button" aria-label={`Connect from ${task.title}`}
-                  className={`tm-port tm-port-out${isSource ? " is-source" : ""}`} title="Output: drag to a task, or click then click a target"
+                  className={`tm-port tm-port-out${isSource ? " is-source" : ""}`} title="Drag to the task that waits for this one"
                   onPointerDown={(e) => startWire(e, task)} />
               </div>
             );
@@ -424,7 +433,7 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
         {Math.round(graphZoom * 100)}%
       </button>
       <p className="tm-graph-hint">
-        {wiring?.armed ? "Now click the task that depends on it · Esc to cancel" : "Drag the background to pan · scroll to zoom · drag from a right port to link tasks · click a wire to remove it"}
+        {wiring?.armed ? "Now click the task that waits for it. Esc stops" : "Drag from the dot on a card to the task that waits for it. Click a line to remove it"}
       </p>
     </>
   );

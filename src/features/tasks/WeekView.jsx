@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "./icons.jsx";
+import FocusButton from "./FocusButton.jsx";
 import { CheckCircle } from "./TaskParts.jsx";
-import { MAX_TITLE_LENGTH, NO_BLOCKERS, formatBlockerNames, localDateString, parseQuickAdd } from "./taskModel.js";
-import { taskActions } from "./useTaskStore.js";
+import { MAX_TITLE_LENGTH, NO_BLOCKERS, PRIORITIES, formatBlockerNames, localDateString, parseQuickAdd } from "./taskModel.js";
+import { isTimed } from "./taskTimer.js";
+import { taskActions, useTaskStore } from "./useTaskStore.js";
 import { isLate } from "./weekModel.js";
 
 function DayAdd({ date, label, onAdd }) {
@@ -24,16 +26,19 @@ function DayAdd({ date, label, onAdd }) {
 
 function WeekTask({ task, blockers, focused, dragging, now, onFocus, onOpen, onTicked, onDrag }) {
   const done = task.status === "DONE";
+  const running = useTaskStore((s) => isTimed(s.timer, task.id));
+  const { name } = PRIORITIES[task.priority];
   return (
-    <li className={`tm-week-task${task.priority === 0 ? " is-main" : ""}${done ? " is-done" : ""}${focused ? " is-focused" : ""}${dragging ? " is-dragging" : ""}`}
+    <li className={`tm-week-task is-p${task.priority}${blockers.length ? " is-blocked" : ""}${running ? " is-running" : ""}${done ? " is-done" : ""}${focused ? " is-focused" : ""}${dragging ? " is-dragging" : ""}`}
       data-task-id={task.id} draggable
       onDragStart={(event) => { event.dataTransfer.setData("text/plain", task.id); event.dataTransfer.effectAllowed = "move"; onDrag(task.id); }}
       onDragEnd={() => onDrag(null)}>
       <CheckCircle done={done} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => { onTicked(task); taskActions.toggleDone(task.id); }}
-        locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} />
-      <button type="button" className="tm-week-title" onClick={() => { onFocus(task.id); onOpen(task.id); }}>{task.title}</button>
+        locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} hint={`${name} priority`} />
+      <button type="button" className="tm-week-title" onClick={() => { onFocus(task.id); onOpen(task.id); }}>{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</button>
       {task.timeSlot && <time>{task.timeSlot}</time>}
       {isLate(task, now) && <button type="button" className="tm-week-today" aria-label={`Move ${task.title} to today`} onClick={() => taskActions.setDueDate(task.id, localDateString(now))}>→ Today</button>}
+      {(!blockers.length || running) && <FocusButton task={task} />}
     </li>
   );
 }
@@ -79,7 +84,7 @@ export function WeekView({ plan, now, blockerMap, focusId, onFocus, onOpen, onAd
       <div className="tm-week-days">
         {plan.days.map((day) => (
           <section key={day.date} aria-label={`${day.name} ${day.label}`} {...dropZone(day.date)}
-            className={`tm-day${day.isToday ? " is-today" : ""}${over === day.date ? " is-over" : ""}${day.date === shown ? " is-shown" : ""}`}>
+            className={`tm-day${day.isToday ? " is-today" : ""}${day.date < localDateString(now) ? " is-past" : ""}${over === day.date ? " is-over" : ""}${day.date === shown ? " is-shown" : ""}`}>
             <header><strong>{day.name}</strong><span>{day.label}</span></header>
             <ul>{day.tasks.map(row)}</ul>
             <DayAdd date={day.date} label={`Add for ${day.name}`} onAdd={onAdd} />

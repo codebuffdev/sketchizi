@@ -4,7 +4,7 @@ import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import { WeekView } from "./WeekView.jsx";
-import { groupByDay, planWeek, weekStart } from "./weekModel.js";
+import { boardColumns, groupByDay, planWeek, weekStart } from "./weekModel.js";
 import {
   CalendarClock, CalendarDays, Cloud, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
@@ -137,7 +137,8 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [mapOpen, setMapOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const oneBar = useOneBar();
-  const graphViewRef = useRef({ pan: oneBar ? { x: 64, y: 230 } : { x: 0, y: 0 }, zoom: 1 });   // live pan/zoom reported by GraphView
+  const graphHome = oneBar ? { x: 64, y: 230 } : { x: 0, y: 370 };   // clear of the filters and the header
+  const graphViewRef = useRef({ pan: graphHome, zoom: 1 });   // live pan/zoom reported by GraphView
 
   // Toasts live in the store and render in TaskNoticeHost (mounted app-wide), so the same toast system serves
   // the three views and the floating timer, including "Blocked by: …" and "Start task2 →".
@@ -160,15 +161,16 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const groups = useMemo(() => groupByDay(visible, now), [visible, now]);
   const leftToday = useMemo(() => groupByDay(tasks, now).filter(({ id }) => id === "late" || id === "today").reduce((sum, group) => sum + group.tasks.length, 0), [tasks, now]);
   const work = workToday(timer, now);
+  const columns = useMemo(() => (view === "board" ? boardColumns(visible, blockerMap, now) : null), [view, visible, blockerMap, now]);
   const week = useMemo(() => (view === "week" ? planWeek(visible, weekStart(now, weeksAhead), now, ticked) : null), [view, visible, now, weeksAhead, ticked]);
 
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
-    if (view === "board") return STATUSES.flatMap((s) => visible.filter((t) => t.status === s).map((t) => t.id));
+    if (columns) return STATUSES.flatMap((s) => columns[s].map((t) => t.id));
     if (week) return [...week.days.flatMap((day) => day.tasks), ...week.anyDay].map((t) => t.id);
     if (view === "graph") return visible.filter((t) => showCompletedOnGraph || t.status !== "DONE").map((t) => t.id);
     return [...groups.flatMap((group) => group.tasks), ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, week, groups, completedOpen, showCompletedOnGraph]);
+  }, [visible, view, week, groups, columns, completedOpen, showCompletedOnGraph]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, preview };
@@ -275,7 +277,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         active={smartView} onSelect={setSmartView} counts={counts} />
 
       {view === "graph" && (
-        <GraphView {...viewProps} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} viewStateRef={graphViewRef} />
+        <GraphView {...viewProps} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} viewStateRef={graphViewRef} home={graphHome} />
       )}
 
       <main className={`tm-page is-${view}`}>
@@ -327,7 +329,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
           <ListView {...viewProps} groups={groups} onOpen={(id) => setDrawerId((open) => (open === id ? null : id))} expandedIds={expandedIds} completedOpen={completedOpen} onToggleCompleted={() => setCompletedOpen((o) => !o)}
             onToggleExpand={toggleExpand} emptyMessage={emptyMessage} />
         )}
-        {view === "board" && <BoardView {...viewProps} />}
+        {columns && <BoardView {...viewProps} columns={columns} />}
         {week && (
           <WeekView plan={week} now={now} blockerMap={blockerMap} focusId={focusId} onFocus={setFocusId} onOpen={setDrawerId} onAdd={addTask}
             onStep={(by) => setWeeksAhead((ahead) => ahead + by)} onThisWeek={() => setWeeksAhead(0)}
@@ -335,11 +337,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         )}
         {view === "graph" && (
           <div className="tm-graph-toolbar">
-            <span>{graphTasks.length} {graphTasks.length === 1 ? "task" : "tasks"}</span>
             <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}
-              aria-label={`Completed tasks: ${completedOnGraphCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
-              title={showCompletedOnGraph ? "Completed tasks are shown. Click to hide them." : "Completed tasks are hidden. Click to show them."} onClick={() => setShowCompletedOnGraph((v) => !v)}>
-              {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Completed {completedOnGraphCount}
+              aria-label={`Done tasks: ${completedOnGraphCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
+              title={showCompletedOnGraph ? "Done tasks are shown. Click to hide them." : "Done tasks are hidden. Click to show them."} onClick={() => setShowCompletedOnGraph((v) => !v)}>
+              {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Done {completedOnGraphCount}
             </button>
           </div>
         )}

@@ -335,7 +335,7 @@ test("graph keeps completed tasks by default; the Completed pill reflects state 
   assert.match(src("TaskManager.jsx"), /showCompletedOnGraph, setShowCompletedOnGraph\] = useState\(true\)/);
   const manager = src("TaskManager.jsx");
   assert.doesNotMatch(manager, /Hide completed|Show completed/);
-  assert.match(manager, /showCompletedOnGraph \? <Eye size=\{13\} \/> : <EyeOff size=\{13\} \/>\}Completed \{completedOnGraphCount\}/);
+  assert.match(manager, /showCompletedOnGraph \? <Eye size=\{13\} \/> : <EyeOff size=\{13\} \/>\}Done \{completedOnGraphCount\}/);
   const css = src("tasks.css");
   assert.match(css, /tm-completed-chip\.is-visible[^{]*\{[^}]*#ecfdf5[^}]*#047857[^}]*#a7f3d0/);
   assert.match(css, /tm-completed-chip\.is-hidden[^{]*\{[^}]*#ffffff[^}]*#64748b[^}]*#e2e8f0/);
