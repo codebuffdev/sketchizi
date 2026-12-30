@@ -29,11 +29,9 @@ const monthLabel = (date) => date.toLocaleDateString("en-US", { month: "long", y
 const TAB_POPOVER_WIDTH = 310;
 
 const HistoryGlyph = () => (
-  <span className="canvas-action-icon" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4.5v4.8h4.8" /><path d="M12 7.5V12l3 1.8" />
-    </svg>
-  </span>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4.5v4.8h4.8" /><path d="M12 7.5V12l3 1.8" />
+  </svg>
 );
 
 /** The tab menu's "Version history" row: when the canvas was last edited, and a dot for changes not looked at yet. */
