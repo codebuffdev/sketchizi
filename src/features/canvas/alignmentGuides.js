@@ -1,8 +1,6 @@
 import { isPaperNote } from "./note/noteModel.js";
 import { isCommentElement } from "../comments/commentModel.js";
 
-const ALIGNMENT_TOLERANCE = 7;
-
 function isVisible(element) {
   return element && !element.isDeleted && !element.deleted && !isCommentElement(element) &&
     Number.isFinite(Number(element.x)) && Number.isFinite(Number(element.y));
@@ -14,10 +12,6 @@ export function getElementBounds(element) {
   const width = Math.max(0, Number(element.width) || 0);
   const height = Math.max(0, Number(element.height) || 0);
   return { left: x, right: x + width, centerX: x + width / 2, top: y, bottom: y + height, centerY: y + height / 2, width, height };
-}
-
-function overlaps(aStart, aEnd, bStart, bEnd) {
-  return Math.min(aEnd, bEnd) >= Math.max(aStart, bStart);
 }
 
 /**
@@ -45,181 +39,9 @@ export function elementsNearViewport(elements, appState, selectedIds, margin = 0
   });
 }
 
-/** Detect edge and center alignments in scene coordinates. */
-export function calculateAlignmentGuides(elements, selectedIds, tolerance = ALIGNMENT_TOLERANCE) {
-  if (!Array.isArray(elements) || !(selectedIds instanceof Set) || !selectedIds.size) return [];
-  const moving = elements.filter((element) => isVisible(element) && selectedIds.has(element.id));
-  const stationary = elements.filter((element) => isVisible(element) && !selectedIds.has(element.id));
-  if (!moving.length || !stationary.length) return [];
-
-  const movingBounds = moving.map(getElementBounds);
-  const guides = [];
-  const seen = new Set();
-  // Same candidates and order as before (each moving edge/centre against each target edge/centre, x then y), compared
-  // as plain numbers: nothing is allocated unless a pair is within tolerance. This runs for every element near the
-  // view on every drag frame.
-  const movingX = movingBounds.map((b) => [b.left, b.centerX, b.right]);
-  const movingY = movingBounds.map((b) => [b.top, b.centerY, b.bottom]);
-  for (const element of stationary) {
-    const target = getElementBounds(element);
-    const targetX = [target.left, target.centerX, target.right];
-    const targetY = [target.top, target.centerY, target.bottom];
-    for (let m = 0; m < movingBounds.length; m += 1) {
-      for (const [axis, froms, tos] of [["x", movingX[m], targetX], ["y", movingY[m], targetY]]) {
-        for (let i = 0; i < 3; i += 1) {
-          for (let j = 0; j < 3; j += 1) {
-            const from = froms[i];
-            const to = tos[j];
-            const distance = Math.abs(from - to);
-            if (distance > tolerance) continue;
-            // Smart guides should align objects even when they do not overlap on the perpendicular axis.
-            const key = axis + ":" + Math.round(to * 100) / 100;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            const all = movingBounds.concat(target);
-            guides.push({
-              axis, position: to, kind: "alignment", distance,
-              start: axis === "x" ? Math.min(...all.map((b) => b.top)) - 12 : Math.min(...all.map((b) => b.left)) - 12,
-              end: axis === "x" ? Math.max(...all.map((b) => b.bottom)) + 12 : Math.max(...all.map((b) => b.right)) + 12,
-            });
-          }
-        }
-      }
-    }
-  }
-  // Keep the overlay calm: show only the closest useful alignment per axis.
-  return ["x", "y"].map((axis) => guides
-    .filter((guide) => guide.axis === axis)
-    .sort((a, b) => a.distance - b.distance)[0])
-    .filter(Boolean);
-}
-
-/**
- * Find equal-gap opportunities for one moving object. The returned delta is
- * the scene-space correction needed to make the adjacent gaps equal.
- *
- * A guide needs an element wholly before the mover and one wholly after it whose gaps differ by at most
- * 2 x tolerance. Rather than testing every pair (quadratic, and it runs on every drag frame), the "after"
- * elements are sorted by their near edge and each "before" element binary-searches the narrow band that
- * can match. Results, including their order, are identical to the exhaustive search.
- */
-export function calculateEqualSpacingGuides(elements, selectedIds, tolerance = ALIGNMENT_TOLERANCE) {
-  if (!Array.isArray(elements) || !(selectedIds instanceof Set) || selectedIds.size !== 1) return [];
-  const movingElement = elements.find((element) => isVisible(element) && selectedIds.has(element.id));
-  if (!movingElement) return [];
-  const moving = getElementBounds(movingElement);
-  const stationary = elements.filter((element) => isVisible(element) && !selectedIds.has(element.id))
-    .map((element) => ({ element, bounds: getElementBounds(element) }));
-  const guides = [];
-
-  for (const axis of ["x", "y"]) {
-    const start = axis === "x" ? moving.left : moving.top;
-    const end = axis === "x" ? moving.right : moving.bottom;
-    const crossStart = axis === "x" ? moving.top : moving.left;
-    const crossEnd = axis === "x" ? moving.bottom : moving.right;
-    const candidates = stationary.filter(({ bounds }) => overlaps(
-      crossStart, crossEnd,
-      axis === "x" ? bounds.top : bounds.left,
-      axis === "x" ? bounds.bottom : bounds.right,
-    ));
-    const nearEdge = (entry) => (axis === "x" ? entry.bounds.left : entry.bounds.top);
-    const farEdge = (entry) => (axis === "x" ? entry.bounds.right : entry.bounds.bottom);
-
-    // Only elements wholly after the mover can be the "after" side; keep their original order as a tiebreak.
-    const afters = [];
-    candidates.forEach((entry, index) => { if (nearEdge(entry) >= end) afters.push({ entry, index, edge: nearEdge(entry) }); });
-    if (!afters.length) continue;
-    afters.sort((a, b) => a.edge - b.edge || a.index - b.index);
-
-    // Slack keeps the search window a touch wider than the exact test so floating-point rounding can never
-    // hide a match; every hit is still confirmed with the exact original arithmetic below.
-    const slack = 1e-6 * (1 + Math.abs(start) + Math.abs(end));
-    const reach = 2 * tolerance + slack;
-    candidates.forEach((before) => {
-      const beforeEnd = farEdge(before);
-      if (beforeEnd > start) return;
-      const centre = start + end - beforeEnd;
-      let low = 0;
-      let high = afters.length;
-      while (low < high) {
-        const mid = (low + high) >> 1;
-        if (afters[mid].edge < centre - reach) low = mid + 1; else high = mid;
-      }
-      const hits = [];
-      for (let cursor = low; cursor < afters.length && afters[cursor].edge <= centre + reach; cursor += 1) {
-        const after = afters[cursor];
-        if (after.entry === before) continue;
-        const gapBefore = start - beforeEnd;
-        const gapAfter = after.edge - end;
-        const delta = (gapAfter - gapBefore) / 2;
-        if (Math.abs(delta) > tolerance) continue;
-        hits.push({ order: after.index, edge: after.edge, gapBefore, gapAfter, delta });
-      }
-      if (hits.length > 1) hits.sort((a, b) => a.order - b.order);
-      for (const hit of hits) {
-        guides.push({
-          axis, kind: "spacing", delta: hit.delta, distance: Math.abs(hit.delta),
-          position: axis === "x" ? moving.centerY : moving.centerX,
-          start: beforeEnd,
-          end: hit.edge,
-          gap: (hit.gapBefore + hit.gapAfter) / 2,
-        });
-      }
-    });
-  }
-  // Same selection the exhaustive version made: nearest two, ties in scan order.
-  return guides.sort((a, b) => a.distance - b.distance).slice(0, 2);
-}
-
-/** Approximate text baseline from Excalidraw's text box and font size. */
-export function getTextBaseline(element) {
-  if (!isVisible(element) || element.type !== "text") return null;
-  const box = getElementBounds(element);
-  const fontSize = Math.max(1, Number(element.fontSize) || 20);
-  return box.bottom - fontSize * 0.22;
-}
-
-/** Detect baseline alignment between selected and stationary text elements. */
-export function calculateTextBaselineGuides(elements, selectedIds, tolerance = ALIGNMENT_TOLERANCE) {
-  if (!Array.isArray(elements) || !(selectedIds instanceof Set) || !selectedIds.size) return [];
-  const moving = elements.filter((element) => isVisible(element) && selectedIds.has(element.id) && element.type === "text");
-  const stationary = elements.filter((element) => isVisible(element) && !selectedIds.has(element.id) && element.type === "text");
-  const guides = [];
-  for (const a of moving) for (const b of stationary) {
-    const baselineA = getTextBaseline(a);
-    const baselineB = getTextBaseline(b);
-    if (baselineA == null || baselineB == null || Math.abs(baselineA - baselineB) > tolerance) continue;
-    const left = Math.min(Number(a.x) || 0, Number(b.x) || 0);
-    const right = Math.max((Number(a.x) || 0) + (Number(a.width) || 0), (Number(b.x) || 0) + (Number(b.width) || 0));
-    guides.push({ axis: "y", kind: "baseline", position: baselineB, start: left - 8, end: right + 8, distance: Math.abs(baselineA - baselineB) });
-  }
-  return guides;
-}
-
 /** Coordinates relative to the Excalidraw viewport, not the browser window. */
 export function sceneToCanvasPixel(value, scroll, zoom) {
   return ((Number(value) || 0) + (Number(scroll) || 0)) * (Number(zoom) || 1);
-}
-
-/** Spacing guides span the gap, perpendicular to the measured axis. */
-export function getGuideRenderAxis(guide) {
-  if (guide.kind === "spacing") return guide.axis === "x" ? "y" : "x";
-  return guide.axis;
-}
-
-/**
- * Render at most one guide per axis. Baselines win over ordinary horizontal
- * alignment; spacing is shown only when there is no competing axis guide.
- */
-export function selectDisplayGuides(guides) {
-  if (!Array.isArray(guides)) return [];
-  return ["x", "y"].map((axis) => guides
-    .filter((guide) => getGuideRenderAxis(guide) === axis)
-    .sort((a, b) => {
-      const priority = (guide) => guide.kind === "baseline" ? 0
-        : guide.kind === "alignment" ? 1 : 2;
-      return priority(a) - priority(b) || a.distance - b.distance;
-    })[0]).filter(Boolean);
 }
 
 /* ------------------------------------------------------------------------

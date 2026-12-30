@@ -150,7 +150,7 @@ try {
   await page.mouse.move(x + 56, y + 2);
   await page.mouse.down();
   await page.mouse.move(x + 82, y + 64, { steps: 12 });
-  const guides = await page.locator(".sketchizi-alignment-guides line").count();
+  const guides = await page.locator('.sketchizi-alignment-guides path[data-guide-kind="line"]').count();
   if (guides > 2) throw new Error("Smart guides exceeded the two-line display limit: " + guides);
   await page.mouse.up();
 

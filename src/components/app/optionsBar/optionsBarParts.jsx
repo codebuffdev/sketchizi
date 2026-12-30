@@ -225,5 +225,5 @@ export function RecentColors({ colors, kind, activeColor, shown = (color) => col
     );
   };
   const spots = Array.from({ length: MAX_RECENT_CUSTOM_COLORS }, (_, index) => spot(colors[index], index));
-  return plain ? spots : <div className="sk-opt-recent" role="group" aria-label="Recent colours"><span aria-hidden="true">Recent</span>{spots}</div>;
+  return plain ? spots : <div className="sk-opt-recent" role="group" aria-label="Recent colours">{spots}</div>;
 }

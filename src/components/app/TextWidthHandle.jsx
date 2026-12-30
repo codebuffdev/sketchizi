@@ -20,7 +20,7 @@ export default function TextWidthHandle({ apiRef, canvasRootRef, canvasRevision 
   const targetOf = () => {
     const api = apiRef?.current;
     const state = api?.getAppState?.();
-    if (!api || !state || state.editingTextElement) return null;
+    if (!api || !state || state.editingTextElement || state.selectedElementsAreBeingDragged) return null;
     const ids = Object.entries(state.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id);
     if (ids.length !== 1) return null;
     const element = api.getSceneElements().find((item) => item.id === ids[0]);

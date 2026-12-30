@@ -37,5 +37,5 @@ test("the tabs manifest saves in idle time and pagehide still treats that as uns
 });
 
 test("alignment guides test only what is on or near screen", () => {
-  assert.match(read("src/components/app/AlignmentGuides.jsx"), /const elements = elementsNearViewport\(api\.getSceneElements\?\.\(\) \|\| \[\], appState, selectedIds\);/);
+  assert.match(read("src/components/app/AlignmentGuides.jsx"), /snapTargets\(elementsNearViewport\(/);
 });

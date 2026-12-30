@@ -73,6 +73,7 @@ export default function TextSizeIndicator({
 
     const appState = api.getAppState?.() || {};
     const sceneElements = api.getSceneElements?.() || [];
+    if (appState.selectedElementsAreBeingDragged) return []; // moving it does not change its size
     const zoom = Math.max(0.01, Number(appState.zoom?.value ?? appState.zoom) || 1);
 
     // Identify selected element IDs from appState or selectedElements prop

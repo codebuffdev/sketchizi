@@ -2658,7 +2658,7 @@ function App() {
         </div>
       )}
 
-      <Suspense fallback={null}>{exportStudioOpen && <ExportStudioModal isOpen={exportStudioOpen} onClose={() => setExportStudioOpen(false)} apiRef={apiRef} isDarkTheme={isDarkTheme} title={openDrawingName} filename={(currentFile?.name.replace(/\.[^.]+$/, "") || openDrawingName).replace(/[\\/:*?"<>|]+/g, "-")} />}</Suspense>
+      <Suspense fallback={<div className="sketchizi-toast" role="status" aria-live="polite">Opening export…</div>}>{exportStudioOpen && <ExportStudioModal isOpen={exportStudioOpen} onClose={() => setExportStudioOpen(false)} apiRef={apiRef} isDarkTheme={isDarkTheme} title={openDrawingName} filename={(currentFile?.name.replace(/\.[^.]+$/, "") || openDrawingName).replace(/[\\/:*?"<>|]+/g, "-")} />}</Suspense>
 
       <LinkPicker
         open={linkPickerOpen}

@@ -65,7 +65,7 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
   );
   if (viewModeEnabled || !bounds || Math.abs(bounds.angle) > 0.001) return null;
   const state = api?.getAppState?.();
-  if (!state) return null;
+  if (!state || state.selectedElementsAreBeingDragged) return null; // moving it does not change its size
   const zoom = typeof state.zoom === "number" ? state.zoom : state.zoom?.value ?? 1;
   const scrollX = state.scrollX ?? 0;
   const scrollY = state.scrollY ?? 0;

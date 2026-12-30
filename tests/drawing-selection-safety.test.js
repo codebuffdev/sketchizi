@@ -29,5 +29,5 @@ test("smart guides support the first drag of an unselected shape", () => {
   assert.match(guides, /event\.pointerId !== activePointerId/);
   assert.match(guides, /event\.pointerId === activePointerId/);
   assert.doesNotMatch(guides, /if \(!selectedIds\.length\) return/);
-  assert.match(guides, /const selectedIds = new Set\(Object\.entries\(appState\.selectedElementIds \|\| \{\}\)\.filter/);
+  assert.match(guides, /new Set\(Object\.entries\(appState\.selectedElementIds \|\| \{\}\)\.filter/);
 });

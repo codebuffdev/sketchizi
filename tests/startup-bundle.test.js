@@ -34,7 +34,7 @@ test("Excalidraw's static Mermaid import is made lazy, and a changed bundle fail
 
 test("alignment guides keep their DOM nodes while the guide moves", () => {
   const guides = read("../src/components/app/AlignmentGuides.jsx");
-  assert.doesNotMatch(guides, /key=\{[^}]*screenPosition/);
+  assert.doesNotMatch(guides, /key=\{[^}]*\b(at|from|to)\b/);
 });
 
 test("the rich text editor ignores a focus request that arrives after it closed", () => {

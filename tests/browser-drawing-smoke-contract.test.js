@@ -18,7 +18,7 @@ test("production verification exercises native canvas drawing and persistence", 
   assert.match(startup, /keyboard\.press\("v"\)/);
   assert.match(script, /keyboard\.press\("ControlOrMeta\+Quote"\)/);
   assert.match(script, /page\.reload\(/);
-  assert.match(script, /sketchizi-alignment-guides line/);
+  assert.match(script, /sketchizi-alignment-guides path/);
 });
 
 test("drawing smoke runs after production build without bypassing existing browser smoke", () => {

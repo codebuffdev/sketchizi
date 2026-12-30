@@ -139,7 +139,7 @@ test("everywhere, view and panels", async ({ page }) => {
   await page.keyboard.press("Alt+a");
   await expect(page.locator(".ai-ask-panel")).toHaveCount(0);
   await page.keyboard.press("Control+Shift+E");
-  await expect(page.getByRole("dialog", { name: /export/i })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /export/i })).toBeVisible({ timeout: 15_000 }); // its code arrives with the first use
   await page.keyboard.press("Escape");
   await page.locator("canvas.interactive").click({ position: { x: 1000, y: 700 } });
   await page.keyboard.press("Control+z");

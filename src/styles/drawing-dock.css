@@ -178,14 +178,13 @@
 .sk-opt-dot.is-rainbow { background: conic-gradient(#e05252, #d9a20b, #3a9663, #2b9ac2, #6a5acd, #c2508f, #e05252); }
 /* The colours picked last: squares, and a dashed edge where there is none yet. */
 .sk-opt-recent { display: flex; align-items: center; margin: 0 2px; padding-left: 8px; border-left: 1px solid var(--dd-line); }
-.sk-opt-recent > span:first-child { margin-right: 4px; color: var(--dd-muted); font-size: 13px; }
 .sk-opt-swatch.is-recent .sk-opt-dot { border-radius: 5px; }
 .app .sketchizi-tool-options-dock .sk-opt-swatch.is-empty { background: none; cursor: default; }
 .sk-opt-swatch.is-empty .sk-opt-dot { border: 1px dashed var(--dd-muted); background: none; box-shadow: none; opacity: .7; }
 /* The text bar is the longest: on a small laptop it gives up some air and two words, so its end stays in view. */
 @media (max-width: 1239.98px) {
   .sketchizi-tool-options-dock.is-text-dock:not(.is-compact) { --do-w: 23px; --do-dot: 16px; }
-  .is-text-dock:not(.is-compact) :is(.sk-opt-recent > span:first-child, .is-wide > .sk-opt-word) { display: none; }
+  .is-text-dock:not(.is-compact) .is-wide > .sk-opt-word { display: none; }
 }
 .sk-opt-dot.is-none { background: linear-gradient(135deg, transparent 46%, #e05252 46% 54%, transparent 54%); }
 .sk-opt-swatch.is-custom input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
