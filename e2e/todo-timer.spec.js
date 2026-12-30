@@ -121,3 +121,26 @@ test("Board, Week and Graph say what waits, and start the timer like the List", 
   await page.getByRole("button", { name: "Start focus timer for Holiday photos" }).click();
   await expect(pill(page)).toContainText("Holiday photos");
 });
+
+test("in the Graph a line goes around the cards between, also while one is dragged", async ({ page }) => {
+  await open(page, [{ id: "x", from: "a", to: "d" }, { id: "y", from: "e", to: "b" }]);
+  await page.locator(".tm-seg").getByRole("tab", { name: "Graph" }).click();
+  // Which cards lie over a line, apart from its own two ends.
+  const covered = () => page.evaluate(() => [...document.querySelectorAll("g[data-edge-from]")].flatMap((group) => {
+    const path = group.querySelector(".tm-wire"), length = path.getTotalLength(), world = path.getScreenCTM();
+    const own = [group.dataset.edgeFrom, group.dataset.edgeTo];
+    const boxes = [...document.querySelectorAll(".tm-node")].filter((node) => !own.includes(node.dataset.taskId)).map((node) => node.getBoundingClientRect());
+    return Array.from({ length: 200 }, (_, i) => path.getPointAtLength(length * i / 199).matrixTransform(world))
+      .filter((at) => boxes.some((box) => at.x > box.left + 1 && at.x < box.right - 1 && at.y > box.top + 1 && at.y < box.bottom - 1));
+  }).length);
+  await expect(page.locator(".tm-wire")).toHaveCount(2);
+  expect(await covered()).toBe(0);
+  const card = await page.locator(".tm-node", { hasText: "Answer the bank" }).boundingBox();
+  await page.mouse.move(card.x + 90, card.y + 20);
+  await page.mouse.down();
+  for (const [x, y] of [[60, 60], [-40, 110], [-150, 20]]) {
+    await page.mouse.move(card.x + 90 + x, card.y + 20 + y, { steps: 4 });
+    await expect.poll(covered).toBe(0);
+  }
+  await page.mouse.up();
+});

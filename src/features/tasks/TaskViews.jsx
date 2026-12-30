@@ -6,6 +6,7 @@ import { isLate } from "./weekModel.js";
 import {
   GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
 } from "./taskModel.js";
+import { ARROW_GAP, routeAround } from "./graphRoutes.js";
 import { isTimed } from "./taskTimer.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
 
@@ -335,11 +336,10 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
     }
   };
 
+  const around = useMemo(() => routeAround(edges, new Map(tasks.map((task) => [task.id, drag?.id === task.id ? drag : task.graphPos]))), [edges, tasks, drag]);
   const edgesToDraw = edges.filter((e) => visible.has(e.from) && visible.has(e.to));
   const portOut = (t) => { const p = posOf(t); return { x: p.x + GRAPH_CARD_WIDTH, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
   const portIn = (t) => { const p = posOf(t); return { x: p.x, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
-  // The input port is a 14px dot centred on the card's left edge; stop the wire at its rim so the arrow tip is visible.
-  const ARROW_GAP = 9;
   const wireFrom = wiring ? visible.get(wiring.from) : null;
 
   const toggleNodeDone = (task) => {
@@ -377,7 +377,7 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
               const to = visible.get(edge.to);
               const a = portOut(from);
               const b = portIn(to);
-              const d = bezierPath(a.x, a.y, b.x - ARROW_GAP, b.y);
+              const d = around.get(edge.id) || bezierPath(a.x, a.y, b.x - ARROW_GAP, b.y);
               const hot = hoverEdge === edge.id;
               const settled = from.status === "DONE";
               const head = hot ? "tm-arrow-hover" : settled ? "tm-arrow-settled" : "tm-arrow";
