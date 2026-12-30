@@ -295,6 +295,29 @@ test("P takes the pen used last, also after a reload; Alt+Shift+P is the Pencil"
   }).toPass({ timeout: 20_000 });
 });
 
+test("a pinned Pencil stays the Pencil while the Mouse Pen is the pen used last, and the other way round", async ({ page }) => {
+  await openCanvas(page);
+  await openRail(page, false, "freehand");
+  for (const id of ["pen", "mouse-pen"]) await page.locator(`${RAIL} [data-tool="${id}"]`).click({ button: "right" });
+  await page.keyboard.press("Escape");
+  const inMenu = async (id) => {
+    await openRail(page, false, "freehand");
+    await expect(page.locator(`${RAIL} [aria-pressed="true"]`)).toHaveAttribute("data-tool", id);
+    await page.keyboard.press("Escape");
+  };
+  const pencil = slot(page, "pin:pen"), mousePen = slot(page, "pin:mouse-pen");
+  for (let round = 0; round < 2; round += 1) {
+    await expect(pencil).toHaveAttribute("aria-label", /^Fine Pencil \(pinned/);
+    await expect(mousePen).toHaveAttribute("aria-label", /^Mouse Pen \(pinned/);
+    await pencil.click();
+    await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Pencil/);
+    await inMenu("pen");
+    await mousePen.click();
+    await expect(page.locator(PILL)).toHaveAttribute("aria-label", /Mouse Pen/);
+    await inMenu("mouse-pen");
+  }
+});
+
 test("the steadiness of the Mouse Pen is the user's to set, changes the line, and is remembered", async ({ page }) => {
   await openCanvas(page);
   await pickChild(page, false, "freehand", "pen");

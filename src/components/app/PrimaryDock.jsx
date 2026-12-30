@@ -493,6 +493,7 @@ export default function PrimaryDock({
   }, [apiRef, platform]);
 
   const rememberedChild = (slot) => {
+    if (slot.pinned) return slot.tools[0]; // a pinned tool is always itself, whichever pen was used last
     const child = findChild(slotMemory[slot.id]) || slot.tools[0];
     return child.id === "pen" ? findChild(isMousePen() ? "mouse-pen" : "pen") : child;
   };
