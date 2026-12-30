@@ -142,10 +142,10 @@
   /* ---------- top bar ---------- */
   html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating { border-color: transparent !important; }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger {
-    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); display: inline-flex; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); width: var(--wco-btn); padding: 0; border-color: transparent;
   }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger svg { width: 18px; height: 18px; }
-  html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) + 4px + 83px + 17px); }
+  html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) * 2 + 4px + 17px); }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger::after { content: ""; position: absolute; left: calc(100% + 8px); top: 6px; bottom: 6px; width: 1px; background: var(--ob-line); }
 
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls { --ob-h: var(--wco-btn); gap: 4px !important; }
@@ -165,9 +165,7 @@
 
   /* narrower: the words that the icon already says go first */
   @media (max-width: 1000px) {
-    html:root body .app.canvas-first-header :is(.desktop-app-workspace-trigger, .desktop-app-ai-trigger) .ob-label, .ob-share > span { display: none; }
-    html:root body .app.canvas-first-header .desktop-app-workspace-trigger { width: var(--wco-btn); padding: 0; justify-content: center; }
-    html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) * 2 + 4px + 17px); }
+    html:root body .app.canvas-first-header .desktop-app-ai-trigger .ob-label, .ob-share > span { display: none; }
     html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger, .app .ob-share.ob-share { width: var(--wco-btn); padding: 0; }
   }
 

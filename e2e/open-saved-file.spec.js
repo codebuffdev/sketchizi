@@ -42,7 +42,7 @@ const DASHBOARD = "html[data-sketchizi-dashboard=open]";
 const card = (page, name) => page.locator(".pgw-card[data-chapter-id]").filter({ hasText: name }).first();
 async function openList(page, address) {
   if (address) await page.goto(address);
-  else { await page.getByRole("button", { name: "Open Saved Files" }).first().click(); await page.locator(".workspace-popover").getByRole("button", { name: /dashboard|all files/i }).first().click(); }
+  else { await page.getByRole("button", { name: "Files", exact: true }).first().click(); await page.locator(".workspace-popover").getByRole("button", { name: /dashboard|all files/i }).first().click(); }
   await expect(card(page, "My plan")).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(800); // the pictures of the files are in
 }
@@ -154,7 +154,7 @@ test("from the welcome page, a Markdown file opens as Markdown", async ({ page }
 test("the small Saved Files window opens a file in place too", async ({ page }) => {
   const server = await start(page);
   await page.getByRole("button", { name: "Back to canvas" }).click();
-  await page.getByRole("button", { name: "Open Saved Files" }).first().click();
+  await page.getByRole("button", { name: "Files", exact: true }).first().click();
   server.slow = 700;
   const row = page.locator(".workspace-popover-chapter").filter({ hasText: "Second plan" }).first();
   await row.click();

@@ -906,12 +906,12 @@ export default function DesktopAppHeader({
         onClick={(event) => { workspaceAnchorRef.current = event.currentTarget; setOpenMenu(null); onBeforeOpenPanel?.(); setIsWorkspacePopoverOpen((open) => !open); }}
         hidden={isDashboardOpen}
         style={isDashboardOpen ? { display: "none" } : undefined}
-        aria-label={isCustomPostgres ? "Open Postgres DB Files" : "Open Saved Files"}
+        aria-label="Files"
         aria-haspopup="dialog"
         aria-expanded={isWorkspacePopoverOpen}
-        title={isCustomPostgres ? "Open boards stored in Custom Postgres" : isCloudDocument ? "Saved Files (Synced)" : "Saved Files"}
+        title={isCustomPostgres ? "Files in your own database" : "Files"}
       >
-        {oneBar ? <><BarIcon name="files" /><span className="ob-label">Files</span></> : isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
+        {oneBar ? <BarIcon name="files" /> : isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
         {repoConnectionTone && (
           <span className={`desktop-app-workspace-trigger-dot is-${repoConnectionTone}`} aria-hidden="true" />
         )}
