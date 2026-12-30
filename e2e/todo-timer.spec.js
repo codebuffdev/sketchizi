@@ -118,8 +118,6 @@ test("removing a link says so in one line, and Undo brings it back", async ({ pa
   await expect(note).toContainText("Link removed");
   await expect(lines).toHaveCount(count - 1);
   expect((await note.boundingBox()).height).toBeLessThanOrEqual(44);
-  const hint = await page.locator(".tm-graph-hint").boundingBox();
-  await expect.poll(async () => { const box = await note.boundingBox(); return box.y + box.height; }).toBeLessThanOrEqual(hint.y); // once it has slid in
   await note.getByRole("button", { name: "Undo" }).click();
   await expect(lines).toHaveCount(count);
   await expect(note).toHaveCount(0);
@@ -158,8 +156,8 @@ test("Board and Graph say what waits, and start the timer like the List", async 
   await expect(pill(page)).toContainText("Holiday photos");
 });
 
-test("in the Graph a line goes around the cards between, also while one is dragged", async ({ page }) => {
-  await open(page, [{ id: "x", from: "a", to: "d" }, { id: "y", from: "e", to: "b" }]);
+test("in the Graph a line goes around the cards between", async ({ page }) => {
+  await open(page, [{ id: "x", from: "a", to: "d" }, { id: "y", from: "e", to: "a" }, { id: "z", from: "e", to: "d" }]);
   await page.locator(".tm-seg").getByRole("tab", { name: "Graph" }).click();
   // Which cards lie over a line, apart from its own two ends.
   const covered = () => page.evaluate(() => [...document.querySelectorAll("g[data-edge-from]")].flatMap((group) => {
@@ -169,14 +167,31 @@ test("in the Graph a line goes around the cards between, also while one is dragg
     return Array.from({ length: 200 }, (_, i) => path.getPointAtLength(length * i / 199).matrixTransform(world))
       .filter((at) => boxes.some((box) => at.x > box.left + 1 && at.x < box.right - 1 && at.y > box.top + 1 && at.y < box.bottom - 1));
   }).length);
-  await expect(page.locator(".tm-wire")).toHaveCount(2);
+  await expect(page.locator(".tm-wire")).toHaveCount(3);
   expect(await covered()).toBe(0);
-  const card = await page.locator(".tm-node", { hasText: "Answer the bank" }).boundingBox();
-  await page.mouse.move(card.x + 90, card.y + 20);
-  await page.mouse.down();
-  for (const [x, y] of [[60, 60], [-40, 110], [-150, 20]]) {
-    await page.mouse.move(card.x + 90 + x, card.y + 20 + y, { steps: 4 });
-    await expect.poll(covered).toBe(0);
-  }
-  await page.mouse.up();
+});
+
+test("the Graph puts every card in its place: linked tasks in a row, the rest below, and it stays on the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, [{ id: "x", from: "a", to: "d" }]);
+  await page.locator(".tm-seg").getByRole("tab", { name: "Graph" }).click();
+  const box = (title) => page.locator(".tm-node", { hasText: title }).boundingBox();
+  const [plan, notes, bank] = [await box("Plan the launch"), await box("Release notes"), await box("Answer the bank")];
+  expect(notes.y).toBe(plan.y);
+  expect(notes.x).toBeGreaterThan(plan.x + plan.width);
+  expect(bank.y).toBeGreaterThan(plan.y + plan.height);
+  await expect(page.locator(".tm-graph-loose")).toHaveText("Not linked3");
+  // Dragging the empty page or turning the wheel moves nothing out of sight.
+  await page.mouse.move(700, 800); await page.mouse.down(); await page.mouse.move(200, 200, { steps: 4 }); await page.mouse.up();
+  await page.mouse.wheel(0, 600);
+  await expect(page.locator(".tm-node", { hasText: "Plan the launch" })).toBeInViewport();
+  // A line drawn from a dot: the card moves up behind the one it waits for.
+  const dot = await page.getByRole("button", { name: "Connect from Release notes" }).boundingBox();
+  await page.mouse.move(dot.x + 7, dot.y + 7); await page.mouse.down();
+  await page.mouse.move(bank.x + 60, bank.y + 40, { steps: 6 }); await page.mouse.up();
+  await expect(page.locator(".tm-wire")).toHaveCount(2);
+  await expect.poll(async () => (await box("Answer the bank")).y).toBe((await box("Release notes")).y);
+  await page.getByLabel(/^Add a task/).or(page.locator(".tm-quickadd-input")).first().fill("Buy stamps");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".tm-node", { hasText: "Buy stamps" })).toBeInViewport();
 });

@@ -3,11 +3,12 @@ import TaskDrawer from "./TaskDrawer.jsx";
 import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
+import { layoutGraph } from "./graphLayout.js";
 import { boardColumns, groupByDay } from "./dayModel.js";
 import {
   CalendarClock, CalendarDays, Cloud, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
-import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, findOpenGraphPosition, formatDay, formatMinutes, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
+import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, formatDay, formatMinutes, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
 import { useOneBar } from "../hud/useOneBar.js";
 import { taskActions, useBlockerMap, useNow, useTaskStore } from "./useTaskStore.js";
 import { workToday } from "./taskTimer.js";
@@ -135,8 +136,6 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const [mapOpen, setMapOpen] = useState(false);
   const [preview, setPreview] = useState(null);
   const oneBar = useOneBar();
-  const graphHome = oneBar ? { x: 64, y: 230 } : { x: 0, y: 370 };   // clear of the filters and the header
-  const graphViewRef = useRef({ pan: graphHome, zoom: 1 });   // live pan/zoom reported by GraphView
 
   // Toasts live in the store and render in TaskNoticeHost (mounted app-wide), so the same toast system serves
   // the three views and the floating timer, including "Blocked by: …" and "Start task2 →".
@@ -160,9 +159,9 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (columns) return STATUSES.flatMap((s) => columns[s].map((t) => t.id));
-    if (view === "graph") return visible.filter((t) => showCompletedOnGraph || t.status !== "DONE").map((t) => t.id);
+    if (view === "graph") return [...layoutGraph(visible.filter((t) => showCompletedOnGraph || t.status !== "DONE"), edges, 0, now).places.keys()];
     return [...groups.flatMap((group) => group.tasks), ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, groups, columns, completedOpen, showCompletedOnGraph]);
+  }, [visible, view, groups, columns, completedOpen, showCompletedOnGraph, edges, now]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, preview };
@@ -211,9 +210,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   }, [moveFocus]);
 
   const addTask = (parsed) => {
-    // In Graph mode, drop the card on an open spot of the visible canvas instead of a fixed grid slot.
-    const graphPos = view === "graph" ? findOpenGraphPosition(graphTasks, graphViewRef.current.pan, graphViewRef.current.zoom) : undefined;
-    const task = taskActions.addTask(graphPos ? { ...parsed, graphPos } : parsed);
+    const task = taskActions.addTask(parsed);
     setFocusId(task.id);
     if (!matchesSmartView(task, smartView, Date.now())) notice("Added — hidden by the current filter");
   };
@@ -264,13 +261,9 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
 
   return (
     <TaskThemeContext.Provider value={isDarkTheme}>
-    <div className={`tm-root tm-theme${drawerTask ? " has-panel" : ""}${isDarkTheme ? " is-dark" : ""}${view === "graph" ? " is-graph" : ""}`}>
+    <div className={`tm-root tm-theme${drawerTask ? " has-panel" : ""}${isDarkTheme ? " is-dark" : ""}`}>
       <SmartRail open={railHover || railPinned} onHover={setRailHover}
         active={smartView} onSelect={setSmartView} counts={counts} />
-
-      {view === "graph" && (
-        <GraphView {...viewProps} openId={drawerTask?.id} tasks={graphTasks} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount} viewStateRef={graphViewRef} home={graphHome} />
-      )}
 
       <main className={`tm-page is-${view}`}>
         <header className="tm-header">
@@ -323,13 +316,13 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         )}
         {columns && <BoardView {...viewProps} columns={columns} />}
         {view === "graph" && (
-          <div className="tm-graph-toolbar">
+          <GraphView {...viewProps} openId={drawerTask?.id} tasks={graphTasks} now={now} onNotice={notice} showCompletedOnGraph={showCompletedOnGraph} completedCount={completedOnGraphCount}>
             <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}
               aria-label={`Done tasks: ${completedOnGraphCount}, ${showCompletedOnGraph ? "shown on graph. Click to hide" : "hidden from graph. Click to show"}`}
               title={showCompletedOnGraph ? "Done tasks are shown. Click to hide them." : "Done tasks are hidden. Click to show them."} onClick={() => setShowCompletedOnGraph((v) => !v)}>
               {showCompletedOnGraph ? <Eye size={13} /> : <EyeOff size={13} />}Done {completedOnGraphCount}
             </button>
-          </div>
+          </GraphView>
         )}
 
         {view !== "graph" && <p className="tm-shortcuts" aria-hidden="true"><kbd>J</kbd><kbd>K</kbd> move · <kbd>X</kbd> complete · <kbd>1</kbd>–<kbd>4</kbd> priority · <kbd>T</kbd> timer · <kbd>Enter</kbd> open</p>}

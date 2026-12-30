@@ -177,10 +177,6 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     restoreDates(dates) { update((s) => ({ ...s, tasks: s.tasks.map((t) => (Object.hasOwn(dates, t.id) ? { ...t, dueDate: dates[t.id] } : t)) })); },
     setNotes(id, notes) { patchTask(id, (t) => ({ ...t, notes: String(notes ?? "").slice(0, 20000) })); },
     setTimeSlot(id, timeSlot) { patchTask(id, (t) => ({ ...t, timeSlot: timeSlot || null })); },
-    moveGraph(id, pos) {
-      if (!Number.isFinite(pos?.x) || !Number.isFinite(pos?.y)) return;
-      patchTask(id, (t) => ({ ...t, graphPos: { x: Math.max(0, Math.round(pos.x)), y: Math.max(0, Math.round(pos.y)) } }));
-    },
     addSubtask(id, title) {
       const clean = normalizeTitle(title);
       if (!clean) return;

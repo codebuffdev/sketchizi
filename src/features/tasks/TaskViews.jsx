@@ -1,11 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel } from "./TaskParts.jsx";
 import FocusButton from "./FocusButton.jsx";
 import { isLate } from "./dayModel.js";
 import {
-  GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
+  GRAPH_CARD_HEIGHT, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
 } from "./taskModel.js";
+import { layoutGraph } from "./graphLayout.js";
 import { ARROW_GAP, routeAround } from "./graphRoutes.js";
 import { isTimed } from "./taskTimer.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
@@ -178,95 +179,39 @@ export function BoardView({ columns, blockerMap, focusId, onFocus, onOpen, onOpe
 // ------------------------------------------------------------------ Graph
 
 const DRAG_THRESHOLD = 4;
-const ZOOM_MIN = 0.5;
-const ZOOM_MAX = 1.5;
-const GRID_SIZE = 20;
-const clampZoom = (z) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
 
-/**
- * Full-bleed infinite dot-grid canvas (fixed inset-0). Background drag pans (graphPan), the mouse
- * wheel zooms 50–150% (graphZoom). Every pointer position is converted to world coordinates with
- * (clientX - rect.left - graphPan.x) / graphZoom so node drags and dependency wires stay 1:1.
- */
-export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, viewStateRef, home, openId }) {
+/** What waits for what, on an ordinary page: graphLayout.js gives every card its place, and only the lines are drawn by hand. */
+export function GraphView({ tasks, allTasks, blockerMap, edges, now, focusId, onFocus, onOpen, onNotice, showCompletedOnGraph, completedCount, openId, children }) {
   const rootRef = useRef(null);
-  const [graphPan, setGraphPan] = useState(() => viewStateRef?.current?.pan || { x: 0, y: 0 });
-  const [graphZoom, setGraphZoom] = useState(() => viewStateRef?.current?.zoom || 1);
-  const [panning, setPanning] = useState(false);
-  const viewRef = useRef({ pan: graphPan, zoom: graphZoom });
-  viewRef.current = { pan: graphPan, zoom: graphZoom };
-  if (viewStateRef) viewStateRef.current = viewRef.current;   // lets the parent place new tasks in the visible area
-  const panDrag = useRef(null);
-  const [drag, setDrag] = useState(null);       // {id, x, y} in world coordinates
-  const [wiring, setWiring] = useState(null);   // {from, armed, x, y} in world coordinates
+  const worldRef = useRef(null);
+  const [room, setRoom] = useState(0);
+  const [wiring, setWiring] = useState(null);   // {from, armed, x, y} measured from the corner of the graph
   const [hoverEdge, setHoverEdge] = useState(null);
   const wiringRef = useRef(null);
   wiringRef.current = wiring;
   const suppressOpen = useRef(false);
 
-  const visible = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
-  const posOf = (task) => (drag && drag.id === task.id ? { x: drag.x, y: drag.y } : task.graphPos);
-
-  // Screen -> world: (clientX - rect.left - graphPan.x) / graphZoom
-  const toLocal = (clientX, clientY) => {
-    const rect = rootRef.current.getBoundingClientRect();
-    const { pan, zoom } = viewRef.current;
-    return { x: (clientX - rect.left - pan.x) / zoom, y: (clientY - rect.top - pan.y) / zoom };
-  };
-
-  // Wheel zoom, anchored on the cursor. Native listener: React's onWheel is passive and cannot preventDefault.
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return undefined;
-    const onWheel = (e) => {
-      e.preventDefault();
-      const { pan, zoom } = viewRef.current;
-      const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      const next = clampZoom(zoom * Math.exp(-delta * 0.0015));
-      if (next === zoom) return;
-      const rect = el.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      const k = next / zoom;
-      const nextPan = { x: cx - (cx - pan.x) * k, y: cy - (cy - pan.y) * k };
-      viewRef.current = { pan: nextPan, zoom: next };
-      setGraphZoom(next);
-      setGraphPan(nextPan);
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+  useLayoutEffect(() => {
+    const measure = () => setRoom(rootRef.current?.clientWidth || 0);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(rootRef.current);
+    return () => observer.disconnect();
   }, []);
 
-  // A card that opens under its own panel moves out from below it, and the board with it.
+  const visible = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const { places, cardWidth, width, height, looseTop, looseCount } = useMemo(() => layoutGraph(tasks, edges, room, now), [tasks, edges, room, now]);
+
+  const toLocal = (clientX, clientY) => {
+    const rect = worldRef.current.getBoundingClientRect();
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  // A new card, the next one by key and the open one are brought into view.
   useEffect(() => {
-    const card = openId && rootRef.current?.querySelector(`[data-graph-card][data-task-id="${CSS.escape(openId)}"]`);
-    const panel = document.querySelector(".tm-drawer");
-    if (!card || !panel || panel.offsetLeft < 400) return; // on a phone the panel covers everything
-    const covered = card.getBoundingClientRect().right + 24 - panel.offsetLeft;
-    if (covered > 0) setGraphPan((pan) => ({ ...pan, x: pan.x - covered }));
-  }, [openId]);
-
-  const resetView = () => { setGraphZoom(1); setGraphPan(home); };
-
-  const onRootPointerDown = (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    if (e.target.closest?.("[data-graph-card], .tm-wire-hit")) return;   // cards drag themselves; wires are click targets
-    if (wiringRef.current?.armed) setWiring(null);
-    panDrag.current = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: viewRef.current.pan.x, oy: viewRef.current.pan.y };
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    setPanning(true);
-  };
-  const onRootPointerMove = (e) => {
-    const d = panDrag.current;
-    if (!d || d.id !== e.pointerId) return;
-    setGraphPan({ x: d.ox + e.clientX - d.sx, y: d.oy + e.clientY - d.sy });
-  };
-  const endPan = (e) => {
-    const d = panDrag.current;
-    if (!d || d.id !== e.pointerId) return;
-    panDrag.current = null;
-    setPanning(false);
-  };
+    const id = openId || focusId;
+    if (id && room) rootRef.current?.querySelector(`[data-graph-card][data-task-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [openId, focusId, room]);
 
   // A wire in progress is dropped if its source task is deleted/completed/hidden meanwhile.
   useEffect(() => { if (wiring && !visible.has(wiring.from)) setWiring(null); }, [wiring, visible]);
@@ -316,45 +261,18 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
     setWiring({ from: task.id, armed: false, ...p, startX: event.clientX, startY: event.clientY });
   };
 
-  const onCardPointerDown = (event, task) => {
-    if (event.button !== undefined && event.button !== 0) return;
-    if (wiringRef.current?.armed) return;
-    const p = toLocal(event.clientX, event.clientY);
-    const pos = task.graphPos;
-    suppressOpen.current = false;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    event.currentTarget.__tmDrag = { sx: event.clientX, sy: event.clientY, ox: p.x - pos.x, oy: p.y - pos.y, moved: false };
-  };
-  const onCardPointerMove = (event, task) => {
-    const d = event.currentTarget.__tmDrag;
-    if (!d) return;
-    if (!d.moved && Math.hypot(event.clientX - d.sx, event.clientY - d.sy) < DRAG_THRESHOLD) return;
-    d.moved = true;
-    const p = toLocal(event.clientX, event.clientY);
-    setDrag({ id: task.id, x: Math.max(0, p.x - d.ox), y: Math.max(0, p.y - d.oy) });
-  };
-  const onCardPointerUp = (event, task) => {
-    const d = event.currentTarget.__tmDrag;
-    event.currentTarget.__tmDrag = null;
+  const onCardPointerUp = (task) => {
     const w = wiringRef.current;
-    if (w?.armed) {                                // click-to-connect: this card is the target
-      connect(w.from, task.id);                    // a click on its own card is refused with a toast
-      setWiring(null);
-      suppressOpen.current = true;
-      return;
-    }
-    if (d?.moved) {
-      suppressOpen.current = true;
-      const p = toLocal(event.clientX, event.clientY);
-      taskActions.moveGraph(task.id, { x: Math.max(0, p.x - d.ox), y: Math.max(0, p.y - d.oy) });
-      setDrag(null);
-    }
+    if (!w?.armed) return;
+    connect(w.from, task.id);                    // click-to-connect: this card is the target; its own card is refused with a toast
+    setWiring(null);
+    suppressOpen.current = true;
   };
 
-  const around = useMemo(() => routeAround(edges, new Map(tasks.map((task) => [task.id, drag?.id === task.id ? drag : task.graphPos]))), [edges, tasks, drag]);
+  const around = useMemo(() => routeAround(edges, places, cardWidth), [edges, places, cardWidth]);
   const edgesToDraw = edges.filter((e) => visible.has(e.from) && visible.has(e.to));
-  const portOut = (t) => { const p = posOf(t); return { x: p.x + GRAPH_CARD_WIDTH, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
-  const portIn = (t) => { const p = posOf(t); return { x: p.x, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
+  const portOut = (t) => { const p = places.get(t.id); return { x: p.x + cardWidth, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
+  const portIn = (t) => { const p = places.get(t.id); return { x: p.x, y: p.y + GRAPH_CARD_HEIGHT / 2 }; };
   const wireFrom = wiring ? visible.get(wiring.from) : null;
 
   const toggleNodeDone = (task) => {
@@ -364,21 +282,15 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
     if (result?.ok && wasOpen && !showCompletedOnGraph && !result.unlocked?.length) onNotice("Done, and hidden. Turn Done back on to see it.");
   };
 
-  // The dot grid scales and translates with the view so it feels infinite.
-  const cell = GRID_SIZE * graphZoom;
-  const dot = Math.min(1.6, Math.max(0.8, graphZoom));
-  const gridStyle = {
-    backgroundImage: `radial-gradient(var(--tm-line-strong) ${dot}px, transparent ${dot}px)`,
-    backgroundSize: `${cell}px ${cell}px`,
-    backgroundPosition: `${graphPan.x}px ${graphPan.y}px`,
-  };
-
   return (
     <>
-      <div className={`tm-graph-full${panning ? " is-panning" : ""}`} ref={rootRef} style={gridStyle} aria-label="Dependency graph"
-        onPointerDown={onRootPointerDown} onPointerMove={onRootPointerMove} onPointerUp={endPan} onPointerCancel={endPan}>
-        <div className="tm-graph-world" style={{ transform: `translate(${graphPan.x}px, ${graphPan.y}px) scale(${graphZoom})` }}>
-          <svg className="tm-graph-svg" width="1" height="1">
+      <div className="tm-graph-toolbar">
+        <p className="tm-graph-hint">{wiring?.armed ? "Now click the task that waits for it. Esc stops" : "Drag from the dot on a card to the task that waits for it. Click a line to remove it"}</p>
+        {children}
+      </div>
+      <div className="tm-graph" ref={rootRef} aria-label="Dependency graph" onPointerDown={(e) => { if (wiringRef.current?.armed && !e.target.closest?.("[data-graph-card]")) setWiring(null); }}>
+        {tasks.length > 0 && <div className="tm-graph-world" ref={worldRef} style={{ width, height }}>
+          <svg className="tm-graph-svg" width={width} height={height}>
             <defs>
               {/* Direction of a dependency: the arrowhead sits on the target's left input port (upstream ──▶ downstream). */}
               {[["tm-arrow", "tm-arrow"], ["tm-arrow-settled", "tm-arrow is-settled"], ["tm-arrow-hover", "tm-arrow is-hover"], ["tm-arrow-live", "tm-arrow is-live"]].map(([id, cls]) => (
@@ -411,17 +323,17 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
               return <path className="tm-wire-live" d={bezierPath(a.x, a.y, wiring.x, wiring.y)} fill="none" markerEnd="url(#tm-arrow-live)" />;
             })()}
           </svg>
-          {tasks.map((task) => {
-            const p = posOf(task);
+          {looseTop !== null && <h2 className="tm-graph-loose" style={{ top: looseTop }}>Not linked<em>{looseCount}</em></h2>}
+          {[...places].map(([id, p]) => {
+            const task = visible.get(id);
             const blockers = blockerMap.get(task.id) || NO_BLOCKERS;
             const isSource = wiring?.from === task.id;
             const valid = validTargets?.has(task.id);
             return (
               <div key={task.id} data-graph-card data-task-id={task.id}
-                className={`tm-node is-p${task.priority}${blockers.length ? " is-blocked" : ""}${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${drag?.id === task.id ? " is-dragging" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
-                style={{ left: p.x, top: p.y, width: GRAPH_CARD_WIDTH, height: GRAPH_CARD_HEIGHT }}
-                onPointerDown={(e) => onCardPointerDown(e, task)} onPointerMove={(e) => onCardPointerMove(e, task)}
-                onPointerUp={(e) => onCardPointerUp(e, task)} onPointerCancel={(e) => { e.currentTarget.__tmDrag = null; setDrag(null); }}
+                className={`tm-node is-p${task.priority}${blockers.length ? " is-blocked" : ""}${focusId === task.id ? " is-focused" : ""}${task.status === "DONE" ? " is-done" : ""}${wiring && !isSource ? (valid ? " is-valid-target" : " is-invalid-target") : ""}`}
+                style={{ left: p.x, top: p.y, width: cardWidth, height: GRAPH_CARD_HEIGHT }}
+                onPointerDown={() => { suppressOpen.current = false; }} onPointerUp={() => onCardPointerUp(task)}
                 onClick={(e) => { if (e.target.closest?.("[data-port]")) return; if (suppressOpen.current) { suppressOpen.current = false; return; } if (wiringRef.current?.armed) return; onFocus(task.id); onOpen(task.id); }}>
                 <span data-port="in" className={`tm-port tm-port-in${wiring && valid ? " is-active" : ""}`} title="What must be done first arrives here" />
                 <div className="tm-node-top">
@@ -441,15 +353,9 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, focusId, onFocus
               </div>
             );
           })}
-        </div>
+        </div>}
         {!tasks.length && <div className="tm-graph-empty">{completedCount && !showCompletedOnGraph ? "All tasks are completed (hidden)" : "No tasks in this view"}</div>}
       </div>
-      <button type="button" className="tm-zoom-pill" onClick={resetView} title="Reset zoom and position" aria-label={`Zoom ${Math.round(graphZoom * 100)} percent. Reset view`}>
-        {Math.round(graphZoom * 100)}%
-      </button>
-      <p className="tm-graph-hint">
-        {wiring?.armed ? "Now click the task that waits for it. Esc stops" : "Drag from the dot on a card to the task that waits for it. Click a line to remove it"}
-      </p>
     </>
   );
 }

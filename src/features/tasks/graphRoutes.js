@@ -8,8 +8,8 @@ const IN = [18, 23, 34, 60];            // and how far before the next card it t
 const LANES = [10, 18, 26];             // how far above or below a card it may run
 const MOST_LANES = 60;
 
-const inside = (box, x, y) => x > box.x - CLEAR && x < box.x + GRAPH_CARD_WIDTH + CLEAR && y > box.y - CLEAR && y < box.y + GRAPH_CARD_HEIGHT + CLEAR;
-const free = (boxes, x1, y1, x2, y2) => !boxes.some((box) => Math.max(x1, x2) > box.x - CLEAR && Math.min(x1, x2) < box.x + GRAPH_CARD_WIDTH + CLEAR
+const inside = (box, x, y) => x > box.x - CLEAR && x < box.right + CLEAR && y > box.y - CLEAR && y < box.y + GRAPH_CARD_HEIGHT + CLEAR;
+const free = (boxes, x1, y1, x2, y2) => !boxes.some((box) => Math.max(x1, x2) > box.x - CLEAR && Math.min(x1, x2) < box.right + CLEAR
   && Math.max(y1, y2) > box.y - CLEAR && Math.min(y1, y2) < box.y + GRAPH_CARD_HEIGHT + CLEAR);
 
 /** Whether the usual curve (bezierPath) would pass behind a card. */
@@ -43,18 +43,20 @@ function roundedPath(points) {
  * The lines that have to go around cards, by edge id. The others keep the usual curve and are not in the map.
  * @param {{id: string, from: string, to: string}[]} edges
  * @param {Map<string, {x: number, y: number}>} places the top left corner of each card on show
+ * @param {number} [cardWidth]
  */
-export function routeAround(edges, places) {
-  const boxes = [...places.values()];
+export function routeAround(edges, places, cardWidth = GRAPH_CARD_WIDTH) {
+  const byId = new Map([...places].map(([id, { x, y }]) => [id, { x, y, right: x + cardWidth }]));
+  const boxes = [...byId.values()];
   const routes = new Map();
   const used = [];                      // the long pieces so far: two lines on top of each other cannot be told apart
   const shares = (piece) => used.some((other) => other.upright === piece.upright && Math.abs(other.at - piece.at) < 5 && other.from < piece.to && other.to > piece.from);
   const piece = (upright, at, from, to) => ({ upright, at, from: Math.min(from, to), to: Math.max(from, to) });
 
   for (const edge of edges) {
-    const from = places.get(edge.from), to = places.get(edge.to);
+    const from = byId.get(edge.from), to = byId.get(edge.to);
     if (!from || !to) continue;
-    const a = { x: from.x + GRAPH_CARD_WIDTH, y: from.y + GRAPH_CARD_HEIGHT / 2 };
+    const a = { x: from.right, y: from.y + GRAPH_CARD_HEIGHT / 2 };
     const b = { x: to.x - ARROW_GAP, y: to.y + GRAPH_CARD_HEIGHT / 2 };
     const others = boxes.filter((box) => box !== from && box !== to);
     // Its own two cards count only when the line would have to turn back across them.
