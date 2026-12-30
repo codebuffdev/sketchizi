@@ -36,7 +36,7 @@ html[data-sketchizi-theme="dark"] .collaboration-share-panel,
 html[data-sketchizi-theme="dark"] .collaboration-share-services > button { background:var(--ui-surface-solid, #171a21); color:var(--ui-text, #eee); }
 html[data-sketchizi-theme="dark"] .collaboration-share-services > button:hover { background:var(--ui-surface-soft, #252a34); }
 html[data-sketchizi-theme="dark"] .collaboration-share-copy { background:var(--ui-surface-soft, #252a34); color:var(--ui-text, #eee); }
-.collaboration-recovery-banner { position:fixed; z-index:840; top:calc(56px + env(safe-area-inset-top, 0px)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:min(900px, calc(100vw - 32px)); box-sizing:border-box; padding:11px 14px; border:1px solid #fecaca; border-radius:11px; background:#fff0ed; color:#7f1d1d; box-shadow:0 4px 18px rgb(0 0 0 / 7%); }
+.collaboration-recovery-banner { position:fixed; z-index:840; top:calc(var(--wco-h, 48px) + 8px + env(safe-area-inset-top, 0px)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:min(900px, calc(100vw - 32px)); box-sizing:border-box; padding:11px 14px; border:1px solid #fecaca; border-radius:11px; background:#fff0ed; color:#7f1d1d; box-shadow:0 4px 18px rgb(0 0 0 / 7%); }
 .collaboration-recovery-banner > div:nth-child(2) { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
 .collaboration-recovery-banner strong { font-size:12px; }
 .collaboration-recovery-banner span { font-size:11px; line-height:1.35; }

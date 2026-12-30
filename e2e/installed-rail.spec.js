@@ -30,7 +30,7 @@ for (const layout of ["installed", "browser"]) {
       expect(arrow.x).toBeGreaterThan(boxes[2].x);
       expect(arrow.x + arrow.width).toBeLessThanOrEqual((await page.locator(".canvas-tab-item.is-active > .canvas-tab-close").boundingBox()).x + 1);
       boxes.forEach((box, index) => {
-        expect(box.y + box.height, `${width}: ${index}`).toBeLessThanOrEqual(56);
+        expect(box.y + box.height, `${width}: ${index}`).toBeLessThanOrEqual(44); // a thin bar
         if (index) expect(box.x, `${width}: ${index} after ${index - 1}`).toBeGreaterThanOrEqual(boxes[index - 1].x + boxes[index - 1].width - 1);
       });
       expect(boxes.at(-1).x + boxes.at(-1).width).toBeLessThanOrEqual(layout === "installed" ? width - 260 : width);

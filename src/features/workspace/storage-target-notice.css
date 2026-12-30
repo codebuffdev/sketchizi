@@ -1,5 +1,5 @@
 .storage-notice {
-  position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 1200;
+  position: fixed; top: calc(var(--wco-y, 0px) + var(--wco-h, 48px) + 8px); left: 50%; transform: translateX(-50%); z-index: 1200;
   display: flex; gap: 14px; align-items: center; max-width: min(640px, calc(100vw - 24px));
   padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.4;
   background: #fff7ed; color: #7c2d12; border: 1px solid rgba(194, 65, 12, 0.35);

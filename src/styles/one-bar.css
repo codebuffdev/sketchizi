@@ -12,18 +12,18 @@
   --ob-mark: #e8b64c; --ob-ok: #3fae7c; --ob-off: #596273; --ob-danger: #ff9a86; --ob-shade: rgb(0 0 0 / 50%); --ob-ground: #0f1115; --ob-dots: #22272f;
 }
 .ob-button {
-  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: var(--ob-h, 40px); min-width: 0; min-height: 0; margin: 0; padding: 0 12px;
-  border: 0; border-radius: 8px; background: transparent; color: var(--ob-ink); font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer;
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; height: var(--ob-h, 32px); min-width: 0; min-height: 0; margin: 0; padding: 0 12px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--ob-ink); font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; cursor: pointer;
 }
 .ob-button:hover:not(:disabled) { background: var(--ob-hover); }
 .ob-button.is-open.is-open { background: var(--ob-on); }
 .ob-button:disabled { opacity: .4; cursor: default; }
-.ob-icon { width: var(--ob-h, 40px); padding: 0; }
+.ob-icon { width: var(--ob-h, 32px); padding: 0; }
 .ob-pop { position: relative; display: inline-flex; flex: none; }
 
 /* ---------- panels: one look for everything that opens from the two bars ---------- */
 .ob-panel {
-  position: absolute; z-index: 5; box-sizing: border-box; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - var(--page-top, 56px) - 18px); padding: 8px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
+  position: absolute; z-index: 5; box-sizing: border-box; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100dvh - var(--page-top, 44px) - 18px); padding: 8px 20px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none;
   border: 1px solid var(--ob-edge); border-radius: 14px; background: var(--ob-panel); color: var(--ob-ink); box-shadow: 0 18px 48px var(--ob-shade); font: 15px/1.35 Inter, "Segoe UI", system-ui, sans-serif; text-align: left; cursor: default;
 }
 .ob-panel::-webkit-scrollbar { display: none; }
@@ -95,7 +95,7 @@
 .ob-view-bar .ob-icon { width: 38px; }
 .ob-view-bar .ob-zoom { min-width: 54px; padding: 0 4px; font-variant-numeric: tabular-nums; }
 .ob-view-bar .ob-pop { position: static; }
-.ob-panel.ob-view-panel { left: -1px; right: auto; bottom: calc(100% + 8px); width: 400px; max-height: calc(100dvh - var(--page-top, 56px) - 84px); padding-bottom: 14px; }
+.ob-panel.ob-view-panel { left: -1px; right: auto; bottom: calc(100% + 8px); width: 400px; max-height: calc(100dvh - var(--page-top, 44px) - 84px); padding-bottom: 14px; }
 .ob-view-panel .ob-head { margin-top: 8px; }
 .app .ob-head-action { height: 24px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: var(--ob-soft); font-size: 13px; font-weight: 500; cursor: pointer; }
 .app .ob-head-action:hover { background: var(--ob-hover); color: var(--ob-ink); }
@@ -140,19 +140,20 @@
   /* ---------- top bar ---------- */
   html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating { border-color: transparent !important; }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger {
-    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); display: inline-flex; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    left: calc(var(--wco-x) + 12px + var(--wco-btn) + 4px); display: inline-flex; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
   }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger svg { width: 18px; height: 18px; }
-  html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) + 4px + 80px + 17px); }
+  html:root body .app.canvas-first-header { --wco-left-w: calc(12px + var(--wco-btn) + 4px + 83px + 17px); }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger::after { content: ""; position: absolute; left: calc(100% + 8px); top: 6px; bottom: 6px; width: 1px; background: var(--ob-line); }
 
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls { --ob-h: var(--wco-btn); gap: 4px !important; }
   html:root body .app.canvas-first-header .desktop-app-top-controls .ob-pop { position: relative !important; }
-  .ob-share-panel { top: calc(100% + 14px); right: 0; }
+  .ob-share-panel { top: calc(100% + var(--wco-inset) + 6px); right: 0; }
+  html:root body .app.canvas-first-header .desktop-app-top-controls .ob-icon svg { width: 20px; height: 20px; }
   .ob-offline { display: inline-flex; flex: none; align-items: center; gap: 8px; padding: 0 10px; color: var(--ob-soft); font: 400 14px/1 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
   .ob-offline .ob-dot { width: 8px; height: 8px; background: var(--ob-gold); }
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; background: transparent; font: 500 14.5px/1 Inter, "Segoe UI", system-ui, sans-serif;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; padding: 0 12px; border-color: transparent; background: transparent; font: 500 14px/1 Inter, "Segoe UI", system-ui, sans-serif;
   }
   html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger:is(:hover, .is-open) { background: var(--ob-on); }
   html:root body .app.canvas-first-header .desktop-app-top-controls .desktop-app-ai-trigger svg { width: 18px; height: 18px; }
@@ -169,7 +170,7 @@
   }
 
   /* tabs in the bar: no box around them, the open one is filled */
-  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { gap: 2px !important; border: 0 !important; background: transparent !important; }
+  html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list { gap: 2px !important; height: var(--wco-btn) !important; border: 0 !important; background: transparent !important; }
   html:root body .app.tabs-bar.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item:not(.is-drop-target) { border-radius: 8px !important; box-shadow: none !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item.is-active { border-color: transparent !important; background: var(--ob-on) !important; box-shadow: none !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar .canvas-tab-item > .canvas-tab { font-size: 14px; }
@@ -180,7 +181,7 @@
   /* tabs: as wide as their name; the open one is filled and has the ×; the others are quiet */
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item { width: auto !important; min-width: 0 !important; max-width: 200px !important; flex: 0 1 auto !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-list > .canvas-tab-item.canvas-tab-item.canvas-tab-item.is-active { max-width: 256px !important; flex-shrink: 0 !important; }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item > .canvas-tab { width: auto !important; padding-inline: 12px !important; font-size: 14.5px; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item > .canvas-tab { width: auto !important; padding-inline: 12px !important; font-size: 14px; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item:not(.is-active) > .canvas-tab { font-weight: 400 !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item.canvas-tab-item.is-active > .canvas-tab { padding-inline-end: 4px !important; font-weight: 600 !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tab-item .canvas-tab-name { max-width: 130px; }
@@ -195,17 +196,17 @@
   .ob-save.is-off .ob-dot { background: var(--ob-gold); }
   .ob-save.is-bad > svg:first-child { color: var(--ob-danger); }
   .ob-panel.ob-save-panel { position: fixed; z-index: 10070; top: calc(var(--page-top) + 6px); }
-  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; height: var(--wco-btn) !important; padding: 0 10px 0 12px !important; border-radius: 8px !important; color: var(--ob-ink) !important; font: 500 14.5px Inter, "Segoe UI", system-ui, sans-serif !important; }
+  html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; height: var(--wco-btn) !important; padding: 0 10px 0 12px !important; border-radius: 8px !important; color: var(--ob-ink) !important; font: 500 14px Inter, "Segoe UI", system-ui, sans-serif !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger:is(:hover, .is-open) { background: var(--ob-hover) !important; }
   html:root body .app.canvas-first-header .titlebar-nav { display: none; }
   .app.tabs-side .canvas-tabs-side-toggle.canvas-tabs-side-toggle { width: var(--wco-btn); height: var(--wco-btn); margin: 0 4px 0 0; border-color: transparent; border-radius: 8px; background: transparent; color: var(--ob-ink); }
   .app.tabs-side .canvas-tabs-side-toggle.canvas-tabs-side-toggle:hover { background: var(--ob-hover); }
 
   /* the list of all tabs, and the menu of + */
-  .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal { width: 320px; margin-top: 9px; padding: 8px; border-radius: 14px; }
+  .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal { width: 320px; margin-top: calc(var(--wco-inset) + 1px); padding: 8px; border-radius: 14px; }
   .canvas-tabs-overflow-menu-portal .canvas-tabs-overflow-item.canvas-tabs-overflow-item.canvas-tabs-overflow-item { min-height: 44px; }
   .canvas-tabs-overflow-menu-portal.canvas-tabs-overflow-menu-portal .canvas-tabs-overflow-item.canvas-tabs-overflow-item [role="menuitem"][role="menuitem"] { min-height: 44px; font: 500 15px Inter, "Segoe UI", system-ui, sans-serif; }
-  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { top: calc(100% + 14px); width: 360px; max-height: calc(100dvh - var(--page-top) - 18px); padding: 8px; border: 1px solid var(--ob-edge); border-radius: 14px; background: var(--ob-panel); box-shadow: 0 18px 48px var(--ob-shade); scrollbar-width: none; }
+  .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-menu { top: calc(100% + var(--wco-inset) + 6px); width: 360px; max-height: calc(100dvh - var(--page-top) - 18px); padding: 8px; border: 1px solid var(--ob-edge); border-radius: 14px; background: var(--ob-panel); box-shadow: 0 18px 48px var(--ob-shade); scrollbar-width: none; }
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow { padding: 10px 12px 8px; color: var(--ob-soft); font: 600 13.5px/1.2 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: 0; }
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-eyebrow--files { margin: 8px 12px 0; padding: 16px 0 8px; border-top: 1px solid var(--ob-line); }
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-create-option { gap: 14px; min-height: min(46px, calc((100dvh - 200px) / 11)); padding: 0 12px; border-radius: 8px; }

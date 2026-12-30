@@ -48,3 +48,14 @@ test("the dot is grey for a draft, green once saved, gold offline; only offline 
   await expect(page.locator(".ob-offline")).toHaveText("Offline, still saved");
   await expect(arrow).toHaveClass(/is-off/);
 });
+
+test("the top bar is 44px high, its controls 32px, the account 28px, and the page starts right under it", async ({ page }) => {
+  await open(page);
+  const box = (selector) => page.locator(selector).first().boundingBox();
+  for (const control of [".desktop-app-menu-trigger-floating", ".desktop-app-workspace-trigger", ".canvas-tab-item.is-active", ".canvas-tabs-add", ".desktop-app-ai-trigger", ".ob-share"]) {
+    const { y, height } = await box(control);
+    expect([y, height], control).toEqual([6, 32]);
+  }
+  expect((await box(".auth-header-sign-in-icon")).height).toBe(28);
+  expect((await box(".desktop-workspace")).y).toBe(44);
+});

@@ -97,7 +97,7 @@ test("a browser tab, a plain app window and full screen get the same bar from 76
   const css = read("src/styles/window-controls-overlay.css");
   assert.match(css, /@media \(display-mode: window-controls-overlay\), \(min-width: 768px\) \{/);
   // fallbacks must not clobber the real env() values when the overlay is on
-  assert.match(css, /@media \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 56px/);
+  assert.match(css, /@media \(not \(display-mode: window-controls-overlay\)\) and \(min-width: 768px\) \{\s*:root \{[^}]*--wco-h: 44px/);
 });
 
 test("the signed-out \"Sign in\" control is drawn as a visible 28px button, not squeezed to nothing", () => {

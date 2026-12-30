@@ -68,14 +68,14 @@
 
   /* ── layout variables (declared on the app so the rail-hidden override below is honoured) ───── */
   html:root body .app.canvas-first-header {
-    --wco-rail-w: 44px;           /* the account */
+    --wco-rail-w: 36px;           /* the account and the space before it */
     --wco-ctl-w: 140px;           /* Notion · zoom · AI */
     --wco-search-h: 34px;
     --wco-left-w: 92px;           /* after ☰ and Saved files */
     --wco-search-w: clamp(190px, 18vw, 320px);
     --wco-active-half: 125px;     /* half the width of the centred group: active tab + [+] */
     --wco-left-end: 200px;        /* width the open-tabs button + ‹ › need on the left */
-    --wco-active-h: 34px;
+    --wco-active-h: 32px;
     /* where the right-hand controls begin */
     --wco-right-start: calc(100vw - var(--wco-overlay-w) - var(--wco-rail-w) - var(--wco-ctl-w) - 16px);
     /* the search pill is centred in the window, pushed left only when the right-hand controls need the room */
@@ -145,7 +145,7 @@
     box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
     color: var(--wco-text) !important; transition: background-color 150ms ease, border-color 150ms ease;
   }
-  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating svg { width: 17px !important; height: 17px !important; }
+  html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating svg { width: 20px !important; height: 20px !important; }
   html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating:hover { background: var(--wco-hover) !important; }
   html:root body .app.canvas-first-header .desktop-app-menu-trigger-floating:is(:active, .active) { background: var(--wco-press) !important; }
 
@@ -338,15 +338,15 @@
   /* ── the account lies flat in the bar, right next to the browser's buttons ── */
   html:root body .app.canvas-first-header .desktop-app-header.desktop-app-header-right-rail {
     position: fixed !important; top: var(--wco-y) !important; bottom: auto !important; left: auto !important;
-    right: calc(var(--wco-overlay-w) + 6px) !important;
+    right: calc(var(--wco-overlay-w) + 12px) !important;
     flex-direction: row !important; align-items: center; justify-content: flex-end; gap: 8px;
-    width: var(--wco-rail-w) !important; min-width: 0 !important; max-width: var(--wco-rail-w) !important;
+    width: 28px !important; min-width: 0 !important; max-width: 28px !important;
     height: var(--wco-h) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important;
     transform: none !important; translate: none !important; overflow: visible;
     border: 0 !important; background: transparent !important; box-shadow: none !important; backdrop-filter: none !important;
   }
   html:root body .app.canvas-first-header .desktop-app-header-right-rail :is(.auth-control-root, .auth-control-root :is(.auth-account-trigger, .auth-header-button)) {
-    height: var(--wco-btn) !important; min-height: 0 !important; width: var(--wco-btn) !important; min-width: 0 !important; margin: 0 !important;
+    height: 28px !important; min-height: 0 !important; width: 28px !important; min-width: 0 !important; margin: 0 !important;
     border-radius: 7px; box-shadow: none !important; background: transparent !important; border-color: transparent !important;
   }
   html:root body .app.canvas-first-header .desktop-app-header-right-rail .auth-control-root :is(.auth-account-trigger, .auth-header-button) { border-radius: 50%; }
@@ -467,11 +467,11 @@
 }
 
 /* Plain installed window (overlay switched off) or F11 fullscreen (the overlay is always off there, so the browser
-   reports no env(titlebar-area-*)): the bar is a 48px strip at the
+   reports no env(titlebar-area-*)): the bar is a 44px strip at the
    top of the page with nothing reserved for browser buttons. Not applied when the overlay is on, because that mode
    also answers to `standalone` and would otherwise overwrite the real values the browser reports. */
 @media (not (display-mode: window-controls-overlay)) and (min-width: 768px) {
-  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 56px; --wco-btn: 40px; --wco-overlay-w: 0px; }
+  :root { --wco-x: 0px; --wco-y: 0px; --wco-w: 100vw; --wco-h: 44px; --wco-btn: 32px; --wco-overlay-w: 0px; }
 }
 
 /* The account dropdown lives inside .auth-control-root. Its buttons (Diagnostics, Usage & Quotas, Sign out, GitHub)
