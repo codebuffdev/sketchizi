@@ -233,7 +233,7 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-graph-empty { padding: 60px 0; text-align: center; font-size: 13px; color: var(--tm-faint); }
 /* Floating HUD: header, switcher, progress, quick-add and the Completed toggle sit over the canvas; only controls catch the pointer. */
 .tm-wire { stroke: var(--tm-muted); stroke-width: 2; transition: stroke .12s; }
-.tm-wire.is-settled { stroke: var(--tm-faint); stroke-width: 1.6; stroke-dasharray: 6 5; opacity: .85; }
+.tm-wire.is-settled { stroke: var(--tm-faint); stroke-width: 1.6; opacity: .6; }
 .tm-wire.is-hover { stroke: var(--tm-rose); stroke-width: 3; }
 .tm-wire-hit { stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
 .tm-wire-live { stroke: var(--tm-emerald); stroke-width: 2.5; stroke-dasharray: 7 6; pointer-events: none; }
