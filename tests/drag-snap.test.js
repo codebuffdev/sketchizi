@@ -58,6 +58,10 @@ test("what cannot be lined up with: lines, labels in shapes, deleted things, wha
   assert.equal(selectionBox(others, new Set(["nobody"])), null);
 });
 
+test("a triangle is a shape to line up with, though it is made of a line", () => {
+  assert.equal(at([box("t", 100, 0, 80, 60, { type: "line", points: [[40, 0], [80, 60], [0, 60], [40, 0]] }), box("m", 104, 200, 30, 30)]).dx, -4);
+});
+
 test("the box of a turned shape and of a line is the one that is seen; several things move as one", () => {
   const turned = outerBox(box("a", 0, 0, 100, 20, { angle: Math.PI / 2 }));
   assert.deepEqual(Object.values(turned).map(Math.round), [40, -40, 60, 60]);

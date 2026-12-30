@@ -1,77 +1,63 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import {
-  calculatePlacementGuides,
-  clientToScene,
-  sceneToCanvasPixel,
-  PLACEMENT_SNAP_TOOLS,
-} from "../src/features/canvas/alignmentGuides.js";
+import { clientToScene, sceneToCanvasPixel } from "../src/features/canvas/alignmentGuides.js";
+import { pointTargets, snapPoint } from "../src/features/canvas/dragSnap.js";
 
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const parent = { id: "parent", type: "text", x: 100, y: 100, width: 140, height: 25 };
+const words = { id: "words", type: "text", x: 100, y: 100, width: 140, height: 25 };
+const box = { id: "box", type: "rectangle", x: 100, y: 100, width: 140, height: 80 };
+const near = (elements, x, y, tool, more = {}) => {
+  const { lines, indent, ...at } = snapPoint({ x, y }, pointTargets(elements, tool), { tool, ...more });
+  return { at: [at.x, at.y], lines, indent };
+};
 
-test("flush under a text line shows Align Left and snaps X", () => {
-  const result = calculatePlacementGuides([parent], { x: 104, y: 170 }, { tool: "text" });
-  assert.equal(result.active, true);
-  assert.equal(result.snappedX, 100);
-  assert.equal(result.snappedY, 170);
-  assert.equal(result.x.kind, "left");
-  assert.equal(result.x.label, "Align Left");
-  assert.deepEqual([result.x.start, result.x.end], [100, 170]);
+test("a text starts exactly under the one above, or one step in; never pulled up or down", () => {
+  assert.deepEqual(near([words], 104, 170, "text"), { at: [100, 170], lines: [{ axis: "x", at: 100, from: 100, to: 170 }], indent: null });
+  assert.deepEqual(near([words], 126, 170, "text").at, [124, 170]);
+  assert.deepEqual(near([words], 126, 170, "text").indent, { axis: "x", at: 170, from: 100, to: 124 });
+  assert.deepEqual(near([words], 126, 170, "text").lines, [{ axis: "x", at: 124, from: 125, to: 170 }], "under the words, not through them");
+  assert.deepEqual(near([words], 134, 170, "text").at, [134, 170], "one step only: two so close together fought over the pointer");
+  assert.deepEqual(near([words], 400, 112, "text").at, [400, 112]);
 });
 
-test("+24px and +32px under a text line show the indent callout", () => {
-  const a = calculatePlacementGuides([parent], { x: 126, y: 170 }, { tool: "text" });
-  assert.equal(a.x.kind, "indent");
-  assert.equal(a.x.label, "Indent +24px");
-  assert.equal(a.snappedX, 124);
-  assert.equal(a.x.parentLeft, 100);
-  const b = calculatePlacementGuides([parent], { x: 130, y: 170 }, { tool: "text" });
-  assert.equal(b.x.label, "Indent +32px");
-  assert.equal(b.snappedX, 132);
+test("a shape begins level with its neighbour, and in line with either side", () => {
+  assert.deepEqual(near([box], 400, 97, "rectangle").at, [400, 100]);
+  assert.deepEqual(near([box], 400, 183, "ellipse").at, [400, 180]);
+  assert.deepEqual(near([box], 243, 300, "triangle").at, [240, 300]);
+  assert.deepEqual(near([box], 172, 300, "rectangle").at, [172, 300], "a corner is not put on a middle");
+  assert.deepEqual(near([box], 103, 98, "rectangle").lines.length, 2);
 });
 
-test("outside the ±6px zone nothing is shown", () => {
-  assert.equal(calculatePlacementGuides([parent], { x: 108, y: 170 }, { tool: "text" }).active, false);
-  assert.equal(calculatePlacementGuides([parent], { x: 100, y: 170 }, { tool: "hand" }).active, false);
+test("a box around words, and a line under them, are left alone; a line beside them points at their middle", () => {
+  assert.deepEqual(near([words], 95, 96, "rectangle").at, [95, 96]);
+  assert.deepEqual(near([words], 97, 200, "rectangle").at, [100, 200]);
+  assert.deepEqual(near([words], 160, 127, "line").at, [160, 127]);
+  assert.deepEqual(near([words], 400, 115, "line").at, [400, 112.5]);
 });
 
-test("elements beyond the ±320px vertical window are ignored", () => {
-  assert.equal(calculatePlacementGuides([parent], { x: 100, y: 100 + 25 + 400 }, { tool: "text" }).active, false);
-  assert.equal(calculatePlacementGuides([parent], { x: 100, y: 100 + 25 + 300 }, { tool: "text" }).active, true);
+test("an arrow meets sides and middles, and comes out level or upright from where it began", () => {
+  assert.deepEqual(near([box], 243, 137, "arrow").at, [240, 140]);
+  assert.deepEqual(near([], 400, 53, "arrow", { from: { x: 100, y: 50 } }).at, [400, 50]);
+  assert.deepEqual(near([], 104, 300, "line", { from: { x: 100, y: 50 } }).at, [100, 300]);
+  assert.deepEqual(near([], 110, 53, "line", { from: { x: 100, y: 50 } }).at, [110, 53], "a short one goes where it is put");
+  assert.deepEqual(near([], 400, 53, "rectangle", { from: { x: 100, y: 50 } }).at, [400, 53]);
 });
 
-test("deleted elements and container-bound text never guide", () => {
-  const deleted = { ...parent, isDeleted: true };
-  const bound = { ...parent, id: "bound", containerId: "box" };
-  assert.equal(calculatePlacementGuides([deleted, bound], { x: 100, y: 170 }, { tool: "text" }).active, false);
-});
-
-test("line tool gets Center Y beside a label and snaps Y", () => {
-  const result = calculatePlacementGuides([parent], { x: 400, y: 115 }, { tool: "line" });
-  assert.equal(result.y.label, "Center Y");
-  assert.equal(result.snappedY, 112.5);
-  assert.equal(result.snappedX, 400);
-  assert.equal(result.y.start, 100);
-  assert.equal(result.y.end, 400);
-});
-
-test("text tool never gets horizontal guides", () => {
-  assert.equal(calculatePlacementGuides([parent], { x: 400, y: 112 }, { tool: "text" }).y, null);
-});
-
-test("line tool aligns with polygon vertices (hexagon)", () => {
+test("lines meet the corners of a hexagon; an open line guides lines only", () => {
   const hexagon = { id: "hex", type: "line", x: 500, y: 300, width: 80, height: 70,
     points: [[20, 0], [60, 0], [80, 35], [60, 70], [20, 70], [0, 35], [20, 0]] };
-  const vertical = calculatePlacementGuides([hexagon], { x: 583, y: 200 }, { tool: "line" });
-  assert.equal(vertical.snappedX, 580);
-  const horizontal = calculatePlacementGuides([hexagon], { x: 700, y: 372 }, { tool: "arrow" });
-  assert.equal(horizontal.snappedY, 370);
+  assert.equal(near([hexagon], 583, 200, "line").at[0], 580);
+  assert.equal(near([hexagon], 562, 200, "line").at[0], 560);
+  assert.equal(near([hexagon], 700, 372, "rectangle").at[1], 370);
+  const open = { ...hexagon, points: [[0, 0], [80, 70]] };
+  assert.equal(near([open], 700, 372, "rectangle").at[1], 372);
+  assert.equal(near([open], 700, 372, "arrow").at[1], 370);
 });
 
-test("only text, line and arrow snap on press", () => {
-  assert.deepEqual([...PLACEMENT_SNAP_TOOLS].sort(), ["arrow", "line", "text"]);
+test("how near is counted on screen; far, deleted and bound things never guide", () => {
+  assert.deepEqual(near([box], 400, 95, "rectangle", { zoom: 2 }).at, [400, 95]);
+  assert.deepEqual(near([box], 400, 90, "rectangle", { zoom: 0.5 }).at, [400, 100]);
+  assert.deepEqual(near([box], 900, 102, "rectangle").at, [900, 102]);
+  assert.deepEqual(near([{ ...box, isDeleted: true }, { ...words, containerId: "box" }], 100, 300, "text").lines, []);
 });
 
 test("client -> scene is the inverse of scene -> canvas pixel", () => {
@@ -81,21 +67,4 @@ test("client -> scene is the inverse of scene -> canvas pixel", () => {
   assert.equal(scene.zoom, 2);
   assert.equal(sceneToCanvasPixel(scene.x, appState.scrollX, 2), 200);
   assert.equal(sceneToCanvasPixel(scene.y, appState.scrollY, 2), 200);
-});
-
-test("component wires hover guides, Alt bypass, fade-out and magnetic snap", () => {
-  const source = read("../src/components/app/AlignmentGuides.jsx");
-  assert.match(source, /calculatePlacementGuides/);
-  assert.match(source, /event\.altKey/);
-  assert.match(source, /event\.key !== "Alt"/);
-  assert.match(source, /editingTextElement/);
-  assert.match(source, /new PointerEvent\("pointerdown"/);
-  assert.match(source, /visible: false/);
-});
-
-test("ruler styling uses the specified colors and pill treatment", () => {
-  const css = read("../src/styles/alignment-guides.css");
-  assert.match(css, /--sk-ruler-ink: var\(--accent-bright\)/);
-  assert.match(css, /--sk-ruler-ink: var\(--accent-bright\)/);
-  assert.match(css, /\.sketchizi-placement-pill[\s\S]*?padding: 2px 6px[\s\S]*?border-radius: 6px[\s\S]*?font-size: 10px[\s\S]*?backdrop-filter: blur\(6px\)/);
 });

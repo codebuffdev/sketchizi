@@ -56,3 +56,47 @@ test("with Alt it does not stick", async ({ page }) => {
   expect((await boxes(page)).some((box) => Math.abs(box.x - first.x - 4) < 1.01)).toBe(true);
   await page.mouse.up(); await page.keyboard.up("Alt");
 });
+
+test("drawing lines up too: the corner it begins at and the one it is pulled to", async ({ page }) => {
+  const [first] = await boxes(page);
+  await page.keyboard.press("r");
+  await page.mouse.move(800, 203); await page.waitForTimeout(80);
+  await expect(page.locator('.sketchizi-alignment-guides path[data-guide-kind="point"]')).toBeAttached();
+  await expect(page.locator(".sketchizi-guides-layer")).toHaveText(""); // no words beside the pointer
+  await page.mouse.down(); await page.mouse.move(930, 256, { steps: 6 }); await page.waitForTimeout(80);
+  await expect(lines(page).first()).toBeAttached();
+  await page.mouse.up();
+  await expect(lines(page)).toHaveCount(0);
+  await expect.poll(async () => (await boxes(page)).length).toBe(3);
+  const drawn = await page.evaluate(() => window.__skApp.scene.getNonDeletedElements().slice(-1).map((e) => ({ y: e.y, height: e.height }))[0]);
+  expect(drawn.y).toBeCloseTo(first.y, 3);
+  expect(drawn.height).toBeCloseTo(60, 3);
+});
+
+test("an arrow comes out level; with Alt the lines stay away", async ({ page }) => {
+  const last = () => page.evaluate(() => { const e = window.__skApp.scene.getNonDeletedElements().slice(-1)[0]; return { type: e.type, x: e.x, y: e.y, width: e.width, height: e.height, points: e.points }; });
+  const count = () => page.evaluate(() => window.__skApp.scene.getNonDeletedElements().length);
+  await page.keyboard.press("a");
+  await page.mouse.move(300, 700); await page.mouse.down(); await page.mouse.move(600, 704, { steps: 6 }); await page.mouse.up();
+  await expect.poll(count).toBe(3);
+  expect((await last()).points.at(-1)[1]).toBeCloseTo(0, 3);
+  await page.keyboard.press("Escape"); await page.keyboard.press("r");
+  await page.keyboard.down("Alt");
+  await page.mouse.move(900, 203); await page.waitForTimeout(80);
+  await expect(lines(page)).toHaveCount(0);
+  await page.keyboard.up("Alt");
+  await expect(lines(page).first()).toBeAttached();
+});
+
+test("a triangle, which has its own way of being drawn, lines up too", async ({ page }) => {
+  await page.evaluate(() => window.__skApp.setActiveTool({ type: "custom", customType: "sketchizi-shape-triangle" }));
+  await page.waitForTimeout(150); // the tool is switched
+  await page.mouse.move(900, 204, { steps: 4 });
+  await expect(lines(page).first()).toBeAttached();
+  await page.mouse.down(); await page.mouse.move(1000, 257, { steps: 6 }); await page.mouse.up();
+  const all = () => page.evaluate(() => window.__skApp.scene.getNonDeletedElements().map((e) => ({ type: e.type, y: e.y, height: e.height })));
+  await expect.poll(async () => (await all()).length).toBe(3);
+  const made = await all(), triangle = made.at(-1);
+  expect(triangle.type).toBe("line");
+  expect(triangle.height).toBeCloseTo(made[0].height, 2);
+});

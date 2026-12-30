@@ -8,7 +8,9 @@ export const SNAP_PX = 6;           // how near, on screen
 const REACH_PX = 640;               // how far away something may be to line up with
 const MIDDLE_COST = 2;              // px: edges win over centres when both are near
 const SAME = 0.05;
-const CONNECTORS = new Set(["arrow", "line", "freedraw"]);
+/** A line that ends where it began is a shape (triangle, hexagon); any other line, arrow or stroke only joins things. */
+const isOpen = ({ type, points }) => type === "arrow" || type === "freedraw" || (type === "line"
+  && !(points?.length > 2 && Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < 1));
 
 /** The upright box around an element: also for lines (x / y is their first point) and for turned shapes. */
 export function outerBox(element) {
@@ -51,7 +53,7 @@ function baseOf(element) {
 
 /** What the selection can line up with. Not: what moves along, labels inside shapes, comments, lines and strokes. */
 export function snapTargets(elements, selectedIds) {
-  return elements.filter((element) => element && !element.isDeleted && !selectedIds.has(element.id) && !CONNECTORS.has(element.type)
+  return elements.filter((element) => element && !element.isDeleted && !selectedIds.has(element.id) && !isOpen(element)
     && !isCommentElement(element) && !(element.type === "text" && element.containerId) && !(element.frameId && selectedIds.has(element.frameId)))
     .map((element) => ({ ...outerBox(element), base: baseOf(element) }));
 }
@@ -145,4 +147,72 @@ export function restLines(box, targets, zoom = 1) {
     });
   }
   return { lines, gaps };
+}
+
+/* ---- Drawing: the point where something begins, and the one it is pulled to ---- */
+export const INDENT = 24;           // px: a text that starts a step in from the one above
+const POINT_REACH_PX = 480;
+const CLEAR_PX = 24;                // a box around some words, or a line under them, is not pulled onto the words
+const MAX_CORNERS = 32;
+const LINES = new Set(["line", "arrow"]);
+
+/** What a point can line up with. Lines and arrows also meet the corners and ends of other lines. */
+export function pointTargets(elements, tool) {
+  const targets = [];
+  for (const element of elements) {
+    if (!element || element.isDeleted || element.type === "freedraw" || isCommentElement(element) || (element.type === "text" && element.containerId)) continue;
+    if (isOpen(element) && !LINES.has(tool)) continue;
+    const corners = LINES.has(tool) && Array.isArray(element.points) && !element.angle && element.points.length <= MAX_CORNERS
+      ? element.points.map(([x, y]) => [element.x + x, element.y + y]) : null;
+    targets.push({ ...outerBox(element), text: element.type === "text", open: isOpen(element), corners });
+  }
+  return targets;
+}
+
+/** Where on `target` the point may come to stand, along one axis: [place, indent]. */
+function placesOn(target, axis, tool, away, zoom) {
+  if (tool === "text") return axis === AXES.y ? [] : target.text ? [[target.left], [target.left + INDENT, INDENT]] : [[target.left]];
+  const line = LINES.has(tool), far = away >= CLEAR_PX / zoom;
+  if (target.start) return far ? [[target[axis.start]]] : [];
+  if (target.text && !far && !(line && axis === AXES.x)) return [];
+  const corners = target.corners?.map((corner) => [corner[axis === AXES.x ? 0 : 1]]) || [];
+  if (target.open) return corners;
+  const edges = [[target[axis.start]], [target[axis.end]]];
+  if (!line) return edges;
+  if (target.text && axis === AXES.y) return [[middle(target, axis)]]; // a line beside words points at their middle
+  return target.text && !far ? edges : [...edges, [middle(target, axis)], ...corners];
+}
+
+/**
+ * The place near `point` that lines up, and what to show for it: { x, y, lines, indent }. `from` is where a line or arrow
+ * began, so that it can be drawn level or upright.
+ */
+export function snapPoint(point, targets, { tool, zoom = 1, from = null } = {}) {
+  const near = SNAP_PX / zoom, reach = POINT_REACH_PX / zoom;
+  const all = from && LINES.has(tool) ? [...targets, { left: from.x, right: from.x, top: from.y, bottom: from.y, start: true }] : targets;
+  const found = {};
+  for (const [name, axis] of Object.entries(AXES)) {
+    const at = { left: point.x, right: point.x, top: point.y, bottom: point.y };
+    let best = null;
+    const on = [];
+    for (const target of all) {
+      const away = distance(at, target, axis);
+      if (away > (target.start ? Infinity : reach)) continue;
+      for (const [place, indent = 0] of placesOn(target, axis, tool, away, zoom)) {
+        const off = Math.abs(place - point[name]);
+        if (off > near) continue;
+        on.push({ place, target, indent });
+        if (!best || off < best.off - SAME || (off < best.off + SAME && away < best.away)) best = { place, off, away, indent };
+      }
+    }
+    if (best) found[name] = { ...best, on: on.filter((one) => Math.abs(one.place - best.place) < SAME).map((one) => one.target) };
+  }
+  const x = found.x?.place ?? point.x, y = found.y?.place ?? point.y;
+  const lines = [], add = (name, at, along, { crossStart, crossEnd }, on) => lines.push({ axis: name, at,
+    from: Math.min(along, ...on.map((b) => b[crossStart])), to: Math.max(along, ...on.map((b) => b[crossEnd])) });
+  // One step in: the line begins under the words instead of running through them.
+  if (found.x?.indent) add("x", x, y, AXES.x, found.x.on.map((b) => (y >= b.bottom ? { top: b.bottom, bottom: b.bottom } : { top: b.top, bottom: b.top })));
+  else if (found.x) add("x", x, y, AXES.x, found.x.on);
+  if (found.y) add("y", y, x, AXES.y, found.y.on);
+  return { x, y, lines, indent: found.x?.indent ? { axis: "x", at: y, from: x - found.x.indent, to: x } : null };
 }
