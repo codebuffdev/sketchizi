@@ -180,3 +180,16 @@ test("focus mode has its few buttons in the dock, in the same place, and the pag
   await expect(page.locator(".app.is-zen-mode")).toHaveCount(0);
   await expect(dock(page).getByRole("button", { name: "Insert" })).toBeVisible();
 });
+
+test("the outline stands right beside the tools, the text starts 32px after it and is no wider than 900px", async ({ page }) => {
+  await open(page, `# Title\n\n${"words and more words ".repeat(40)}\n\n## Part`);
+  await press(page, "Done");
+  const edges = (selector) => page.locator(selector).first().evaluate((el) => { const box = el.getBoundingClientRect(); return [box.left, box.right].map(Math.round); });
+  for (const [width, right] of [[1920, 1204], [1440, 1204], [1024, null]]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => edges(".mdt-outline")).toEqual([76, 272]);
+    const text = await edges(".mdt-paper .mdt-h");
+    expect(text[0]).toBe(304);
+    if (right) expect(text[1]).toBe(right); else expect(text[1]).toBeLessThanOrEqual(width);
+  }
+});

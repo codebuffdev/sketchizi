@@ -111,10 +111,10 @@ test("an empty page shows a starting guide that never becomes part of the docume
 
 test("the page is a readable column beside its outline; Wide page gives it the window, and the minimap keeps its room", async () => {
   const css = await read("../src/features/markdown/markdown-tab.css");
-  assert.match(css, /--mdt-page-width: calc\(700px \+ 2 \* var\(--mdt-page-pad\)\);\s*max-width: var\(--mdt-page-width\)/);
+  assert.match(css, /--mdt-page-width: calc\(900px \+ 2 \* var\(--mdt-page-pad\)\);\s*max-width: var\(--mdt-page-width\)/);
   assert.match(css, /\.mdt-root\.is-wide \.mdt-paper \{ --mdt-page-width: 1800px; \}/);
   // No empty strip between the outline and the text; focus mode keeps the page in the middle.
-  assert.match(css, /\.mdt-outline ~ \.mdt-editor-wrap \.mdt-paper \{ margin-left: 0; \}/);
+  assert.match(css, /\.mdt-outline ~ \.mdt-editor-wrap \.mdt-paper \{ --mdt-page-width: calc\(931px \+ var\(--mdt-page-pad\)\); margin-left: 0; padding-left: 31px; \}/);
   assert.match(css, /\.app\.is-zen-mode \.mdt-paper \{ margin-left: auto; \}/);
   assert.match(css, /\.mdt-root\.has-minimap \.mdt-paper \{ margin-right: max\(134px, calc\(\(100% - var\(--mdt-page-width\)\) \/ 2\)\); \}/);
 });

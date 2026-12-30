@@ -95,7 +95,7 @@
 /* ---- layout ---- */
 .mdt-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .mdt-outline {
-  flex: none; box-sizing: border-box; width: 208px; max-width: 45%; overflow: auto; padding: 40px 4px 76px; background: transparent;
+  flex: none; box-sizing: border-box; width: 196px; max-width: 45%; overflow: auto; padding: 34px 0 76px; background: transparent;
   scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent;
 }
 /* The line between outline and page (OutlineDivider.jsx sets the width). It shows
@@ -128,10 +128,10 @@
 
 /* ---- paper preview ---- */
 .mdt-preview-pane { background: var(--mdt-bg); }
-/* A column that is easy to read, with the outline beside it and both in the middle of the window. "Wide page" gives the text all the space. */
+/* A column that is easy to read, up to 900px wide. "Wide page" gives the text all the space. */
 .mdt-paper {
   --mdt-page-pad: clamp(16px, 3vw, 40px);
-  --mdt-page-width: calc(700px + 2 * var(--mdt-page-pad));
+  --mdt-page-width: calc(900px + 2 * var(--mdt-page-pad));
   max-width: var(--mdt-page-width); margin: 0 auto; padding: 40px var(--mdt-page-pad) 48px;
   font: var(--mdt-fs, 17px)/1.65 var(--mdt-page); color: var(--mdt-text); overflow-wrap: anywhere;
 }
@@ -313,10 +313,8 @@
 @media (min-width: 1240.02px) {
   .mdt-root.has-minimap .mdt-paper { margin-right: max(134px, calc((100% - var(--mdt-page-width)) / 2)); }
 }
-/* The outline and the column stand together in the middle of the window. */
-.mdt-outline { margin-left: max(0px, (100% - 1120px) / 2); }
-.mdt-outline ~ .mdt-editor-wrap .mdt-paper { margin-left: 0; }
-.mdt-root.is-wide .mdt-outline { margin-left: 0; }
+/* The outline stands right beside the tools, and the text starts 32px after it. */
+.mdt-outline ~ .mdt-editor-wrap .mdt-paper { --mdt-page-width: calc(931px + var(--mdt-page-pad)); margin-left: 0; padding-left: 31px; } /* and 1px for the line between them */
 .mdt-root.is-wide .mdt-paper { --mdt-page-width: 1800px; }
 /* Too narrow for a floating card without covering text: drop it and bring back the normal scrollbar. */
 @media (max-width: 1240px) {
@@ -749,7 +747,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* ---- the dock (NotebookDock.jsx) ----
    Upright, in the middle of the left edge. The outline and the page start beside it, so it never covers them. */
 @media screen {
-  .mdt-root.has-dock { --dock-room: calc(66px + var(--safe-left, 0px)); }
+  .mdt-root.has-dock { --dock-room: calc(76px + var(--safe-left, 0px)); }
   .mdt-root.has-dock .mdt-body { padding-left: var(--dock-room); }
   /* Focus mode has the page in the middle: it only moves over where its own margin has no room for the dock. */
   .app.is-zen-mode .mdt-root.has-dock .mdt-body:not(:has(> .mdt-outline)) { padding-left: clamp(0px, (1180px - 100%) * 10, var(--dock-room)); }
