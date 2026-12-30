@@ -41,7 +41,7 @@ for (const theme of ["light", "dark"]) {
     const columns = new Set(await cards.evaluateAll((all) => all.map((c) => c.style.left)));
     expect(columns.size).toBe(3);
     await shoot(page, `bs-tidy-${theme}`);
-    await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+    await page.keyboard.press("Control+z");
   });
 }
 
@@ -159,7 +159,7 @@ test("every framework opens whole on the screen, and the lists show them", async
       expect(zone.right).toBeLessThanOrEqual(size.width); expect(zone.bottom).toBeLessThanOrEqual(size.height);
     }
     await shoot(page, `fw-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`);
-    await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+    await page.keyboard.press("Control+z");
     await expect(page.locator(".tb-cluster")).toHaveCount(0);
   }
 });

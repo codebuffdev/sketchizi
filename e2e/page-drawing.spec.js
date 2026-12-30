@@ -94,7 +94,7 @@ test("Escape first leaves the tool and the selection, then the drawing; deleting
   await done(tab);
   await tab.getByRole("button", { name: "Delete drawing" }).click();
   await expect(tab.locator(".mdb-drawing")).toHaveCount(0);
-  await tab.locator(".mdt-view-bar").getByRole("button", { name: "Undo", exact: true }).click();
+  await tab.keyboard.press("Control+z");
   await expect(tab.locator(".mdb-drawing-picture svg path").first()).toBeVisible();
 });
 

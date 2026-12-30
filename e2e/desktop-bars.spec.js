@@ -79,7 +79,7 @@ test("the view bar is thin: zoom by wheel and keys, the percentage goes back, ma
   const bar = page.locator(".ob-view-bar").filter({ visible: true });
   const press = (name) => bar.getByRole("button", { name, exact: true });
   const percent = async () => parseInt(await press("Reset zoom to 100%").textContent(), 10);
-  expect(await bar.getByRole("button").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Undo", "Redo", "Reset zoom to 100%", "Fit drawing to window", "Map", "Focus mode", "View options"]);
+  expect(await bar.getByRole("button").filter({ visible: true }).evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Reset zoom to 100%", "Fit drawing to window", "Map", "Focus mode", "View options"]);
   expect((await bar.boundingBox()).height).toBe(36);
   expect(await press("Map").boundingBox()).toMatchObject({ width: 32, height: 28 });
   await expect(press("Map")).toHaveAttribute("aria-pressed", "false");
@@ -185,4 +185,18 @@ test("in a browser that can only download files, the dot is green after saving a
   await expect(arrow).toHaveAttribute("title", /^Changed since you saved it\./);
   await save();
   await expect(arrow).toHaveClass(/is-ok/);
+});
+
+test("undo and redo are buttons on a tablet, not beside a mouse", async ({ page, browser }) => {
+  await open(page);
+  const undo = (on) => on.locator(".ob-view-bar").getByRole("button", { name: /^(Undo|Redo)$/ }).filter({ visible: true });
+  await expect(undo(page)).toHaveCount(0);
+  await add(page, "markdown");
+  await expect(page.locator(".mdt-view-bar")).toBeVisible();
+  await expect(undo(page)).toHaveCount(0);
+  const context = await browser.newContext({ viewport: { width: 1180, height: 820 }, isMobile: true, hasTouch: true, serviceWorkers: "block" });
+  const tablet = await context.newPage();
+  await open(tablet);
+  await expect(undo(tablet)).toHaveCount(2);
+  await context.close();
 });

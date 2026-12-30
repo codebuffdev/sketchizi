@@ -60,9 +60,9 @@ test("the view is in the bar below, the rest behind the three dots", async ({ pa
   await line(page, "Some words").click();
   await page.keyboard.press("End");
   await page.keyboard.type(" more");
-  await pressView(page, "Undo");
+  await page.keyboard.press("Control+z");
   await expect(line(page, "Some words")).toHaveText("Some words here");
-  await pressView(page, "Redo");
+  await page.keyboard.press("Control+y");
   await expect(line(page, "Some words")).toHaveText("Some words here more");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card").first()).toBeVisible();
   await toggleIn(page, "Page overview");

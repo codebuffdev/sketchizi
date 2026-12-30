@@ -37,11 +37,11 @@ export function useCanvasView(api) {
 export function FrameViewBar({ canEdit = true, onUndo, onRedo, percent, onResetZoom, onFit, map = null, onFocus, focused = false, onBeforeOpen, panel }) {
   return (
     <div className="ob-view-bar" role="toolbar" aria-label="View">
-      {canEdit && <>
+      {canEdit && <span className="ob-history">
         <BarButton label="Undo" icon="undo" title={`Undo (${keysText("Ctrl+Z")})`} disabled={!onUndo} onClick={onUndo} />
         <BarButton label="Redo" icon="redo" title={`Redo (${keysText(redoCombo())})`} disabled={!onRedo} onClick={onRedo} />
         <i aria-hidden="true" />
-      </>}
+      </span>}
       <button type="button" className="ob-button ob-zoom desktop-app-zoom-control" aria-label="Reset zoom to 100%" title={`Back to 100% (${keysText("Ctrl+0")}). Zoom with ${keysText("Ctrl")} and the wheel`} onClick={onResetZoom}>{percent}%</button>
       <i aria-hidden="true" />
       <BarButton label="Fit drawing to window" icon="fit" onClick={onFit} />

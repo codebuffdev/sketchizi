@@ -10,11 +10,11 @@ import { MD_FONT_DEFAULT } from "./fontSize.js";
 export default function NotebookViewBar({ source, onUndo, onRedo, fontSize, onFontSize, onZen, minimapOpen, onMinimap, outlineOpen, onOutline, wide, onWide }) {
   return (
     <div className="ob-view-bar mdt-view-bar" role="toolbar" aria-label="View" onMouseDown={(event) => { if (event.target.tagName !== "INPUT") event.preventDefault(); /* the caret stays in the text */ }}>
-      {!source && <>
+      {!source && <span className="ob-history">
         <BarButton label="Undo" icon="undo" title={`Undo (${keysText("Ctrl+Z")})`} onClick={onUndo} />
         <BarButton label="Redo" icon="redo" title={`Redo (${keysText(redoCombo())})`} onClick={onRedo} />
         <i aria-hidden="true" />
-      </>}
+      </span>}
       <button type="button" className="ob-button ob-zoom" aria-label={`Text size, ${fontSize} pixels`} title={`Back to the normal text size (${keysText("Ctrl+0")}). Change it with ${keysText("Ctrl")} and the wheel`} onClick={() => onFontSize(MD_FONT_DEFAULT)}>{Math.round((fontSize / MD_FONT_DEFAULT) * 100)}%</button>
       <i aria-hidden="true" />
       {!source && <>

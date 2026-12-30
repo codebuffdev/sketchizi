@@ -26,6 +26,7 @@ test("a Pomodoro, its break and back to work, from the top bar of any tab", asyn
   await row(page, "Test the form").hover();
   await page.getByRole("button", { name: "Start focus timer for Test the form" }).click();
   await expect(pill(page)).toContainText("Test the form");
+  expect(await pill(page).locator("> span").evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(0); // the tails of g and p are not cut
   await expect(page.locator(".tm-dial")).toHaveCount(0);
   await expect(page).toHaveTitle(/^2[45]:\d\d · Todo/);
   await page.locator(".canvas-tab", { hasText: "Canvas 1" }).click();
