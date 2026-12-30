@@ -1,3 +1,4 @@
+import { PAGE_FONT } from "./markdownDocModel.js";
 import CustomColor from "./CustomColor.jsx";
 import { Icon, ICONS } from "./markdownIcons.jsx";
 import { INSERT_ICONS } from "./NotebookDock.jsx";
@@ -61,7 +62,7 @@ export default function PhoneWriting({
           </div>
         ))}
         <h3>Font</h3>
-        {[{ id: "default", label: "Inter", css: "Inter" }, ...fonts].map((font) => <PhoneRow key={font.id} label={<span style={{ fontFamily: font.css }}>{font.label}</span>} hint={typingFont === font.id ? "Now" : undefined} onClick={then(() => onStyle({ ff: font.id }))} />)}
+        {[PAGE_FONT, ...fonts].map((font) => <PhoneRow key={font.id} label={<span style={{ fontFamily: font.css }}>{font.label}</span>} hint={typingFont === font.id ? "Now" : undefined} onClick={then(() => onStyle({ ff: font.id }))} />)}
       </PhoneSheet>
     )}
     {downloadOpen && (

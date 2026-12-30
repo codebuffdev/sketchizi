@@ -1,3 +1,4 @@
+import { PAGE_FONT } from "./markdownDocModel.js";
 import useOnePanel from "../navigation/onePanel.js";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { closeOnEscape } from "../hud/popoverEscape.js";
@@ -83,7 +84,7 @@ export default function NotebookDock({
               {open === "font" && (
                 <div className="mdt-menu mdt-font-menu" role="menu" aria-label="Fonts">
                   {backTo("turn")}
-                  <button type="button" role="menuitem" onClick={act(() => onStyle({ ff: "default" }))}><span style={{ fontFamily: "var(--mdt-page)" }}>Inter</span><small className="mdt-font-note">Default</small></button>
+                  <button type="button" role="menuitem" onClick={act(() => onStyle({ ff: "default" }))}><span style={{ fontFamily: "var(--mdt-page)" }}>{PAGE_FONT.label}</span><small className="mdt-font-note">Default</small></button>
                   {fonts.map((font) => <button key={font.id} type="button" role="menuitem" onClick={act(() => onStyle({ ff: font.id }))}><span style={{ fontFamily: font.css }}>{font.label}</span>{typingFont === font.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>)}
                 </div>
               )}

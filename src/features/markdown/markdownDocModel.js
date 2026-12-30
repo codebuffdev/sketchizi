@@ -131,15 +131,18 @@ export const colorValue = (id, part = "text", dark = false) => (isCustomColor(id
  * Inline fonts share the coloured-run span: `<span data-ff="kalam">text</span>`. The ids match the text dock's font list
  * (Kalam, Comic Shanns, JetBrains Mono, Zed Mono) so a page can use the same faces as the canvas.
  */
+/** What a page is written in until the writer picks something else (`--mdt-page` in markdown-tab.css). */
+export const PAGE_FONT = Object.freeze({ id: "default", label: "IBM Plex Mono", css: '"IBM Plex Mono", ui-monospace, monospace' });
 export const MARKDOWN_FONTS = Object.freeze([
   { id: "kalam", label: "Kalam", css: '"Kalam", cursive' },
   { id: "comic-shanns", label: "Comic Shanns", css: '"Comic Shanns", "Comic Sans MS", cursive' },
   { id: "mono", label: "JetBrains Mono", css: '"JetBrains Mono", ui-monospace, monospace' },
-  { id: "plex-mono", label: "IBM Plex Mono", css: '"IBM Plex Mono", ui-monospace, monospace' },
   { id: "zed-mono", label: "Zed Mono", css: '"Zed Mono", ui-monospace, monospace' },
+  { id: "inter", label: "Inter", css: '"Inter Variable", Inter, sans-serif' },
 ]);
 /** No longer offered, but pages written in them stay readable and keep their look. */
 const RETIRED_FONTS = [
+  { id: "plex-mono", css: PAGE_FONT.css }, // the page font itself
   { id: "excalifont", css: '"Excalifont", "Virgil", cursive' },
   { id: "handwritten", css: '"Virgil", "Excalifont", cursive' },
 ];

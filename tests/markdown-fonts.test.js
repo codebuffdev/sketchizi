@@ -1,18 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MARKDOWN_FONTS, colorMarkdown, fontCss, isFontId, parseInlineNodes, stripColorTags, stripFontTags } from "../src/features/markdown/markdownDocModel.js";
+import { MARKDOWN_FONTS, PAGE_FONT, colorMarkdown, fontCss, isFontId, parseInlineNodes, stripColorTags, stripFontTags } from "../src/features/markdown/markdownDocModel.js";
 import { inlineToHtml } from "../src/features/markdown/inlineEditing.js";
 import { DOCK_FONTS } from "../src/features/canvas/richText/textDockModel.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("a Notebook offers the fonts of the text dock, in the same order, and IBM Plex Mono, which it was once written in", () => {
-  const shared = MARKDOWN_FONTS.filter((f) => f.id !== "plex-mono");
+test("a Notebook offers the fonts of the text dock, in the same order, and Inter; IBM Plex Mono is the page itself", () => {
+  const shared = MARKDOWN_FONTS.filter((f) => f.id !== "inter");
   assert.equal(shared.length, MARKDOWN_FONTS.length - 1);
   assert.deepEqual(shared.map((f) => f.label), DOCK_FONTS.map((f) => f.label));
   assert.deepEqual(shared.map((f) => f.label), ["Kalam", "Comic Shanns", "JetBrains Mono", "Zed Mono"]);
   for (const f of shared) assert.equal(f.css, DOCK_FONTS.find((d) => d.label === f.label).css);
+});
+
+test("words set in IBM Plex Mono or Inter keep it, whatever the page is written in", () => {
+  assert.equal(PAGE_FONT.label, "IBM Plex Mono");
+  for (const id of ["plex-mono", "inter"]) {
+    assert.ok(isFontId(id));
+    assert.equal(parseInlineNodes(`<span data-ff="${id}">x</span>`)[0].ff, id);
+  }
 });
 
 test("font ids are validated", () => {

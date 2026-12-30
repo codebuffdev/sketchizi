@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import {
-  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, colorValue, fontCss, isFontId, continueListOnEnter, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
+  STARTER_MARKDOWN, MARKDOWN_COLORS, MARKDOWN_FONTS, PAGE_FONT, colorValue, fontCss, isFontId, continueListOnEnter, extractOutline, inlineToPlainText, markdownFileName, normalizeMarkdownDoc,
   parseInlineNodes, parseMarkdownBlocks, sanitizeUrl, slugify, withMarkdownText,
 } from "./markdownDocModel.js";
 import {
@@ -35,7 +35,7 @@ import OutlineDivider from "./OutlineDivider.jsx";
 import NotebookViewBar from "./NotebookViewBar.jsx";
 import useZoomKeys from "../canvas/useZoomKeys.js";
 import { loadWidePage, saveWidePage } from "./pageWidth.js";
-import "@fontsource-variable/inter/wght.css"; // the letters of a page
+import "@fontsource-variable/inter/wght.css"; // for words set in it
 import "@fontsource-variable/inter/wght-italic.css";
 import NotebookDock from "./NotebookDock.jsx";
 import { Icon, ICONS } from "./markdownIcons.jsx";
@@ -643,7 +643,7 @@ function blocksHtml(blocks, ids, pictures = new Map(), counter = { n: 0 }) {
 export function markdownToHtmlDocument(title, text, baseSize = 17, pictures = new Map()) {
   const ids = new Map(extractOutline(text).map((h) => [h.line, h.id]));
   const body = blocksHtml(parseMarkdownBlocks(text), ids, pictures);
-  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Kalam:wght@400;700&display=swap">\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.65 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1f2328}span[style*='Plex Mono']{font-style:italic}span[style*='Plex Mono'] em,em span[style*='Plex Mono']{font-style:normal}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}.code-title{font:600 .8em ui-monospace,Menlo,Consolas,monospace;color:#57606a;margin:1em 0 -.6em;padding:6px 16px;background:#eef1f4;border-radius:8px 8px 0 0}.code-title+pre{border-top-left-radius:0;border-top-right-radius:0}</style></head><body>\n${body}\n</body></html>\n`;
+  return `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>\n<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400..700;1,400..700&family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400;1,700&family=Kalam:wght@400;700&display=swap">\n<style>body{max-width:760px;margin:40px auto;padding:0 20px;font:${clampFontSize(baseSize, 17)}px/1.65 'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-style:italic;color:#1f2328}em,code,pre,.code-title,span[style*=font-family]{font-style:normal}span[style*=font-family] em,em span[style*=font-family],span[style*='Plex Mono']{font-style:italic}span[style*='Plex Mono'] em,em span[style*='Plex Mono']{font-style:normal}code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}pre{background:#f6f8fa;padding:14px 16px;border-radius:8px;overflow:auto}:not(pre)>code{background:#eff1f3;padding:.1em .35em;border-radius:4px}blockquote{margin:1em 0;padding:.1em 1em;border-left:4px solid #d0d7de;color:#57606a}table{border-collapse:collapse}th,td{border:1px solid #d0d7de;padding:6px 12px}img{max-width:100%}figure.diagram{margin:1.2em 0;text-align:center}figure.diagram img{max-width:100%;height:auto}figcaption{font-size:.8em;color:#57606a}.diagram-missing{color:#57606a}h1,h2{border-bottom:1px solid #eaeef2;padding-bottom:.25em}.code-title{font:600 .8em ui-monospace,Menlo,Consolas,monospace;color:#57606a;margin:1em 0 -.6em;padding:6px 16px;background:#eef1f4;border-radius:8px 8px 0 0}.code-title+pre{border-top-left-radius:0;border-top-right-radius:0}</style></head><body>\n${body}\n</body></html>\n`;
 }
 function downloadText(filename, text, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
@@ -2336,7 +2336,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
             </button>
             {floatFont && (
               <div role="menu" aria-label="Fonts" className={`mdt-float-colors mdt-float-fonts ${fontMenuFit.below ? "is-below" : ""}`} style={{ maxHeight: fontMenuFit.maxHeight }}>
-                <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span style={{ fontFamily: "var(--mdt-page)" }}>Inter</span><small className="mdt-font-note">Default</small></button>
+                <button type="button" role="menuitem" onClick={() => applyColor({ ff: "default" })}><span style={{ fontFamily: "var(--mdt-page)" }}>{PAGE_FONT.label}</span><small className="mdt-font-note">Default</small></button>
                 {MARKDOWN_FONTS.map((f) => (
                   <button key={f.id} type="button" role="menuitem" onClick={() => applyColor({ ff: f.id })}><span style={{ fontFamily: f.css }}>{f.label}</span>{typingFont === f.id && <i className="mdt-font-check" aria-hidden="true">✓</i>}</button>
                 ))}

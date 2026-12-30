@@ -73,7 +73,7 @@ test("IBM Plex Mono ships with the app: italic letters for the words set in it, 
   }
   assert.match(read("src/assets/fonts/ibm-plex-mono/LICENSE.txt"), /SIL Open Font License/);
   assert.match(read("src/main.jsx"), /ibm-plex-mono\/ibm-plex-mono\.css/);
-  assert.match(read("src/features/markdown/markdown-tab.css"), /--mdt-page: "Inter Variable",/); // the page itself
+  assert.match(read("src/features/markdown/markdown-tab.css"), /--mdt-page: "IBM Plex Mono",/); // the page itself
   assert.match(read("src/features/markdown/MarkdownTab.jsx"), /@fontsource-variable\/inter\/wght\.css/);
-  assert.match(read("src/features/markdown/markdownDocModel.js"), /id: "plex-mono", label: "IBM Plex Mono"/);
+  assert.match(read("src/features/markdown/markdownDocModel.js"), /PAGE_FONT = Object\.freeze\(\{ id: "default", label: "IBM Plex Mono"/);
 });
