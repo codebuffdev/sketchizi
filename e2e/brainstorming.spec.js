@@ -385,3 +385,12 @@ test("a board that appears late leaves an open menu alone, and otherwise takes t
   await expect(topic).toBeFocused();
 });
 });
+
+test("the hint of the pen stands clear of its colours and widths", async ({ page }) => {
+  await page.goto("/?editor=1");
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option--thinking").click();
+  await page.getByRole("toolbar", { name: "Drawing tools" }).getByRole("button", { name: "Draw" }).click();
+  const hint = await page.locator(".tb-hint").boundingBox(), options = await page.locator(".tb-sketch-options").boundingBox();
+  expect(hint.y + hint.height).toBeLessThan(options.y);
+});

@@ -485,6 +485,7 @@
   .tb-root .tb-empty .tb-topic { max-width: 620px; margin-bottom: 24px; border-color: var(--ob-edge); box-shadow: none; }
   .tb-root .tb-empty .tb-topic input { height: 40px; font-size: 16px; }
   .tb-root .tb-hint { top: auto; bottom: calc(var(--parts-bottom) + 74px); padding: 13px 18px; border-width: 2px; border-radius: 12px; background: var(--dd-surface); color: var(--ob-ink); font-size: 15px; }
+  .tb-root:has(.tb-sketch-options) .tb-hint { bottom: calc(var(--parts-bottom) + 124px); } /* above the colours and widths */
   .tb-root .tb-toast { bottom: calc(var(--parts-bottom) + 74px); font-size: 14.5px; }
   .tb-root .tb-sketch-options { bottom: calc(var(--parts-bottom) + 72px); }
   .tb-root .tb-status { bottom: 12px; right: 12px; }
