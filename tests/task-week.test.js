@@ -51,10 +51,11 @@ test("tasks saved with the words get the date once, and keep everything else", (
   assert.equal(storage.saved().tasks[0].dueDate, "2027-01-05");
 });
 
-test("a time at the start is the time; elsewhere, or not a time, it is part of the title", () => {
+test("a time at the start or the end is the time; elsewhere, or not a time, it is part of the title", () => {
   assert.deepEqual(parseQuickAdd("14:00 Call Leo p0"), { title: "Call Leo", priority: 0, tag: "", dueDate: "", timeSlot: "14:00" });
   assert.equal(parseQuickAdd("9:30 Swim").timeSlot, "09:30");
-  for (const text of ["Meet at 14:00", "16:9 poster", "25:00 run", "14:00"]) { const got = parseQuickAdd(text); assert.equal(got.title, text); assert.equal("timeSlot" in got, false); }
+  assert.deepEqual([parseQuickAdd("Meet at 14:00").title, parseQuickAdd("Meet at 14:00").timeSlot], ["Meet", "14:00"]);
+  for (const text of ["The 14:00 train", "16:9 poster", "25:00 run", "14:00"]) { const got = parseQuickAdd(text); assert.equal(got.title, text); assert.equal("timeSlot" in got, false); }
   assert.equal(parseQuickAdd("Plan tomorrow", 2, { days: false }).title, "Plan tomorrow");
   assert.equal(createTask({ title: "a", timeSlot: "12:30" }).timeSlot, "12:30");
   for (const timeSlot of ["24:00", "9:30", "noon", 9]) assert.equal(createTask({ title: "a", timeSlot }).timeSlot, null);

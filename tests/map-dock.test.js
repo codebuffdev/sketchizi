@@ -235,8 +235,8 @@ test("auto-peek is wired into MapDock without hijacking Esc/1 while peeking", ()
   assert.match(dock, /if \(!engaged\) return undefined;/);
 });
 
-test("welcome page hides the floating timer dial", () => {
-  assert.match(app, /\{!isWelcomeOrDashboardOpen && <FloatingTimerDial /);
+test("the floating timer dial is for phones only, and not on the welcome page", () => {
+  assert.match(app, /\{!oneBar && !isWelcomeOrDashboardOpen && <FloatingTimerDial /);
 });
 
 import { swallowIfWelcomeSurfaceOpen } from "../src/features/canvas/welcomeSurfaceGuard.js";

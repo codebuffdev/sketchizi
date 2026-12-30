@@ -17,13 +17,15 @@ import { fitToContent } from "../../features/canvas/mapRadar.js";
 import SavePanel from "./SavePanel.jsx";
 import AppMenu from "./AppMenu.jsx";
 import { BarIcon, PanelRow } from "./barParts.jsx";
+import TimerPill from "../../features/tasks/TimerPill.jsx";
+import { BrowserTitle } from "../../features/tasks/TimerClock.jsx";
+import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { useOneBar } from "../../features/hud/useOneBar.js";
 import HamburgerAppearanceBlock from "../../features/navigation/HamburgerAppearanceBlock.jsx";
 import CanvasZoomControl from "./CanvasZoomControl.jsx";
 import AuthenticationControl from "../../features/auth/AuthenticationControl.jsx";
 import WorkspaceQuickPopover from "./WorkspaceQuickPopover.jsx";
 import PostgresWorkspaceDashboard from "../../features/workspace/PostgresWorkspaceDashboard.jsx";
-import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
 import { getCommandPaletteShortcut } from "../../features/commands/platformShortcut.js";
 import { applyTitleBarColor } from "../../features/navigation/titleBarColors.js";
 import { BROWSER_DRAFT_LABEL, BROWSER_FILE_LABEL } from "../../features/workspace/tabCloudState.js";
@@ -212,6 +214,7 @@ export default function DesktopAppHeader({
   activeCloudProjectId = "",
   activeCloudDiagramId = "",
   onBeforeOpenPanel,
+  onOpenTask,
   startCollaboration,
   collaborationActive,
   sessionSlotRef,
@@ -547,7 +550,6 @@ export default function DesktopAppHeader({
   }, [aiAskOpen]);
 
   useEffect(() => {
-    document.title = getCanvasBrowserTitle(activeCanvasTabName);
     setSaveDetailsOpen(false);
   }, [activeCanvasTabName]);
 
@@ -857,6 +859,7 @@ export default function DesktopAppHeader({
   if (!oneBar) {
     const drawing = canvasApi && !isPageTab;
     return <>
+      <BrowserTitle title={getCanvasBrowserTitle(activeCanvasTabName)} />
       <PhoneBar key={activeCanvasId} name={activeCanvasTabName} note={saveNote} tabs={canvasTabs} activeId={activeCanvasId} onSelect={onSelectCanvasTab} onCloseTab={closeTab}
         onHome={() => onPhoneHome?.("home")} onChoose={onPhoneCreate} onBeforeOpen={onBeforeOpenPanel} aiOpen={aiAskOpen} onAi={() => { onBeforeOpenPanel?.(); onToggleAiAsk?.(); }}
         details={{ status: saveSentence, places: savePlaces, onRename: activeIsTodoTab ? null : (next) => onRenameDocument?.(next), pin: savePin,
@@ -880,6 +883,7 @@ export default function DesktopAppHeader({
 
   return (
     <>
+      <BrowserTitle title={getCanvasBrowserTitle(activeCanvasTabName)} />
       {oneBar ? (
         <AppMenu onOpen={() => { setOpenMenu(null); setIsWorkspacePopoverOpen(false); onBeforeOpenPanel?.(); }} run={runCommand} onOpenDev={onOpenByodbModal} devOn={isCustomPostgres} clearApi={canEditCanvas && !isPageTab ? canvasApi : null} />
       ) : (<button
@@ -1248,6 +1252,7 @@ export default function DesktopAppHeader({
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {oneBar && <>
           {offline && saveTone !== "bad" && <span className="ob-offline" role="status"><i className="ob-dot" aria-hidden="true" />Offline, still saved</span>}
+          <TimerPill onOpenTask={onOpenTask} />
           <button type="button" className="ob-button ob-icon" onClick={() => { setOpenMenu(null); openCommandPalette?.(); }} aria-label="Search commands" title={`Search everything (${paletteShortcut.label})`}><BarIcon name="search" /></button>
           {collaborationCreationState !== "idle" && <div className="ob-collab-note">{collaborationStatusNote}</div>}
         </>}

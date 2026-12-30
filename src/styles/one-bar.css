@@ -78,6 +78,32 @@
 .app .ob-share-panel .canvas-tabs-active-menu-format { flex: none; height: 32px; min-height: 0; margin: 0; padding: 0 8px; border: 1px solid var(--ob-line); border-radius: 8px; background: transparent; color: var(--ob-soft); font-size: 13px; font-weight: 600; cursor: pointer; }
 .app .ob-share-panel .canvas-tabs-active-menu-format:hover { background: var(--ob-hover); color: var(--ob-ink); }
 
+/* the timer */
+.app .ob-timer.ob-timer { gap: 8px; padding: 0 11px 0 8px; border: 1px solid var(--ob-line); }
+.ob-timer b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ob-timer > span { max-width: 150px; overflow: hidden; color: var(--ob-soft); font-weight: 400; text-overflow: ellipsis; }
+.ob-timer-ring circle { stroke: var(--ob-edge); }
+.ob-timer-ring circle + circle { stroke: var(--ob-mark); }
+.is-break .ob-timer-ring circle + circle { stroke: var(--ob-ok); }
+.app .is-ended .ob-timer.ob-timer { border-color: transparent; background: var(--ob-gold); color: var(--ob-gold-ink); }
+.is-ended .ob-timer-ring circle + circle { stroke: currentColor; }
+.ob-panel.ob-timer-panel { top: calc(100% + var(--wco-inset, 6px) + 6px); right: 0; width: 336px; padding: 18px; overflow: visible; }
+.ob-timer-panel h3 { font-size: 16px; font-weight: 600; }
+.app .ob-timer-panel .ob-timer-task { display: block; max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; box-shadow: none; color: var(--ob-ink); font-size: 16px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.app .ob-timer-panel .ob-timer-task.is-next { color: var(--ob-soft); font-size: 14.5px; font-weight: 400; }
+.app .ob-timer-panel .ob-timer-task:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ob-timer-clock { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 12px; font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ob-timer-clock small { letter-spacing: 0; }
+.ob-timer-rounds { display: flex; align-items: center; gap: 6px; margin: 14px 0 16px; color: var(--ob-soft); font-size: 13.5px; }
+.ob-timer-rounds i { width: 26px; height: 5px; border-radius: 3px; background: var(--ob-on); }
+.ob-timer-rounds i.is-full { background: var(--ob-mark); }
+.ob-timer-rounds span { margin-left: auto; }
+.ob-timer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.app .ob-timer-actions button { flex: 1 1 auto; height: 38px; padding: 0 10px; }
+.ob-timer-foot { margin: 14px -8px -8px; padding-top: 10px; border-top: 1px solid var(--ob-line); }
+.app .ob-timer-ask { height: 30px; margin: 4px 0 0; padding: 0 9px; border: 0; border-radius: 7px; background: none; color: var(--ob-soft); font-size: 13.5px; cursor: pointer; }
+.app .ob-timer-ask:hover { background: var(--ob-hover); color: var(--ob-ink); }
+
 /* the save state */
 .ob-save-head { padding-bottom: 12px; }
 .ob-save-line { padding-top: 4px; color: var(--ob-soft); font-size: 14.5px; }
@@ -165,7 +191,7 @@
 
   /* narrower: the words that the icon already says go first */
   @media (max-width: 1000px) {
-    html:root body .app.canvas-first-header .desktop-app-ai-trigger .ob-label, .ob-share > span { display: none; }
+    .app .ob-timer > span, html:root body .app.canvas-first-header .desktop-app-ai-trigger .ob-label, .ob-share > span { display: none; }
     html:root body .app.canvas-first-header .desktop-app-top-controls.desktop-app-top-controls .desktop-app-ai-trigger, .app .ob-share.ob-share { width: var(--wco-btn); padding: 0; }
   }
 

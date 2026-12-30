@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Check, ChevronDown, CircleDot, Flame, Infinity as InfinityIcon, Lock } from "./icons.jsx";
-import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, PRIORITIES, clampPomodoroMinutes, formatDue } from "./taskModel.js";
+import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, PRIORITIES, clampPomodoroMinutes, formatDay } from "./taskModel.js";
 
 /** Lets portaled overlays pick up the light/dark theme of the Task Manager that opened them. */
 export const TaskThemeContext = createContext(false);
@@ -19,12 +19,12 @@ export function PortalLayer({ children }) {
 /** One distinct colour AND symbol per level, so priority never relies on colour alone. */
 const PRIORITY_ICONS = [Flame, ArrowUp, CircleDot, ArrowDown];
 
-export function PriorityBadge({ priority, showName = false }) {
+export function PriorityBadge({ priority, showName = false, plain = false }) {
   const level = PRIORITIES[priority] || PRIORITIES[2];
   const Icon = PRIORITY_ICONS[level.value];
   return (
     <span className={`tm-pri tm-pri-${level.value}`} title={`${level.label} · ${level.name}`}>
-      <Icon size={11} strokeWidth={2.4} />{showName ? `${level.label} · ${level.name}` : level.label}
+      <Icon size={11} strokeWidth={2.4} />{plain ? level.name : showName ? `${level.label} · ${level.name}` : level.label}
     </span>
   );
 }
@@ -128,7 +128,7 @@ export function CanvasPill({ link, onOpen }) {
 
 export function DueLabel({ dueDate }) {
   if (!dueDate) return null;
-  const label = formatDue(dueDate);
+  const label = formatDay(dueDate);
   return <span className={`tm-due${label === "Today" ? " is-today" : ""}`}>{label}</span>;
 }
 
@@ -136,11 +136,11 @@ export function DueLabel({ dueDate }) {
  * `locked` (the task is blocked) keeps the button clickable on purpose: the click is what raises the
  * "Blocked by: …" toast, so it uses aria-disabled rather than the disabled attribute.
  */
-export function CheckCircle({ done, onToggle, label, locked = false, lockedHint = "" }) {
+export function CheckCircle({ done, onToggle, label, locked = false, lockedHint = "", hint = "" }) {
   const isLocked = locked && !done;
   return (
     <button type="button" className={`tm-check${done ? " is-done" : ""}${isLocked ? " is-locked" : ""}`} role="checkbox" aria-checked={done}
-      aria-disabled={isLocked || undefined} aria-label={isLocked && lockedHint ? `${label} (${lockedHint})` : label} title={isLocked ? lockedHint : undefined}
+      aria-disabled={isLocked || undefined} aria-label={isLocked && lockedHint ? `${label} (${lockedHint})` : label} title={isLocked ? lockedHint : hint || undefined}
       onClick={(e) => { e.stopPropagation(); onToggle(); }} onPointerDown={(e) => e.stopPropagation()}>
       {done && <Check size={11} strokeWidth={3.2} />}
     </button>

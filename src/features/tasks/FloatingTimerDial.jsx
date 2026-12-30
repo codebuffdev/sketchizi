@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, Minus, Pause, Play, X } from "./icons.jsx";
-import { formatClock } from "./taskModel.js";
-import { timerDisplayMs, timerElapsed, timerProgress } from "./taskTimer.js";
+import { isResting, timerProgress } from "./taskTimer.js";
+import { timerWords } from "./timerWords.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 
 const DIAL = 88;
@@ -46,11 +46,12 @@ function readPos() {
 }
 
 /** Ring + MM:SS + task title with a play/pause glyph. */
-function DialFace({ size, task, timer, now, onToggle }) {
+function DialFace({ size, title, timer, now, onToggle }) {
+  const words = timerWords(timer, now), working = timer.running && timer.phase === "focus";
   const stroke = Math.max(4, Math.round(size * 0.05));
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const progress = timerProgress(timer, now);
+  const progress = timer.phase === "over" || timer.phase === "back" ? 1 : timerProgress(timer, now);
   return (
     <div className={`tm-dialface${timer.running ? " is-running" : ""}`} style={{ width: size, height: size, "--d": `${size}px` }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
@@ -59,11 +60,11 @@ function DialFace({ size, task, timer, now, onToggle }) {
           strokeDasharray={c} strokeDashoffset={c * (1 - progress)} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>
       <div className="tm-dialface-body">
-        <span className="tm-dial-time">{formatClock(timerDisplayMs(timer, now))}</span>
+        <span className="tm-dial-time">{timer.phase === "over" || timer.phase === "back" ? "00:00" : words.clock}</span>
         <button type="button" className="tm-dial-title" onClick={(e) => { e.stopPropagation(); onToggle(); }} onPointerDown={(e) => e.stopPropagation()}
-          aria-label={`${timer.running ? "Pause" : "Start"} timer for ${task.title}`}>
-          {timer.running ? <Pause size={7} strokeWidth={2.6} fill="currentColor" /> : <Play size={7} strokeWidth={2.6} fill="currentColor" />}
-          <span>{task.title}</span>
+          aria-label={timer.phase === "focus" ? `${timer.running ? "Pause" : "Start"} timer for ${title}` : words.next}>
+          {working ? <Pause size={7} strokeWidth={2.6} fill="currentColor" /> : <Play size={7} strokeWidth={2.6} fill="currentColor" />}
+          <span>{title}</span>
         </button>
       </div>
     </div>
@@ -71,14 +72,16 @@ function DialFace({ size, task, timer, now, onToggle }) {
 }
 
 /**
- * Draggable circular timer that stays on screen across every tab. Hover (or tap on touch) opens a details card with the
+ * The timer on a phone (elsewhere it is in the top bar, TimerPill.jsx): a draggable circle that stays across every tab. Hover (or tap on touch) opens a details card with the
  * full task name (click it to jump to the task in the Todo tab), the timer state, Pause/Resume, Done (complete + log),
  * Minimize (keeps running) and Close (pauses and hides the dial until the timer starts again).
  */
 export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = null }) {
   const timer = useTaskStore((s) => s.timer);
   const task = useTaskStore((s) => s.tasks.find((t) => t.id === s.timer.taskId) || null);
-  const now = useNow(Boolean(task), 250);
+  const resting = isResting(timer), ended = timer.phase === "over" || timer.phase === "back";
+  const title = timer.phase === "focus" ? task?.title : timerWords(timer, 0).state;
+  const now = useNow(Boolean(task) || resting, 250);
   const [pos, setPos] = useState(() => (typeof window === "undefined" ? { x: 0, y: 0 } : readPos()));
   const [dragging, setDragging] = useState(false);
   const [touchOpen, setTouchOpen] = useState(false);
@@ -91,14 +94,6 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   const drag = useRef(null);
   const touchTimer = useRef(null);
 
-  // Finishes a Pomodoro when its time is up, even while the user is on another tab.
-  useEffect(() => {
-    if (!timer.running) return undefined;
-    taskActions.tick();
-    const id = setInterval(() => taskActions.tick(), 500);
-    return () => clearInterval(id);
-  }, [timer.running, timer.taskId, timer.mode]);
-
   useEffect(() => {
     const onResize = () => { setPos((p) => clampPos(p.x, p.y)); setChipPos((p) => clampChip(p.x, p.y)); };
     window.addEventListener("resize", onResize);
@@ -108,6 +103,7 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   // A different task taking over the timer, or the timer starting again, brings the full dial back.
   // (A different task is never "dismissed", so it shows by itself; only a restart of the dismissed task clears it.)
   useEffect(() => { setMinimized(false); }, [timer.taskId]);
+  useEffect(() => { if (ended) setMinimized(false); }, [ended]);
   useEffect(() => {
     if (!timer.running) return;
     writeDismissed("");
@@ -119,6 +115,7 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+  const go = () => (timer.phase === "over" ? taskActions.startBreak() : taskActions.toggleTimer(timer.taskId));
   const closed = Boolean(task) && dismissedId === task.id && !timer.running;
 
   const onPointerDown = (event) => {
@@ -147,8 +144,8 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
       setTouchOpen(true);
       clearTimeout(touchTimer.current);
       touchTimer.current = setTimeout(() => setTouchOpen(false), 5000);
-    } else if (task) {
-      taskActions.toggleTimer(task.id);
+    } else if (task && !ended) {
+      go();
     }
   };
 
@@ -177,18 +174,18 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
   // A drag must not count as the click that restores the dial.
   const onChipClick = () => { if (chipMoved.current) { chipMoved.current = false; return; } setMinimized(false); };
 
-  if (!task || closed) return null;
+  if (!(task || resting) || closed) return null;
 
   // Minimized: a draggable capsule. The tick interval above keeps running, so the countdown is unaffected.
   if (minimized) {
-    const clock = formatClock(timerDisplayMs(timer, now));
+    const { clock } = timerWords(timer, now);
     return (
       <button type="button"
         className={`tm-theme tm-dial-chip${isDarkTheme ? " is-dark" : ""}${timer.running ? " is-running" : ""}${chipDragging ? " is-dragging" : ""}`}
         style={{ left: chipPos.x, top: chipPos.y, width: CHIP_W, height: CHIP_H }}
         onPointerDown={onChipPointerDown} onPointerMove={onChipPointerMove} onPointerUp={onChipPointerUp} onPointerCancel={onChipPointerUp} onClick={onChipClick}
-        aria-label={`Restore focus timer: ${task.title}, ${clock} ${timer.running ? "running" : "paused"}`}
-        title={`${task.title} — click to restore, drag to move`}>
+        aria-label={`Restore focus timer: ${title}, ${clock} ${timer.running ? "running" : "paused"}`}
+        title={`${title} — click to restore, drag to move`}>
         <svg className="tm-dial-chip-ring" width={CHIP_W} height={CHIP_H} viewBox={`0 0 ${CHIP_W} ${CHIP_H}`} aria-hidden="true">
           <path className="tm-ring-track" d={CHIP_PATH} fill="none" strokeWidth="2" pathLength="100" />
           <path className="tm-ring-fill" d={CHIP_PATH} fill="none" strokeWidth="2" strokeLinecap="round" pathLength="100"
@@ -200,51 +197,49 @@ export default function FloatingTimerDial({ isDarkTheme = false, onOpenTask = nu
     );
   }
 
-  const elapsed = timerElapsed(timer, now);
-  const statusLabel = timer.running ? "Focusing" : elapsed > 0 ? "Paused" : "Ready";
-  const toggleLabel = timer.running ? "Pause" : elapsed > 0 ? "Resume" : "Start";
+  const { state: statusLabel, next: toggleLabel } = timerWords(timer, now);
   const viewportW = typeof window === "undefined" ? 1024 : window.innerWidth;
   const placement = pos.y >= CARD_FLIP_H + EDGE ? "above" : "below";
   // Centre the card on the dial, then keep it inside the viewport; the caret keeps pointing at the dial.
   const cardLeft = Math.min(Math.max(EDGE - pos.x, (DIAL - CARD_W) / 2), viewportW - EDGE - CARD_W - pos.x);
-  const closeTimer = () => { taskActions.pauseTimer(); writeDismissed(task.id); setDismissedId(task.id); };
+  const closeTimer = () => { if (timer.phase !== "focus") { taskActions.stopTimer(); return; } taskActions.pauseTimer(); writeDismissed(task.id); setDismissedId(task.id); };
 
   return (
     <div
-      className={`tm-dial tm-theme${isDarkTheme ? " is-dark" : ""}${dragging ? " is-dragging" : ""}${touchOpen ? " is-touch-open" : ""}`}
+      className={`tm-dial tm-theme${isDarkTheme ? " is-dark" : ""}${dragging ? " is-dragging" : ""}${touchOpen || ended ? " is-touch-open" : ""}`}
       style={{ left: pos.x, top: pos.y, width: DIAL, height: DIAL }}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-      role="group" aria-label={`Focus timer: ${task.title}`}
+      role="group" aria-label={`Focus timer: ${title}`}
     >
-      <DialFace size={DIAL} task={task} timer={timer} now={now} onToggle={() => taskActions.toggleTimer(task.id)} />
+      <DialFace size={DIAL} title={title} timer={timer} now={now} onToggle={() => (task || timer.phase === "over") && go()} />
       <div className={`tm-dialcard is-${placement}`} style={{ left: cardLeft, width: CARD_W, "--caret-x": `${DIAL / 2 - cardLeft}px` }}
         onPointerDown={(e) => e.stopPropagation()} role="group" aria-label="Focus timer details">
         <div className="tm-dialcard-head">
           <span className={`tm-dialcard-status${timer.running ? " is-running" : ""}`}>
-            <i aria-hidden="true" />{statusLabel}<em>{timer.mode}</em>
+            <i aria-hidden="true" />{statusLabel}{timer.phase === "focus" && <em>{timer.mode}</em>}
           </span>
           <button type="button" className="tm-dialcard-close" onClick={closeTimer}
-            aria-label="Close timer (pauses it)" title="Close — pauses the timer">
+            aria-label={timer.phase === "focus" ? "Close timer (pauses it)" : "Stop the timer"}>
             <X size={13} strokeWidth={2.6} />
           </button>
         </div>
-        <button type="button" className="tm-dialcard-title" onClick={() => onOpenTask?.(task.id)}
+        {task && <button type="button" className="tm-dialcard-title" onClick={() => onOpenTask?.(task.id)}
           aria-label={`Open task: ${task.title}`} title="Open this task in the Todo tab">
           <span>{task.title}</span><ArrowUpRight size={13} strokeWidth={2.4} />
-        </button>
+        </button>}
         <div className="tm-dialcard-actions">
-          <button type="button" className="tm-dialcard-btn is-primary" onClick={() => taskActions.toggleTimer(task.id)}>
-            {timer.running ? <Pause size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={11} strokeWidth={2.6} fill="currentColor" />}
+          {(task || timer.phase === "over") && <button type="button" className="tm-dialcard-btn is-primary" onClick={go}>
+            {timer.phase !== "focus" ? null : timer.running ? <Pause size={11} strokeWidth={2.6} fill="currentColor" /> : <Play size={11} strokeWidth={2.6} fill="currentColor" />}
             {toggleLabel}
-          </button>
-          <button type="button" className="tm-dialcard-btn is-complete" onClick={() => taskActions.completeActiveTask()}
+          </button>}
+          {task && timer.phase !== "back" && <button type="button" className="tm-dialcard-btn is-complete" onClick={() => taskActions.completeActiveTask()}
             aria-label="Complete task and log session" title="Complete task and log session">
             <Check size={12} strokeWidth={3} />Done
-          </button>
-          <button type="button" className="tm-dialcard-btn is-icon" onClick={() => setMinimized(true)}
+          </button>}
+          {!ended && <button type="button" className="tm-dialcard-btn is-icon" onClick={() => setMinimized(true)}
             aria-label="Minimize timer (keeps running)" title="Minimize — timer keeps running">
             <Minus size={13} strokeWidth={3} />
-          </button>
+          </button>}
         </div>
       </div>
     </div>

@@ -235,13 +235,22 @@ export function normalizeEdges(raw, tasks) {
 
 // ---------------------------------------------------------------- quick add
 
+const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+/** The next day with that name, `YYYY-MM-DD`. On a Friday, "friday" is a week from now: that day has the word "today". */
+function nextWeekday(name, now) {
+  const ahead = (WEEKDAYS.indexOf(name) - new Date(now).getDay() + 7) % 7;
+  return shiftDate(localDateString(now), ahead || 7);
+}
+
 /**
  * Pulls `p0`-`p3`, `#tag`, `today`/`tomorrow` and a time it starts with ("14:00 Call Leo") out of
- * free text. Each kind is consumed at most once (first occurrence); everything else stays in the title.
- * `days: false` leaves today and tomorrow alone, for places that already know the day.
+ * free text. A weekday and a time also count at the end ("Call Leo friday 14:00", "Swim on saturday at 9:00"), and
+ * only there: "Plan the friday party" is a title. Each kind is consumed at most once (first occurrence); everything
+ * else stays in the title.
+ * `days: false` leaves the days alone, for places that already know the day.
  * If nothing is left for a title, the original text is kept as the title.
  */
-export function parseQuickAdd(input, defaultPriority = 2, { days = true } = {}) {
+export function parseQuickAdd(input, defaultPriority = 2, { days = true, now = Date.now() } = {}) {
   const original = normalizeTitle(input);
   let priority = clampPriority(defaultPriority);
   let tag = "";
@@ -249,8 +258,8 @@ export function parseQuickAdd(input, defaultPriority = 2, { days = true } = {}) 
   let hasPriority = false;
   const kept = [];
   const tokens = original.split(" ").filter(Boolean);
-  const start = /^\d:/.test(tokens[0] || "") ? `0${tokens[0]}` : tokens[0];
-  const timeSlot = isClockTime(start) ? start : "";
+  const asTime = (token) => { const time = /^\d:/.test(token || "") ? `0${token}` : token; return isClockTime(time) ? time : ""; };
+  let timeSlot = asTime(tokens[0]);
   for (const token of timeSlot ? tokens.slice(1) : tokens) {
     const pri = /^p([0-3])$/i.exec(token);
     const tg = /^#([\p{L}\p{N}_-]{1,40})$/u.exec(token);
@@ -259,6 +268,13 @@ export function parseQuickAdd(input, defaultPriority = 2, { days = true } = {}) 
     if (tg && !tag) { tag = tg[1]; continue; }
     if (due && !dueDate) { dueDate = due[1].toLowerCase() === "today" ? "Today" : "Tomorrow"; continue; }
     kept.push(token);
+  }
+  for (let last = kept.at(-1); last; last = kept.at(-1)) {
+    const time = !timeSlot && asTime(last), day = days && !dueDate && WEEKDAYS.includes(last.toLowerCase());
+    if (!time && !day) break;
+    if (time) timeSlot = time; else dueDate = nextWeekday(last.toLowerCase(), now);
+    kept.pop();
+    if (kept.length > 1 && kept.at(-1).toLowerCase() === (time ? "at" : "on")) kept.pop();
   }
   const title = kept.join(" ");
   if (!title) return { title: original, priority: clampPriority(defaultPriority), tag: "", dueDate: "" };
@@ -407,6 +423,14 @@ export function formatDue(dueDate, now = Date.now()) {
   if (!m) return dueDate;
   const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** The same, but a day of the coming week goes by its name: "Sat". */
+export function formatDay(dueDate, now = Date.now()) {
+  const today = localDateString(now);
+  if (!isoDate(dueDate) || dueDate <= shiftDate(today, 1) || dueDate > shiftDate(today, 6)) return formatDue(dueDate, now);
+  const [year, month, day] = dueDate.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { weekday: "short" });
 }
 
 export function formatClock(ms) {

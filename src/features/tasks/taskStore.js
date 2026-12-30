@@ -3,7 +3,7 @@ import {
   formatDue, removeTaskAndEdges, tasksFromLegacyTodos,
 } from "./taskModel.js";
 import {
-  IDLE_TIMER, completeActiveTask, normalizeTimer, pauseTimer, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startTimer, tickTimer,
+  completeActiveTask, isTimed, normalizeTimer, pauseTimer, pickTimerLength, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startBreak, startTimer, stopTimer, tickTimer,
 } from "./taskTimer.js";
 import { reconcileTaskState } from "./taskDependencyFlow.js";
 
@@ -56,13 +56,15 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
   let state = { ...hydrate(storage?.getItem?.(TASK_STORAGE_KEY), now()), lastEvent: null, notice: null };
   const listeners = new Set();
   let noticeSeq = 0;
+  let kept = true;   // whether storage holds what is in memory
 
   const persist = () => {
     try {
       const { tasks, edges, timer, prefs, meta } = state;
       storage?.setItem?.(TASK_STORAGE_KEY, JSON.stringify({ version: VERSION, tasks, edges, timer, prefs, meta }));
+      kept = true;
       return true;
-    } catch { return false; /* quota or private mode: stay usable in memory */ }
+    } catch { kept = false; return false; /* quota or private mode: stay usable in memory */ }
   };
   // "Today" is only right on the day it is read, so the date it became is kept at once.
   if (hasDayWords(storage?.getItem?.(TASK_STORAGE_KEY))) persist();
@@ -220,11 +222,14 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     },
     pauseTimer() { update((s) => pauseTimer(s, now())); },
     toggleTimer(id) {
-      if (state.timer.taskId === id && state.timer.running) { update((s) => pauseTimer(s, now())); return { ok: true }; }
+      if (isTimed(state.timer, id)) { update((s) => pauseTimer(s, now())); return { ok: true }; }
       return actions.startTimer(id);
     },
     resetTimer() { update((s) => resetTimer(s)); },
     setPomodoroMinutes(minutes) { update((s) => setPomodoroMinutes(s, minutes, now())); },
+    pickTimerLength(choice) { update((s) => pickTimerLength(s, choice, now())); },
+    stopTimer() { update((s) => stopTimer(s, now())); },
+    startBreak() { update((s) => startBreak(s, now())); },
     setTimerMode(mode) { update((s) => setTimerMode(s, mode, now())); },
     /** The dial's check button. Completing the active task may hand the timer to the task it unlocks. */
     completeActiveTask() {
@@ -243,7 +248,15 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     },
     tick() {
       const result = tickTimer(state, now());
-      if (result.completedPomodoro) commit({ ...result.state, lastEvent: { type: "pomodoro-complete", taskId: state.timer.taskId, at: now() } });
+      if (!result.finished) return;
+      // Another browser tab may have ended it a moment ago: then its list counts, or the work would be logged twice.
+      if (kept && storage) {
+        let there = null;
+        try { there = JSON.parse(storage.getItem(TASK_STORAGE_KEY))?.timer; } catch { /* nothing to read */ }
+        if (there && there.startedAt !== state.timer.startedAt) { actions.rehydrate(); return; }
+      }
+      const task = state.tasks.find((t) => t.id === state.timer.taskId);
+      commit({ ...result.state, lastEvent: { type: result.finished === "focus" ? "pomodoro-complete" : "break-complete", taskId: state.timer.taskId, title: task?.title || "", at: result.endedAt } });
     },
 
     setView(view) { if (TASK_VIEWS.includes(view) && view !== state.prefs.view) update((s) => ({ ...s, prefs: { ...s.prefs, view } })); },

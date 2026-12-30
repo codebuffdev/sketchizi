@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
+import { ArrowRight, ChevronDown, ChevronRight, Lock, Pause, Play } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel, PriorityBadge } from "./TaskParts.jsx";
 import TaskTimerRingButton from "./TaskTimerRingButton.jsx";
 import {
-  GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames,
+  GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
 } from "./taskModel.js";
-import { taskActions } from "./useTaskStore.js";
+import { isTimed } from "./taskTimer.js";
+import { taskActions, useTaskStore } from "./useTaskStore.js";
 
 // ------------------------------------------------------------------- List
 
@@ -13,36 +14,56 @@ function SubtaskCounter({ task, open, onToggle }) {
   if (!task.subtasks.length) return null;
   const done = task.subtasks.filter((s) => s.done).length;
   return (
-    <button type="button" className={`tm-subcount${open ? " is-open" : ""}`} aria-expanded={open} aria-label={`Subtasks ${done} of ${task.subtasks.length}`}
+    <button type="button" className={`tm-subcount${open ? " is-open" : ""}`} aria-expanded={open} aria-label={`Steps ${done} of ${task.subtasks.length}`}
       onClick={(e) => { e.stopPropagation(); onToggle(task.id); }}>
-      {open ? <ChevronDown size={11} strokeWidth={2.4} /> : <ChevronRight size={11} strokeWidth={2.4} />}{done}/{task.subtasks.length}
+      {open ? <ChevronDown size={11} strokeWidth={2.4} /> : <ChevronRight size={11} strokeWidth={2.4} />}{done} of {task.subtasks.length}
     </button>
   );
 }
 
-function TaskRow({ task, blockerMap, focused, expanded, onFocus, onOpen, onToggleExpand, onOpenCanvas }) {
+/** One dot for each Pomodoro done; more than four are a number. */
+function Rounds({ count }) {
+  if (!count) return null;
+  return <span className="tm-rounds" role="img" aria-label={`${count} ${count === 1 ? "Pomodoro" : "Pomodoros"} done`} title={`${count} ${count === 1 ? "Pomodoro" : "Pomodoros"} done`}>{count > 4 ? <><i />{count}</> : Array.from({ length: count }, (_, index) => <i key={index} />)}</span>;
+}
+
+function FocusButton({ task, blockers }) {
+  const running = useTaskStore((s) => isTimed(s.timer, task.id));
+  const blocked = blockers.length > 0;
+  const label = running ? `Pause timer for ${task.title}` : `Start focus timer for ${task.title}${blocked ? ` (Blocked by: ${formatBlockerNames(blockers)})` : ""}`;
+  return (
+    <button type="button" className={`tm-row-focus${running ? " is-running" : ""}`} aria-label={label} aria-disabled={blocked || undefined} title={blocked ? `Waits for: ${formatBlockerNames(blockers)}` : undefined}
+      onClick={(e) => { e.stopPropagation(); taskActions.toggleTimer(task.id); }}>
+      {running ? <Pause size={13} fill="currentColor" /> : blocked ? <Lock size={13} /> : <Play size={13} fill="currentColor" />}<span>{running ? "Pause" : "Focus"}</span>
+    </button>
+  );
+}
+
+function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onOpen, onToggleExpand, onOpenCanvas }) {
   const done = task.status === "DONE";
+  const running = useTaskStore((s) => isTimed(s.timer, task.id));
   const blockers = blockerMap.get(task.id) || NO_BLOCKERS;
+  const { name } = PRIORITIES[task.priority];
   return (
     <li className="tm-row-wrap">
-      <div className={`tm-row${focused ? " is-focused" : ""}${done ? " is-done" : ""}${blockers.length ? " is-blocked" : ""}`} data-task-id={task.id}
+      <div className={`tm-row is-p${task.priority}${focused ? " is-focused" : ""}${running ? " is-running" : ""}${done ? " is-done" : ""}${blockers.length ? " is-blocked" : ""}`} data-task-id={task.id}
         onClick={() => { onFocus(task.id); onOpen(task.id); }}>
         <CheckCircle done={done} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleDone(task.id)}
-          locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} />
-        <span className="tm-row-title" title={task.title}>{task.title}</span>
+          locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} hint={`${name} priority`} />
+        <span className="tm-row-title" title={task.title}>{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</span>
         {blockers.length > 0 && <BlockedPill blockers={blockers} />}
         <SubtaskCounter task={task} open={expanded} onToggle={onToggleExpand} />
         {task.tag && <span className="tm-tag">#{task.tag}</span>}
         <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
-        <PriorityBadge priority={task.priority} />
-        <DueLabel dueDate={task.dueDate} />
-        <TaskTimerRingButton task={task} />
+        <Rounds count={task.pomodorosCompleted} />
+        {(task.timeSlot || (task.dueDate && group !== "today")) && <span className="tm-row-when">{group !== "today" && <DueLabel dueDate={task.dueDate} />}{task.timeSlot}</span>}
+        {!done && <FocusButton task={task} blockers={blockers} />}
       </div>
       {expanded && task.subtasks.length > 0 && (
         <ul className="tm-subtasks">
           {task.subtasks.map((sub) => (
             <li key={sub.id}>
-              <CheckCircle done={sub.done} label={`Mark subtask ${sub.title} ${sub.done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleSubtask(task.id, sub.id)} />
+              <CheckCircle done={sub.done} label={`Mark step ${sub.title} ${sub.done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleSubtask(task.id, sub.id)} />
               <span className={sub.done ? "is-done" : ""}>{sub.title}</span>
             </li>
           ))}
@@ -52,30 +73,31 @@ function TaskRow({ task, blockerMap, focused, expanded, onFocus, onOpen, onToggl
   );
 }
 
-export function ListView({ tasks, blockerMap, focusId, expandedIds, completedOpen, onToggleCompleted, onFocus, onOpen, onToggleExpand, onOpenCanvas, emptyMessage }) {
-  const active = tasks.filter((t) => t.status !== "DONE");
+export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, completedOpen, onToggleCompleted, onFocus, onOpen, onToggleExpand, onOpenCanvas, emptyMessage }) {
   const completed = tasks.filter((t) => t.status === "DONE");
-  const rowProps = { blockerMap, onFocus, onOpen, onToggleExpand, onOpenCanvas };
+  const row = (task, group) => <TaskRow key={task.id} task={task} group={group} blockerMap={blockerMap} focused={focusId === task.id} expanded={expandedIds.has(task.id)}
+    onFocus={onFocus} onOpen={onOpen} onToggleExpand={onToggleExpand} onOpenCanvas={onOpenCanvas} />;
   return (
     <div className="tm-list">
-      {active.length ? (
-        <ul>{active.map((t) => <TaskRow key={t.id} task={t} focused={focusId === t.id} expanded={expandedIds.has(t.id)} {...rowProps} />)}</ul>
-      ) : (
-        <div className="tm-empty" role="status"><strong>{emptyMessage.title}</strong><span>{emptyMessage.body}</span></div>
+      {groups.map((group) => (
+        <section key={group.id} className={`tm-group is-${group.id}`} aria-label={group.name}>
+          <h2>{group.name}<em>{group.tasks.length}</em>
+            {group.id === "late" && <button type="button" onClick={() => taskActions.moveToDate(group.tasks.map((t) => t.id), localDateString())}>Move to today</button>}</h2>
+          <ul>{group.tasks.map((task) => row(task, group.id))}</ul>
+        </section>
+      ))}
+      {!groups.length && <div className="tm-empty" role="status"><strong>{emptyMessage.title}</strong><span>{emptyMessage.body}</span></div>}
+      {completed.length > 0 && (
+        <section className="tm-completed">
+          <div className="tm-completed-head">
+            <button type="button" className="tm-completed-toggle" aria-expanded={completedOpen} onClick={onToggleCompleted}>
+              {completedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}<strong>Done</strong><em>{completed.length}</em>
+            </button>
+            {completedOpen && <button type="button" className="tm-link-btn" title="Delete every finished task" onClick={() => taskActions.clearCompleted()}>Clear</button>}
+          </div>
+          {completedOpen && <ul>{completed.map((task) => row(task, ""))}</ul>}
+        </section>
       )}
-      <section className="tm-completed">
-        <button type="button" className="tm-completed-toggle" aria-expanded={completedOpen} onClick={onToggleCompleted}>
-          {completedOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          <strong>Completed</strong><em className="tm-count-badge">{completed.length}</em>
-          {completedOpen && completed.length > 0 && (
-            <span role="button" tabIndex={0} className="tm-link-btn" onClick={(e) => { e.stopPropagation(); taskActions.clearCompleted(); }}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); taskActions.clearCompleted(); } }}>Clear</span>
-          )}
-        </button>
-        {completedOpen && (completed.length
-          ? <ul>{completed.map((t) => <TaskRow key={t.id} task={t} focused={focusId === t.id} expanded={expandedIds.has(t.id)} {...rowProps} />)}</ul>
-          : <div className="tm-empty is-small">Completed tasks will appear here</div>)}
-      </section>
     </div>
   );
 }

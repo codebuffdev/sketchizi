@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "./icons.jsx";
 import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, clampPomodoroMinutes } from "./taskModel.js";
+import { taskActions } from "./useTaskStore.js";
 
 /** Closes `open` popovers on an outside press. Capture phase so it also beats stopPropagation in the host. */
 function useAway(ref, open, close) {
@@ -65,54 +66,28 @@ export function PropPopover({ caption, value, options, onPick, trigger, align = 
   );
 }
 
-/** 15m / 25m / 45m / 60m. Custom lengths are typed straight into the readout, so there is no number box here. */
-export function DurationPresets({ minutes, onChange, disabled = false }) {
+/** How long to work: 15, 25, 45 or 60 minutes, another number, or a stopwatch that counts up. */
+export function TimerLength({ timer, disabled = false }) {
+  const pomodoro = timer.mode === "Pomodoro", minutes = timer.pomodoroMinutes;
+  const other = pomodoro && !POMODORO_PRESETS.includes(minutes) ? String(minutes) : "";
+  const [draft, setDraft] = useState(other);
+  useEffect(() => setDraft(other), [other]);
+  const commit = () => {
+    if (/^\d+$/.test(draft) && draft !== other) taskActions.pickTimerLength(clampPomodoroMinutes(draft));
+    setDraft(other);
+  };
   return (
-    <div className="tm-presets" role="group" aria-label="Pomodoro length" title={disabled ? "The timer is busy on another task" : undefined}>
-      {POMODORO_PRESETS.map((m) => (
-        <button key={m} type="button" className={m === minutes ? "is-active" : ""} aria-pressed={m === minutes} disabled={disabled} onClick={() => onChange(m)}>{m}m</button>
+    <div className="tm-length" role="group" aria-label="Timer length" title={disabled ? "The timer is busy on another task" : undefined}>
+      {POMODORO_PRESETS.map((length) => (
+        <button key={length} type="button" aria-label={`${length} minutes`} aria-pressed={pomodoro && length === minutes} disabled={disabled} onClick={() => taskActions.pickTimerLength(length)}>{length}</button>
       ))}
+      <input className={other ? "is-on" : ""} inputMode="numeric" maxLength={3} placeholder="Other" value={draft} disabled={disabled}
+        aria-label={`Other number of minutes, ${MIN_POMODORO_MINUTES} to ${MAX_POMODORO_MINUTES}`}
+        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))} onBlur={commit}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape" && draft !== other) { e.stopPropagation(); setDraft(other); } }} />
+      <button type="button" aria-pressed={!pomodoro} disabled={disabled} onClick={() => taskActions.pickTimerLength("Stopwatch")}>Stopwatch</button>
     </div>
   );
-}
-
-/**
- * The big `25:00` digits. While `editable` (Pomodoro, idle, timer not busy elsewhere) a click turns them into a
- * compact minutes field: Enter or blur applies, Escape cancels, anything that is not whole minutes reverts.
- */
-export function EditableReadout({ shown, minutes, editable, onCommit }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(String(minutes));
-  const settled = useRef(false);
-
-  useEffect(() => { if (!editable) setEditing(false); }, [editable]);
-
-  const begin = () => { settled.current = false; setDraft(String(minutes)); setEditing(true); };
-  const finish = (apply) => {
-    if (settled.current) return;
-    settled.current = true;
-    setEditing(false);
-    if (apply && /^\d+$/.test(draft.trim())) {
-      const next = clampPomodoroMinutes(draft);
-      if (next !== minutes) onCommit(next);
-    }
-  };
-
-  if (editing) {
-    return (
-      <span className="tm-readout is-editing">
-        <input autoFocus inputMode="numeric" value={draft} maxLength={3} aria-label={`Pomodoro minutes, ${MIN_POMODORO_MINUTES} to ${MAX_POMODORO_MINUTES}`}
-          onFocus={(e) => e.currentTarget.select()} onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))} onBlur={() => finish(true)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") { e.preventDefault(); finish(true); }
-            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
-          }} />
-        <small>min</small>
-      </span>
-    );
-  }
-  if (!editable) return <span className="tm-readout" aria-live="off">{shown}</span>;
-  return <button type="button" className="tm-readout is-editable" title="Click to set minutes" aria-label={`${shown}. Edit Pomodoro minutes`} onClick={begin}>{shown}</button>;
 }
 
 /** `+ Link blocker` and its menu of eligible upstream tasks (the caller has already removed self, linked and circular ones). */
@@ -125,10 +100,10 @@ export function LinkBlockerMenu({ candidates, onLink }) {
     <div className="tm-link" ref={root}>
       <button type="button" className="tm-link-btn-inline" aria-haspopup="listbox" aria-expanded={open}
         onClick={() => setOpen((o) => !o)} onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); } }}>
-        <Plus size={12} strokeWidth={2.4} /> Link blocker
+        <Plus size={12} strokeWidth={2.4} /> Add a task
       </button>
       {open && (
-        <ul className="tm-link-menu" role="listbox" aria-label="Tasks that can block this one"
+        <ul className="tm-link-menu" role="listbox" aria-label="Tasks this one can wait for"
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } }}>
           {candidates.length === 0 && <li className="tm-link-empty" role="presentation">No tasks can be linked</li>}
           {candidates.map((t) => (

@@ -22,6 +22,25 @@ export function inDayOrder(tasks) {
 export const isLate = (task, now = Date.now()) => task.status !== "DONE" && isoDate(task.dueDate) !== "" && task.dueDate < localDateString(now);
 
 /**
+ * The open tasks of the List: what is late (oldest first), today, the days after (soonest first) and any day.
+ * Groups without tasks are left out.
+ */
+export function groupByDay(tasks, now = Date.now()) {
+  const today = localDateString(now);
+  const dated = { late: [], today: [], next: [], any: [] };
+  for (const task of tasks) {
+    if (task.status === "DONE") continue;
+    const date = isoDate(task.dueDate);
+    dated[!date ? "any" : date < today ? "late" : date === today ? "today" : "next"].push(task);
+  }
+  const byDate = (list) => inDayOrder(list).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return [
+    { id: "late", name: "Late", tasks: byDate(dated.late) }, { id: "today", name: "Today", tasks: inDayOrder(dated.today) },
+    { id: "next", name: "Next days", tasks: byDate(dated.next) }, { id: "any", name: "Any day", tasks: inDayOrder(dated.any) },
+  ].filter((group) => group.tasks.length);
+}
+
+/**
  * @param {object[]} tasks
  * @param {string} start the Monday, `YYYY-MM-DD`
  * @param {Set<string>} keep ids of undated tasks to show although they are done (just ticked off here)

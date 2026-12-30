@@ -23,6 +23,7 @@ export default function TaskNoticeHost({ isDarkTheme = false }) {
   if (!notice) return null;
   const run = (action) => {
     taskActions.dismissNotice(notice.id);
+    if (action?.rest) taskActions.startBreak();
     if (action?.dates) taskActions.restoreDates(action.dates);
     if (action?.taskId) taskActions.startTimer(action.taskId);   // still guarded: never starts a blocked task
   };

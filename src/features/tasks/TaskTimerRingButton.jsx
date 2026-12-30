@@ -1,7 +1,7 @@
 import React from "react";
 import { Lock, Pause, Play } from "./icons.jsx";
 import { formatBlockerNames, formatMinutes } from "./taskModel.js";
-import { timerProgress } from "./taskTimer.js";
+import { isTimed, timerProgress } from "./taskTimer.js";
 import { taskActions, useBlockers, useNow, useTaskStore } from "./useTaskStore.js";
 
 const SIZE = 24;
@@ -16,9 +16,9 @@ const CIRC = 2 * Math.PI * RADIUS;
 export default function TaskTimerRingButton({ task, showMinutes = true }) {
   const timer = useTaskStore((s) => s.timer);
   const active = timer.taskId === task.id;
-  const running = active && timer.running;
+  const running = isTimed(timer, task.id);
   const now = useNow(running);
-  const progress = active ? timerProgress(timer, now) : 0;
+  const progress = active && timer.phase === "focus" ? timerProgress(timer, now) : 0;
   const done = task.status === "DONE";
   const blockers = useBlockers(task.id);
   const blocked = blockers.length > 0 && !running;
@@ -43,7 +43,7 @@ export default function TaskTimerRingButton({ task, showMinutes = true }) {
         </svg>
         <span className="tm-ring-icon">{running ? <Pause size={10} strokeWidth={2.4} fill="currentColor" /> : blocked ? <Lock size={10} strokeWidth={2.4} /> : <Play size={10} strokeWidth={2.4} fill="currentColor" />}</span>
       </span>
-      {showMinutes && <span className="tm-ring-minutes">{formatMinutes(task.focusMinutes)}</span>}
+      {showMinutes && task.focusMinutes > 0 && <span className="tm-ring-minutes">{formatMinutes(task.focusMinutes)}</span>}
     </button>
   );
 }

@@ -89,10 +89,10 @@ test("a title opens the task, and the keys follow the week", async ({ page }) =>
   await page.keyboard.press("j");
   await expect(page.locator(".tm-week-task.is-focused")).toHaveAttribute("data-task-id", "a");
   await page.locator(".tm-week-title", { hasText: "Test with users" }).click();
-  await expect(page.getByRole("dialog", { name: "Task inspector" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Task", exact: true })).toBeVisible();
   await expect(page.getByLabel("Due date")).toHaveValue("2026-12-30");
   await page.getByLabel("Due date").fill("2027-01-01");
-  await page.getByRole("button", { name: "Close inspector" }).click();
+  await page.getByRole("button", { name: "Close task" }).click();
   await expect(day(page, "Friday").locator(".tm-week-title")).toHaveText(["Test with users"]);
 });
 

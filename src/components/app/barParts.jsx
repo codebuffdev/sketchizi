@@ -45,11 +45,13 @@ export function BarIcon({ name, size = 18 }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 }
 
-/** A button of the bars with a small panel. Outside clicks and Escape close it; `children` gets the function that closes it. */
-export function BarPopover({ name, label, className = "", panelClassName = "", panelLabel, button, onOpen, children }) {
+/** A button of the bars with a small panel. Outside clicks and Escape close it; `children` gets the function that closes it. A new `openOn` opens it. */
+export function BarPopover({ name, label, className = "", panelClassName = "", panelLabel, button, onOpen, openOn = null, children }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   useOnePanel(name, open, () => setOpen(false));
+  const seen = useRef(openOn);
+  useEffect(() => { if (openOn && openOn !== seen.current) setOpen(true); seen.current = openOn; }, [openOn]);
   useEffect(() => {
     if (!open) return undefined;
     const outside = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };

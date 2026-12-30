@@ -1,5 +1,5 @@
 import { formatBlockerNames, getBlockerMap, getBlockers, orderUnlocked, shortTitle } from "./taskModel.js";
-import { queueTimerFor, releaseTimerFor } from "./taskTimer.js";
+import { isResting, queueTimerFor, releaseTimerFor } from "./taskTimer.js";
 
 /**
  * Runs after every mutation (`prev` -> `next`) and restores the dependency invariants. Pure: no clock
@@ -47,10 +47,11 @@ export function reconcileTaskState(prev, next, now, { autoStartNext = false } = 
   const feeders = completedTimed ? unlockedTasks.filter((t) => state.edges.some((e) => e.from === completedTimed.id && e.to === t.id)) : [];
   if (feeders.length && !state.timer.taskId) {
     const nextTask = feeders[0];
-    state = queueTimerFor(state, nextTask.id, now, { autoStart: autoStartNext });
+    const starts = autoStartNext && !isResting(state.timer);   // never in a break
+    state = queueTimerFor(state, nextTask.id, now, { autoStart: starts });
     if (state.timer.taskId === nextTask.id) {
       const name = shortTitle(nextTask.title);
-      notice = autoStartNext
+      notice = starts
         ? { kind: "advanced", message: `${shortTitle(completedTimed.title)} done — started ${name}` }
         : { kind: "advanced", message: `${shortTitle(completedTimed.title)} done — ${name} is ready`, action: { label: `Start ${name} →`, taskId: nextTask.id } };
       return { state, notice, unlocked };

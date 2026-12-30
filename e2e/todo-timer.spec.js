@@ -1,0 +1,102 @@
+import { test, expect } from "@playwright/test";
+
+const KEY = "sketchizi.taskManager.v1";
+const TASKS = [
+  { id: "a", title: "Plan the launch", dueDate: "2026-12-30", priority: 0, subtasks: [{ id: "s", title: "Pick a date", done: false }] },
+  { id: "b", title: "Test the form", dueDate: "2026-12-30" }, { id: "c", title: "Answer the bank", dueDate: "2026-12-21" },
+  { id: "d", title: "Release notes", dueDate: "2026-12-31" }, { id: "e", title: "Holiday photos" },
+];
+const open = async (page) => {
+  await page.clock.install({ time: new Date(2026, 11, 30, 10) });
+  await page.addInitScript(([key, tasks]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ version: 1, tasks, edges: [], prefs: { view: "list" }, meta: { legacyImported: true } })); }, [KEY, TASKS]);
+  await page.goto("/?editor=1");
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option--todo").click();
+  await expect(page.locator(".tm-root main")).toBeVisible();
+};
+const row = (page, title) => page.locator(".tm-row", { hasText: title });
+const pill = (page) => page.locator(".ob-timer");
+const panel = (page) => page.getByRole("dialog", { name: "Timer" });
+
+test("a Pomodoro, its break and back to work, from the top bar of any tab", async ({ page }) => {
+  await page.addInitScript(() => { window.notes = 0; const { start } = OscillatorNode.prototype; OscillatorNode.prototype.start = function (...at) { if (this.context.state === "running") window.notes += 1; return start.apply(this, at); }; });
+  await open(page);
+  await expect(pill(page)).toHaveCount(0);
+  await row(page, "Test the form").hover();
+  await page.getByRole("button", { name: "Start focus timer for Test the form" }).click();
+  await expect(pill(page)).toContainText("Test the form");
+  await expect(page.locator(".tm-dial")).toHaveCount(0);
+  await expect(page).toHaveTitle(/^2[45]:\d\d · Todo/);
+  await page.locator(".canvas-tab", { hasText: "Canvas 1" }).click();
+  await expect(pill(page)).toBeVisible();
+  await page.clock.fastForward("25:01");
+  await expect(panel(page)).toContainText("Well done, 25 minutes");
+  await expect(panel(page)).toContainText("1 today");
+  expect(await page.evaluate(() => window.notes)).toBe(2);
+  await panel(page).getByRole("button", { name: "Take 5 minutes" }).click();
+  await expect(pill(page)).toContainText("Break");
+  await page.clock.fastForward("05:01");
+  await expect(panel(page)).toContainText("The break is over");
+  expect(await page.evaluate(() => window.notes)).toBe(4);
+  await panel(page).getByRole("button", { name: "Back to work" }).click();
+  await expect(pill(page)).toContainText("Test the form");
+  await pill(page).click();
+  await panel(page).getByRole("button", { name: "45 minutes" }).click();
+  await expect(panel(page).getByRole("timer")).toContainText("44:");
+  await panel(page).getByRole("button", { name: "Test the form" }).click();
+  await expect(page.getByRole("dialog", { name: "Task", exact: true })).toBeVisible();
+  await pill(page).click();
+  await panel(page).getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(pill(page)).toHaveCount(0);
+  await expect(page.locator(".tm-title")).toContainText("1 pomodoro, 25m");
+});
+
+test("the list goes by day, late tasks move to today with Undo, and a typed day is understood", async ({ page }) => {
+  await open(page);
+  const names = page.locator(".tm-group h2");
+  await expect(names).toHaveText([/^Late1/, /^Today2/, /^Next days1/, /^Any day1/]);
+  await expect(page.locator(".tm-title")).toContainText("3 left today");
+  await page.getByRole("button", { name: "Move to today" }).click();
+  await expect(names).toHaveText([/^Today3/, /^Next days1/, /^Any day1/]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(names.first()).toContainText("Late");
+  await page.getByLabel("New task").fill("Call Leo friday 14:00");
+  await expect(page.locator(".tm-parse-preview")).toContainText("14:00");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Next days" }).locator(".tm-row", { hasText: "Call Leo" })).toContainText("14:00");
+  const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tasks.find((task) => task.title === "Call Leo"), KEY);
+  expect(saved).toMatchObject({ dueDate: "2027-01-01", timeSlot: "14:00" });
+});
+
+test("an open task stands beside the list, which stays in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await row(page, "Plan the launch").click();
+  const side = page.getByRole("dialog", { name: "Task", exact: true });
+  await expect(side.getByRole("button", { name: "Focus for 25 minutes" })).toBeVisible();
+  const list = await row(page, "Plan the launch").boundingBox(), box = await side.boundingBox();
+  expect(list.x + list.width).toBeLessThanOrEqual(box.x);
+  await side.getByLabel("Notes").fill("Ask Ana");
+  await row(page, "Release notes").click();
+  await expect(side.getByLabel("Task title")).toHaveValue("Release notes");
+  await row(page, "Plan the launch").click();
+  await expect(side.getByLabel("Notes")).toHaveValue("Ask Ana");
+  await row(page, "Plan the launch").click();
+  await expect(side).toHaveCount(0);
+});
+
+test("a phone keeps the round timer, and it offers the break", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await row(page, "Test the form").hover();
+  await page.getByRole("button", { name: "Start focus timer for Test the form" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".tm-dial")).toBeVisible();
+  await page.clock.fastForward("25:01");
+  const start = page.locator(".tm-dialcard").getByRole("button", { name: "Take 5 minutes" });
+  await expect(start).toBeVisible();
+  expect(await start.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await start.click();
+  await expect(page.locator(".tm-dial-time")).toHaveText(/^0[45]:/);
+});

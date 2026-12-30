@@ -316,9 +316,9 @@ test("floating dial card has a Close button that pauses the timer and hides the 
   const dial = src("FloatingTimerDial.jsx");
   assert.match(dial, /className="tm-dialcard-close" onClick=\{closeTimer\}/);
   // "Closed" is persisted (shared across tabs/windows), keyed by the dismissed task id.
-  assert.match(dial, /const closeTimer = \(\) => \{ taskActions\.pauseTimer\(\); writeDismissed\(task\.id\); setDismissedId\(task\.id\); \};/);
+  assert.match(dial, /const closeTimer = \(\) => \{ if \(timer\.phase !== "focus"\) \{ taskActions\.stopTimer\(\); return; \} taskActions\.pauseTimer\(\); writeDismissed\(task\.id\); setDismissedId\(task\.id\); \};/);
   assert.match(dial, /const closed = Boolean\(task\) && dismissedId === task\.id && !timer\.running;/);
-  assert.match(dial, /if \(!task \|\| closed\) return null;/);
+  assert.match(dial, /if \(!\(task \|\| resting\) \|\| closed\) return null;/);
   assert.match(dial, /if \(!timer\.running\) return;\s*writeDismissed\(""\);\s*setDismissedId\(""\);/, "starting the timer again brings the dial back");
   assert.match(dial, /useEffect\(\(\) => \{ setMinimized\(false\); \}, \[timer\.taskId\]\)/);
 });
@@ -422,7 +422,7 @@ test("timer dial card title is a clickable jump-link into the Todo tab's task dr
   assert.match(dial, /const placement = pos\.y >= CARD_FLIP_H \+ EDGE \? "above" : "below"/);
   assert.match(dial, /viewportW - EDGE - CARD_W - pos\.x/);
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.match(app, /onOpenTask=\{\(taskId\) => \{ openTodoTab\(\); requestOpenTask\(taskId\); \}\}/);
+  assert.match(app, /const openTask = useCallback\(\(taskId\) => \{ openTodoTab\(\); requestOpenTask\(taskId\); \}/);
   assert.match(src("TaskManager.jsx"), /consumePendingTask\(\)[\s\S]*jumpRef\.current\(id\)/);
 });
 

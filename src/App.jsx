@@ -70,6 +70,7 @@ import { useToolStylePresets } from "./features/canvas/useToolStylePresets";
 import { useExcalidrawScene } from "./features/canvas/useExcalidrawScene";
 import SketchiziCanvas from "./components/app/SketchiziCanvas";
 import FloatingTimerDial from "./features/tasks/FloatingTimerDial.jsx";
+import TimerClock from "./features/tasks/TimerClock.jsx";
 import TaskNoticeHost from "./features/tasks/TaskNoticeHost.jsx";
 import { requestOpenTask } from "./features/tasks/taskNavigation.js";
 import { taskStore } from "./features/tasks/taskStore.js";
@@ -1987,6 +1988,7 @@ function App() {
     setStartupChooserOpen(false);
     createCanvasTab();
   }, [chooseStartupCanvas, createCanvasTab, openDevOpsStudio, canvasTabsRef, activeCanvasIdRef, unusedTabId]);
+  const openTask = useCallback((taskId) => { openTodoTab(); requestOpenTask(taskId); }, [openTodoTab]);
   const isWelcomeOrDashboardOpen = Boolean(
     phoneHomeOpen ||
     startupChooserOpen ||
@@ -2268,6 +2270,7 @@ function App() {
         </span>
       </div>}
       <DesktopAppHeader
+        onOpenTask={openTask}
         getElementCount={() => (apiRef.current?.getSceneElements?.() || []).length}
         commands={commands}
         gridEnabled={gridEnabled}
@@ -2734,7 +2737,9 @@ function App() {
       {canPresentFrames && (
         <FrameNavigator key={frameTabMode} storyboard={frameTabMode === "frames"} apiRef={apiRef} apiReady={apiReady} activeCanvasId={activeCanvasId} isDarkTheme={isDarkTheme} canEdit={collaborationCanEdit} showToast={showToast} />
       )}
-      {!isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={(taskId) => { openTodoTab(); requestOpenTask(taskId); }} />}
+      <TimerClock />
+      {/* From 768px up the timer is in the top bar. */}
+      {!oneBar && !isWelcomeOrDashboardOpen && <FloatingTimerDial isDarkTheme={isDarkTheme} onOpenTask={openTask} />}
       <TaskNoticeHost isDarkTheme={isDarkTheme} />
       <AiAskPanel open={aiAskOpen} onClose={() => setAiAskOpen(false)} apiRef={apiRef} persistSketchNow={persistSketchNow} saveTimerRef={saveTimerRef} mode={aiTabMode} getTabContent={getAiTabContent} tabName={isTodoTabActive ? "" : openDrawingName} onDraw={drawAiLinks} task={aiTask} />
 
