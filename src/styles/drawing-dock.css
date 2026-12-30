@@ -73,18 +73,13 @@
   position: relative; display: grid; flex: 0 0 auto; place-items: center; width: var(--dd-btn); height: var(--dd-btn); border-radius: 8px; transition: background-color .12s;
 }
 /* On a short window the buttons shrink first (48px: padding, divider and the fold button), then the list scrolls. */
-.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button { height: clamp(var(--dd-min, 32px), calc((var(--dd-max) - 48px - var(--dd-word, 0px)) / var(--dd-count, 11) - 2px), var(--dd-btn)); }
-/* The icon library has its name below the drawing. */
-.sketchizi-tool-sidebar:not(.is-row):has([data-slot="icons"]) { --dd-word: 12px; }
-.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button[data-slot="icons"] { grid-auto-flow: row; align-content: center; gap: 2px; padding-bottom: var(--dd-word, 0px); box-sizing: content-box; }
-.sketchizi-tool-sidebar-word { position: absolute; bottom: 5px; font-size: 12px; font-weight: 500; line-height: 1; }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button { height: clamp(var(--dd-min, 32px), calc((var(--dd-max) - 48px) / var(--dd-count, 11) - 2px), var(--dd-btn)); }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-active[hidden] { display: none; }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button:hover:not(:disabled, .is-open) { background: var(--dd-hover); }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button.is-open { background: var(--dd-tint); }
 .app .sketchizi-tool-sidebar :is(.sketchizi-tool-sidebar-button.is-active, .sketchizi-tool-sidebar-active),
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button.is-active:hover:not(:disabled) { background: var(--dd-hot); color: var(--dd-ink); }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button:focus-visible { outline-offset: -2px; }
-.sketchizi-tool-sidebar-button.is-pinned::after { content: ""; position: absolute; right: 6px; top: 6px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .55; }
 .sketchizi-tool-sidebar-divider { flex: 0 0 1px; width: 22px; margin: 3px 0; background: var(--dd-line); }
 
 /* menus: icon, name, shortcut */
@@ -119,6 +114,47 @@
 }
 .sketchizi-tool-sidebar-tooltip { transform: translateY(-50%); }
 .sketchizi-tool-sidebar-pin-note { bottom: 0; }
+
+/* ---- the drawing dock of a computer: a plate with a soft fade, and a glowing tile under the tool in use.
+   Not the docks of the boards (.is-board), nor the phone (.is-row). */
+.sketchizi-tool-sidebar.is-plate {
+  --dd-top: #fff; --dd-foot: #f4f6f9; --dd-edge: #cbd3de; --dd-ink-1: #1d2430; --dd-ink-2: #5d697a; --dd-second: #1487b8;
+  --dd-over: #eef1f5; --dd-flat: #dce3ed; --dd-glow: 0 3px 10px rgb(98 86 226 / 40%); --dd-plate-shadow: 0 10px 30px rgb(30 40 60 / 18%);
+  --dd-tile: linear-gradient(140deg, #2391a8, #3a42b4 42%, #6b2f9e 72%, #a92f88) padding-box, linear-gradient(140deg, #72e2f2, #5d62e4 50%, #ff62b6) border-box;
+}
+.app.theme-dark .sketchizi-tool-sidebar.is-plate {
+  --dd-top: #29303b; --dd-foot: #1b1f27; --dd-edge: #46505f; --dd-ink-1: #fff; --dd-ink-2: #9aa6b8; --dd-second: #5cc8ee;
+  --dd-over: #282e38; --dd-flat: #353d4b; --dd-glow: 0 0 14px rgb(98 86 226 / 50%); --dd-plate-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+}
+.sketchizi-tool-sidebar.is-plate,
+.is-plate .sketchizi-tool-sidebar-child-rail { border-color: var(--dd-edge); border-radius: 16px; background: linear-gradient(180deg, var(--dd-top), var(--dd-foot) 70%); box-shadow: var(--dd-plate-shadow); }
+.sketchizi-tool-sidebar-ink { position: absolute; }
+.sketchizi-tool-sidebar-ink stop { stop-color: var(--dd-ink-1); }
+.sketchizi-tool-sidebar-ink stop + stop { stop-color: var(--dd-ink-2); }
+/* The list scrolls on a low window and so cuts off what sticks out: this is room for the glow. */
+.is-plate.is-expanded .sketchizi-tool-sidebar-list { margin: -14px; padding: 14px; pointer-events: none; }
+.is-plate .sketchizi-tool-sidebar-list > * { pointer-events: auto; }
+.app .is-plate :is(.sketchizi-tool-sidebar-button, .sketchizi-tool-sidebar-active) { border: 1.5px solid transparent; border-radius: 11px; transition: background-color .12s, box-shadow .16s; }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button:hover:not(:disabled, .is-open, .is-active) { background: var(--dd-over); }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button.is-open:not(.is-active) {
+  background: linear-gradient(var(--dd-flat), var(--dd-flat)) padding-box, linear-gradient(145deg, #5fd6ee, #5d62e4 55%, #8b4fd0) border-box;
+}
+.app .sketchizi-tool-sidebar.is-plate :is(.sketchizi-tool-sidebar-button.is-active, .sketchizi-tool-sidebar-active),
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button.is-active:hover:not(:disabled) { background: var(--dd-tile); box-shadow: var(--dd-glow); color: #fff; }
+/* A tool with more than one kind. */
+.is-plate .sketchizi-tool-sidebar-button.has-children::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--dd-ink-2); opacity: .75; }
+.is-plate .sketchizi-tool-sidebar-button.has-children.is-active::after { background: #6fe0ff; opacity: 1; }
+.is-plate .sketchizi-tool-sidebar-divider { width: 26px; margin: 4px 0; background: linear-gradient(90deg, transparent, var(--dd-edge), transparent); }
+
+.is-plate .sketchizi-tool-sidebar-child-rail { padding: 7px; }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child { gap: 13px; padding: 0 11px; font-size: 14.5px; }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child:hover:not(:disabled, .is-active) { background: var(--dd-over); }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child.is-active { background: var(--dd-flat); }
+.is-plate .sketchizi-tool-sidebar-heading,
+.is-plate .sketchizi-tool-sidebar-group:first-child > .sketchizi-tool-sidebar-heading { padding: 6px 11px 7px; font-size: 13.5px; }
+.is-plate .sketchizi-tool-sidebar-key { font-size: 13.5px; }
+.app .sketchizi-tool-sidebar.is-plate .is-icons .sketchizi-tool-sidebar-child { height: 42px; padding: 0; }
+.is-plate .sketchizi-tool-sidebar-tooltip { left: calc(100% + 14px); border-radius: 9px; font-size: 13.5px; font-weight: 500; }
 
 /* phone: one row */
 .sketchizi-tool-sidebar.is-row {
@@ -306,7 +342,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .sketchizi-tool-sidebar-child-rail, .sk-opt-panel { animation: none; }
-  .sketchizi-tool-options-dock { transition: none; }
+  .sketchizi-tool-options-dock,
+  .app .is-plate :is(.sketchizi-tool-sidebar-button, .sketchizi-tool-sidebar-active) { transition: none; }
 }
 
 /* Under any open dialog, like every other control, instead of shining through on top of its backdrop. (The editor's

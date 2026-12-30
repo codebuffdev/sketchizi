@@ -82,6 +82,103 @@ const DOCK_SAMPLES = {
   highlighter: <path d="M5.5 10h33" stroke={HIGHLIGHTER_DEFAULTS.strokeColor} strokeWidth="8" />,
 };
 
+/**
+ * The drawing dock of a computer has drawings of its own (the phone, the options bar and the docks of the boards keep
+ * those above). `icons`, 24x24: [lines, filled parts, lines in the second colour]. `samples`, 44x20: [line, dashes].
+ */
+const PLATE = {
+  icons: {
+    select: ["", "M5.3 3.7 19 10.3c1 .5.9 1.7-.1 2l-5.3 1.4-2.5 5.1c-.5 1-1.8.8-2-.2L4 5c-.2-1 .5-1.7 1.3-1.3z"],
+    lasso: ["M7 13.2c-.7 2.7-.2 4.8 1.6 5.5 1.5.6 3.2-.6 3.2-2.1 0-1.2-1.5-1.8-2.3-.8-.7.8-.2 2.3 1.4 3.2M12 4c5 0 8 2.2 8 5s-3 5-8 5-8-2.2-8-5 3-5 8-5z"],
+    hand: ["M17.5 11.2V6.6a1.75 1.75 0 0 0-3.5 0v3.7M14 10.2V4.8a1.75 1.75 0 0 0-3.5 0v5.3M10.5 10.5V6.4a1.75 1.75 0 0 0-3.5 0v7.4M17.5 8.7a1.75 1.75 0 0 1 3.5 0v5.3a7 7 0 0 1-7 7h-1.7c-2.5 0-4-.8-5.3-2.1l-3.2-3.2a1.75 1.75 0 0 1 2.5-2.5L7 13.8"],
+    laser: ["M4 20l8-8M15.5 2.5V4M21.5 8.5H20M19.7 4.3l-1 1M11.3 4.3l1 1", "", "M13.0 8.5a2.5 2.5 0 1 0 5.0 0a2.5 2.5 0 1 0-5.0 0"],
+    rectangle: ["M4.5 4.5h15a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1z"],
+    "rounded-rectangle": ["M7.5 4.5h9a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4z"],
+    ellipse: ["M3.5 12a8.5 8.5 0 1 0 17.0 0a8.5 8.5 0 1 0-17.0 0"],
+    diamond: ["M12 3l9 9-9 9-9-9z"],
+    triangle: ["M12 4l9 15H3z"],
+    hexagon: ["M7.5 4.5h9L21 12l-4.5 7.5h-9L3 12z"],
+    cylinder: ["M5 6.5a7 2.5 0 1 0 14 0a7 2.5 0 1 0-14 0M5 6.5v11c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-11"],
+    funnel: ["M3.5 5h17L14 12.5V19l-4 1.5v-8z"],
+    cloud: ["M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.7 4.45 4.45 0 0 0 7 18.5z"],
+    person: ["M8.2 7.5a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0-7.6 0M4.5 20.5c0-4 3.3-6.3 7.5-6.3s7.5 2.3 7.5 6.3z"],
+    queue: ["M17.5 6h-11C5.1 6 4 8.7 4 12s1.1 6 2.5 6h11M15 12a2.5 6 0 1 0 5 0a2.5 6 0 1 0-5 0"],
+    document: ["M4.5 4.5h15v13.2c-3.8-2.4-6 3-9.2 2.2-2.2-.5-3.4-2.2-5.8-1.4z"],
+    "speech-bubble": ["M6.5 4.5h11a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H12l-4.5 4v-4h-1a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z"],
+    "draw-to-shape": ["M4 18c2-8 5-11 8-8s4 6 8 2M15 5h5v5"],
+    bucketfill: ["M3.5 12a8.5 8.5 0 1 0 17.0 0a8.5 8.5 0 1 0-17.0 0", "M3.5 12h17a8.5 8.5 0 0 1-17 0z"],
+    arrow: ["M5 19 19 5M9.5 5H19v9.5"],
+    line: ["M6 18 18 6M3.8 15.8l4.4 4.4M15.8 3.8l4.4 4.4"],
+    pen: ["M15.3 2.9l5.8 5.8-2.3 2.3L13 5.2zM13 5.2 8 7.2 5 17.9 6.1 19l10.7-3 2-5M5.6 18.4l5-5", "M10.2 12.3a1.5 1.5 0 1 0 3.0 0a1.5 1.5 0 1 0-3.0 0", "M9.5 21.3c1.9-1.5 3.3.8 5.3 0s3.2-1.2 5.2.1"],
+    text: ["M5 7.5V5h14v2.5M12 5v14M9.5 19h5"],
+    comment: ["M12 3.5a8.5 8.5 0 1 1-4.2 15.9L3.5 20.5l1.1-4.2A8.5 8.5 0 0 1 12 3.5zM8.5 10.3h7M8.5 13.8h4.5"],
+    eraser: ["M20.5 20.5H8.2a2 2 0 0 1-1.4-.6l-3.7-3.7a2 2 0 0 1 0-2.8l9.7-9.7a2 2 0 0 1 2.8 0l5.3 5.3a2 2 0 0 1 0 2.8l-8.7 8.7M7.3 9.3l8 8"],
+    frame: ["M8 3v18M16 3v18M3 8h18M3 16h18"],
+    icons: ["M6.4 2.2L7.66 4.76L10.49 5.17L8.44 7.16L8.93 9.98L6.4 8.65L3.87 9.98L4.36 7.16L2.31 5.17L5.14 4.76zM17.6 10.2l-3.3-3.3a2.05 2.05 0 0 1 3.3-2.5 2.05 2.05 0 0 1 3.3 2.5zM2.9 18.7c.9-.8 1.3-1.6 1.3-3.1a2.2 2.2 0 0 1 4.4 0c0 1.5.4 2.3 1.3 3.1zM5.5 21h1.8M19.9 16.6a2.9 2.9 0 1 1-5.8 0 2.9 2.9 0 0 1 5.8 0zM19.2 18.8l2.2 2.2"],
+    more: ["", "M3.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M16.9 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0"],
+    "markdown-box": ["M5.0 5h14.0a2.5 2.5 0 0 1 2.5 2.5v9.0a2.5 2.5 0 0 1-2.5 2.5h-14.0a2.5 2.5 0 0 1-2.5-2.5v-9.0a2.5 2.5 0 0 1 2.5-2.5zM6 15V9.3l2.6 3 2.6-3V15M16.5 9.3V15M14.4 13l2.1 2.1 2.1-2.1"],
+    "sticky-note": ["M7 3.5h10a2.5 2.5 0 0 1 2.5 2.5v8.5l-6 6H7A2.5 2.5 0 0 1 4.5 18V6A2.5 2.5 0 0 1 7 3.5zM13.5 20.5V17a2.5 2.5 0 0 1 2.5-2.5h3.5"],
+    "code-block": ["M8 8l-4.5 4L8 16M16 8l4.5 4-4.5 4M13.7 5.5l-3.4 13"],
+    table: ["M6.0 4.5h12.0a2.5 2.5 0 0 1 2.5 2.5v10.0a2.5 2.5 0 0 1-2.5 2.5h-12.0a2.5 2.5 0 0 1-2.5-2.5v-10.0a2.5 2.5 0 0 1 2.5-2.5zM3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"],
+    templates: ["M5.0 4h14.0a1.5 1.5 0 0 1 1.5 1.5v3.0a1.5 1.5 0 0 1-1.5 1.5h-14.0a1.5 1.5 0 0 1-1.5-1.5v-3.0a1.5 1.5 0 0 1 1.5-1.5zM5.0 13.5h4.0a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1-1.5 1.5h-4.0a1.5 1.5 0 0 1-1.5-1.5v-3.5a1.5 1.5 0 0 1 1.5-1.5zM15.0 13.5h4.0a1.5 1.5 0 0 1 1.5 1.5v3.5a1.5 1.5 0 0 1-1.5 1.5h-4.0a1.5 1.5 0 0 1-1.5-1.5v-3.5a1.5 1.5 0 0 1 1.5-1.5z"],
+    image: ["M6.0 4h12.0a2.5 2.5 0 0 1 2.5 2.5v11.0a2.5 2.5 0 0 1-2.5 2.5h-12.0a2.5 2.5 0 0 1-2.5-2.5v-11.0a2.5 2.5 0 0 1 2.5-2.5zM7.1 9a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M4 17.5l5-5 3.5 3.5 2.5-2.5 5 4.5"],
+    embed: ["M6.0 4.5h12.0a2.5 2.5 0 0 1 2.5 2.5v10.0a2.5 2.5 0 0 1-2.5 2.5h-12.0a2.5 2.5 0 0 1-2.5-2.5v-10.0a2.5 2.5 0 0 1 2.5-2.5zM9.5 9.5 7 12l2.5 2.5M14.5 9.5 17 12l-2.5 2.5"],
+    layers: ["M12 3.5l8.5 4.5-8.5 4.5L3.5 8zM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"],
+    "stamp-check": ["", "", "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5zM8.2 12.4l2.6 2.6 5-5.4"],
+    "stamp-cross": ["", "", "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5zM9 9l6 6M15 9l-6 6"],
+    "stamp-question": ["", "", "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5zM9.8 9.7a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.7M12 16.3h.01"],
+    "stamp-star": ["", "", "M12.00 3.3L14.49 9.08L20.75 9.66L16.02 13.81L17.41 19.94L12.00 16.73L6.59 19.94L7.98 13.81L3.25 9.66L9.51 9.08z"],
+    "stamp-number": ["", "", "M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5zM10.3 9.6l2.2-1.4v7.6"],
+  },
+  samples: {
+    arrow: ["M2 10h39M35 4.500l6 5.500-6 5.500"],
+    "double-arrow": ["M3 10h38M35 4.500l6 5.500-6 5.500M9 4.500 3 10l6 5.500"],
+    "curved-arrow": ["M2.500 17C8 7.500 20 5 41 7.500M35.800 2l5.200 5.500-6.600 4.300"],
+    "elbow-arrow": ["M2.500 16H20V6.500h21M35.500 1.500l5.500 5-5.500 5"],
+    "dashed-arrow": ["M2 10h6M13 10h6M24 10h6M35 10h6M35 4.500l6 5.500-6 5.500"],
+    line: ["M2 10h40"],
+    "dashed-line": ["M2 10h40", "6 5.3"],
+    "dotted-line": ["M2.500 10h39", "0.1 4.8"],
+    "smart-line": ["M4 15.500h16v-11h20"],
+    pen: ["M2.500 15C7 5 11 3 14.500 8.500s6 9 10 3S31 4.500 34 8.500s5 3 7.500.5"],
+    "mouse-pen": ["M2.500 13.500C9 1.500 17 3 19.500 9.500S30 18 41.500 5.500"],
+    highlighter: ["M5.500 10h33"],
+  },
+};
+export const DOCK_INK = "sk-dock-ink";
+
+/** The soft fade of the drawings, once per dock. */
+export const DockInk = () => (
+  <svg className="sketchizi-tool-sidebar-ink" width="0" height="0" aria-hidden="true" focusable="false">
+    <linearGradient id={DOCK_INK} gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="23"><stop offset=".15" /><stop offset="1" /></linearGradient>
+  </svg>
+);
+
+/** `on`: on the glowing tile, all white. `color`: of a stamp. Kinds without a drawing of their own (a dashed arrow) keep the one above. */
+export const DockGlyph = memo(function DockGlyph({ name, size = 22, on = false, color = null }) {
+  const ink = on ? "#fff" : `url(#${DOCK_INK})`;
+  const [lines, solid, second] = PLATE.icons[name] || [];
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={ink} strokeWidth={name === "icons" ? 1.45 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {PLATE.icons[name] ? <>
+        {lines && <path d={lines} />}
+        {solid && <path d={solid} fill={ink} stroke="none" />}
+        {second && <path d={second} stroke={color ? (on ? "#fff" : color) : on ? "#8be6ff" : "var(--dd-second)"} />}
+      </> : DOCK_ICONS[name]}
+    </svg>
+  );
+});
+
+/** The sample of a tool that draws a line, for the menus of that dock, or null. */
+export function plateSample(name) {
+  const [line, dashes] = PLATE.samples[name] || [];
+  return line ? (
+    <svg className="sketchizi-tool-sidebar-sample" viewBox="0 0 44 20" width="44" height="20" fill="none" stroke={name === "highlighter" ? HIGHLIGHTER_DEFAULTS.strokeColor : "currentColor"} strokeWidth={name === "highlighter" ? 8 : 1.7} strokeDasharray={dashes} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={line} />
+    </svg>
+  ) : null;
+}
+
 /** The sample of a tool that draws a line, or null. */
 export function dockSample(name) {
   return DOCK_SAMPLES[name] ? (

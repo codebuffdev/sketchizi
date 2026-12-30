@@ -269,7 +269,7 @@ test("PrimaryDock wires persistence, pinning (context menu + long press) and var
   assert.match(dock, /role="status"/);
   assert.doesNotMatch(dock, /pushRecent|visibleRecents/);
   const css = read("../src/styles/drawing-dock.css");
-  for (const selector of [".sketchizi-tool-sidebar-pin-note", ".sketchizi-tool-sidebar-button.is-pinned"]) {
+  for (const selector of [".sketchizi-tool-sidebar-pin-note", ".sketchizi-tool-sidebar-button.has-children::after"]) {
     assert.ok(css.includes(selector), `${selector} is styled`);
   }
 });

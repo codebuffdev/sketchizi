@@ -8,7 +8,7 @@ import { isStickyNote } from "../../features/canvas/stickyNoteFlow.js";
 import { applyConnectorVariant, selectedConnectors } from "../../features/canvas/connectorVariant.js";
 import { stampLook } from "../../features/canvas/stampPlacement.js";
 import { getStampColors, subscribeStampColors } from "../../features/canvas/stampColors.js";
-import { DockIcon, dockSample, dockStamp } from "./primaryDockIcons.jsx";
+import { DockGlyph, DockIcon, DockInk, dockSample, dockStamp, plateSample } from "./primaryDockIcons.jsx";
 import { isMousePen, setMousePen } from "../../features/canvas/mousePen.js";
 import {
   HIGHLIGHTER_DEFAULTS,
@@ -52,6 +52,7 @@ const MENU_TOP_CLEARANCE = 12;
 const LONG_PRESS_PIN_MS = 550;
 // Icons per row in a menu without names (Shapes).
 const ICON_COLUMNS = 5;
+const MENU_TITLES = { selection: "Select", hand: "Move and present", shapes: "Shapes", connectors: "Arrows", line: "Lines", freehand: "Pens", review: "Comment and stamps" };
 const PIN_NOTE_MS = 2200;
 const CUSTOM_TOOLS = ["bucketfill", "autoshape", "highlighter", "codeblock", "markdownbox", "table", "commentpin"];
 // Armed for one click on the canvas; their layer disarms them.
@@ -90,7 +91,6 @@ export default function PrimaryDock({
   onActiveToolChange = null,
   onOpenIcons = null,
   iconsOpen = false,
-  iconsPinned = false, // it stays open beside the tools, which then show the one in use
   onOpenLayers = null,
 }) {
   const [activeTool, setActiveTool] = useState(() => dockToolIdOf(apiRef.current?.getAppState?.()?.activeTool));
@@ -568,23 +568,31 @@ export default function PrimaryDock({
   const openSlot = showAll ? renderSlots.find((slot) => slot.id === openSlotId && isGroupedSlot(slot)) : null;
   if (isPhone) return <PhoneDock apiRef={apiRef} activeChild={activeChild} selectedCount={selected.length} canEdit={canEdit} onChoose={chooseChild} onOpenIcons={onOpenIcons} onOpenLayers={onOpenLayers}
     penChild={rememberedChild(findSlot("freehand"))} isEmpty={!(apiRef.current?.getSceneElements?.() || []).length} />;
+  const stampOf = (child) => (child?.stamp ? stampLook(stampColors[child.stamp], isDarkTheme) : null);
+  // The phone's row keeps its own look. Both pens are the pen on their button; pinned, the mouse pen is itself.
+  const glyph = (child, size, on, pinned = false) => (isRow ? <DockIcon name={child.id} size={size} /> : <DockGlyph name={child.id === "mouse-pen" && !pinned ? "pen" : child.id} size={22} on={on} color={stampOf(child)?.fill} />);
+  const childArt = (child, group) => {
+    if (!isRow) return plateSample(child.id) || <DockGlyph name={child.id} size={openSlot.iconGrid ? 22 : 20} color={stampOf(child)?.fill} />;
+    return (child.stamp && dockStamp(child.stamp, stampOf(child))) || (group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />;
+  };
   const menuGroups = openSlot ? openSlot.groups || [{ label: null, tools: openSlot.tools }] : [];
   return (
     <nav
       ref={navRef}
-      className={`sketchizi-tool-sidebar${isDarkTheme ? " is-dark" : ""}${nativeMenuOpen ? " is-menu-open" : ""}${showAll ? " is-expanded" : ""}${isRow ? " is-row" : ""}`}
+      className={`sketchizi-tool-sidebar${isDarkTheme ? " is-dark" : ""}${nativeMenuOpen ? " is-menu-open" : ""}${showAll ? " is-expanded" : ""}${isRow ? " is-row" : " is-plate"}`}
       aria-label="Drawing tools"
       aria-hidden={nativeMenuOpen}
       inert={inertAttr(nativeMenuOpen)}
       data-canvas-revision={canvasRevision}
       style={{ "--dd-count": renderSlots.length + (onOpenIcons && !isRow ? 1 : 0) }}
     >
+      {!isRow && <DockInk />}
       <div className="sketchizi-tool-sidebar-list" id="sketchizi-tool-sidebar-list" role="toolbar" aria-orientation={isRow ? "horizontal" : "vertical"} aria-label="All drawing tools" inert={inertAttr(!showAll)}>
         {renderSlots.map((slot, slotIndex) => {
           const grouped = isGroupedSlot(slot);
           const isActive = activeSlotId === slot.id;
-          // One button looks active: the one whose menu or panel is open, else the tool in use.
-          const looksActive = isActive && (openSlotId ? openSlotId === slot.id : !iconsOpen || iconsPinned);
+          // One button glows: the tool in use. More and the icon library, when open, have a flat tile beside it.
+          const looksActive = isActive && (isRow ? !openSlotId || openSlotId === slot.id : !(slot.more && openSlotId === slot.id));
           const shown = slot.more ? (isActive ? activeChild : null)
             : isActive && activeChild && !slot.pinned ? activeChild : rememberedChild(slot);
           const label = slot.more ? (isActive ? `${slot.label}: ${shown.label}` : slot.label)
@@ -594,12 +602,11 @@ export default function PrimaryDock({
           return (
             <React.Fragment key={slot.id}>
               {slot.more && !isRow && onOpenIcons && (
-                <button type="button" ref={(node) => { slotButtonRefs.current.icons = node; }} className={`sketchizi-tool-sidebar-button${iconsOpen && !iconsPinned && !openSlotId ? " is-open" : ""}`} data-slot="icons"
+                <button type="button" ref={(node) => { slotButtonRefs.current.icons = node; }} className={`sketchizi-tool-sidebar-button${iconsOpen && !openSlotId ? " is-open" : ""}`} data-slot="icons"
                   aria-label={iconsOpen ? "Close icon library" : "Open icon library"} aria-expanded={iconsOpen} disabled={!canEdit}
                   onClick={() => { hideTooltip(); onOpenIcons(); }} onPointerEnter={(event) => showTooltip("icons", "Icon library: clouds, databases, logos. Press /", event)} onPointerLeave={hideTooltip}
                   onKeyDown={(event) => { const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (step) { event.preventDefault(); focusSlotByOffset("icons", step); } }}>
-                  <DockIcon name="icons" size={22} />
-                  <span className="sketchizi-tool-sidebar-word" aria-hidden="true">Icons</span>
+                  <DockGlyph name="icons" size={27} />
                 </button>
               )}
               <button
@@ -618,7 +625,7 @@ export default function PrimaryDock({
                 onPointerLeave={hideTooltip}
                 onKeyDown={(event) => handleSlotKeyDown(slot, event)}
               >
-                <DockIcon name={shown ? shown.id : "more"} size={isRow ? 22 : 20} />
+                {glyph(shown || { id: "more" }, 22, looksActive, slot.pinned)}
               </button>
               {sectionBreakAfter(slot, slotIndex, renderSlots) && !isRow && <div className="sketchizi-tool-sidebar-divider" aria-hidden="true" />}
             </React.Fragment>
@@ -635,6 +642,7 @@ export default function PrimaryDock({
           aria-label={openSlot.more ? openSlot.label : `${openSlot.label} tools`}
           style={isRow ? undefined : { top: menuTop ?? 0, visibility: menuTop === null ? "hidden" : undefined }}
         >
+          {!isRow && MENU_TITLES[openSlot.id] && <div className="sketchizi-tool-sidebar-heading" aria-hidden="true">{MENU_TITLES[openSlot.id]}</div>}
           {menuGroups.map((group) => (
             <div key={group.label || "tools"} className="sketchizi-tool-sidebar-group" role={group.label ? "group" : undefined} aria-label={group.label || undefined}>
               {group.label && <div className="sketchizi-tool-sidebar-heading" aria-hidden="true">{group.label}</div>}
@@ -666,7 +674,7 @@ export default function PrimaryDock({
                     onPointerLeave={(event) => { cancelLongPress(); hideTooltip(event); }}
                     onKeyDown={handleChildKeyDown}
                   >
-                    {(child.stamp && dockStamp(child.stamp, stampLook(stampColors[child.stamp], isDarkTheme))) || (group.label !== "Pinned" && dockSample(child.id)) || <DockIcon name={child.id} size={openSlot.iconGrid ? 22 : undefined} />}
+                    {childArt(child, group)}
                     {!openSlot.iconGrid && <span className="sketchizi-tool-sidebar-name">{child.short || child.label}</span>}
                     {isPinnedChild && <span className="sketchizi-tool-sidebar-pinned" aria-hidden="true"><DockIcon name="pin" size={14} /></span>}
                     {keyLabel && !openSlot.iconGrid && <span className="sketchizi-tool-sidebar-key" aria-hidden="true">{keyLabel}</span>}
@@ -678,10 +686,10 @@ export default function PrimaryDock({
           {openSlot.more && !isRow && (
             <div className="sketchizi-tool-sidebar-group" role="group" aria-label="Page">
               <button type="button" className="sketchizi-tool-sidebar-child" aria-label="Web embed" disabled={!canEdit} onKeyDown={handleChildKeyDown} onClick={() => { closeMenu(); apiRef.current?.setActiveTool?.({ type: "embeddable" }); focusVisibleCanvas(); }}>
-                <DockIcon name="embed" /><span className="sketchizi-tool-sidebar-name">Web embed</span>
+                <DockGlyph name="embed" size={20} /><span className="sketchizi-tool-sidebar-name">Web embed</span>
               </button>
               {onOpenLayers && <button type="button" className="sketchizi-tool-sidebar-child" aria-label="Layers" onKeyDown={handleChildKeyDown} onClick={() => { closeMenu(); onOpenLayers(); }}>
-                <DockIcon name="layers" /><span className="sketchizi-tool-sidebar-name">Layers</span>
+                <DockGlyph name="layers" size={20} /><span className="sketchizi-tool-sidebar-name">Layers</span>
               </button>}
             </div>
           )}
@@ -705,7 +713,7 @@ export default function PrimaryDock({
         disabled={!canEdit}
         onClick={handleExpandClick}
       >
-        <DockIcon name={pillChild.id} size={20} />
+        {glyph(pillChild, 20, true)}
       </button>
     </nav>
   );

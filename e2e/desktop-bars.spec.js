@@ -142,8 +142,9 @@ test("one panel at a time, by click and by key; Escape and the same button close
     await PANELS[name].press();
     await expect(PANELS[name].shown, name).toBeVisible();
     await expect.poll(openOnes, name).toEqual([name.split("_")[0]]);
-    // The dock never shows two buttons in use.
-    expect(await dock.locator(".sketchizi-tool-sidebar-button:is(.is-active, .is-open)").evaluateAll((all) => new Set(all.map((one) => one.dataset.slot)).size), name).toBeLessThanOrEqual(1);
+    // One button glows, the tool in use; what is open has a flat tile, and only one of those.
+    await expect(dock.locator(".sketchizi-tool-sidebar-button.is-active"), name).toHaveCount(1);
+    await expect(dock.locator(".sketchizi-tool-sidebar-button.is-open"), name).toHaveCount(["icons", "more"].includes(name.split("_")[0]) ? 1 : 0);
   }
   await page.keyboard.press("Escape");
   await expect.poll(openOnes).toEqual([]);

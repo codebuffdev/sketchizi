@@ -267,7 +267,7 @@ test("a stamp takes the color chosen before or after it is placed, and that colo
   await page.reload();
   await expect(page.locator(DOCK)).toBeVisible();
   await openRail(page, false, "review");
-  await expect(page.locator(`${RAIL} [data-tool="stamp-number"] rect`)).toHaveAttribute("fill", "#e03131");
+  await expect(page.locator(`${RAIL} [data-tool="stamp-number"] path`)).toHaveAttribute("stroke", "#e03131");
 });
 
 test("P takes the pen used last, also after a reload; Alt+Shift+P is the Pencil", async ({ page }) => {
