@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   RECENT_CUSTOM_COLORS_KEY,
   addRecentCustomColor,
+  createPickSession,
   normalizeRecentCustomColors,
 } from "../src/features/navigation/recentCustomColors.js";
 
@@ -14,19 +15,21 @@ test("recent custom colors use the documented storage key", () => {
   assert.equal(RECENT_CUSTOM_COLORS_KEY, "sketchizi.recentCustomColors");
 });
 
-test("normalize keeps valid unique hex colors, lowercased, max 2", () => {
-  assert.deepEqual(normalizeRecentCustomColors(["#C026D3", "#c026d3", "nope", "#112233", "#445566"]), ["#c026d3", "#112233"]);
+test("normalize keeps valid unique hex colors, lowercased, max 3", () => {
+  assert.deepEqual(normalizeRecentCustomColors(["#C026D3", "#c026d3", "nope", "#112233", "#445566", "#778899"]), ["#c026d3", "#112233", "#445566"]);
   assert.deepEqual(normalizeRecentCustomColors("garbage"), []);
 });
 
-test("adding a custom color prepends, dedupes and caps at 2", () => {
+test("adding a custom color prepends, dedupes and caps at 3", () => {
   let list = [];
   list = addRecentCustomColor(list, "#c026d3", { presets: PRESETS });
   list = addRecentCustomColor(list, "#112233", { presets: PRESETS });
   list = addRecentCustomColor(list, "#445566", { presets: PRESETS });
-  assert.deepEqual(list, ["#445566", "#112233"]);
+  assert.deepEqual(list, ["#445566", "#112233", "#c026d3"]);
   list = addRecentCustomColor(list, "#112233", { presets: PRESETS });
-  assert.deepEqual(list, ["#112233", "#445566"]);
+  assert.deepEqual(list, ["#112233", "#445566", "#c026d3"]);
+  list = addRecentCustomColor(list, "#778899", { presets: PRESETS });
+  assert.deepEqual(list, ["#778899", "#112233", "#445566"]);
 });
 
 test("preset colors and invalid values are never stored", () => {
@@ -35,11 +38,15 @@ test("preset colors and invalid values are never stored", () => {
   assert.equal(addRecentCustomColor(list, "red", { presets: PRESETS }), list);
 });
 
-test("a drag inside one picker session replaces the head instead of evicting older colors", () => {
-  let list = addRecentCustomColor([], "#aa0000", { presets: PRESETS });
-  list = addRecentCustomColor(list, "#c026d3", { presets: PRESETS });          // new session
-  list = addRecentCustomColor(list, "#c026d4", { presets: PRESETS, replaceHead: true });
-  list = addRecentCustomColor(list, "#c026d5", { presets: PRESETS, replaceHead: true });
+test("a drag inside one picker saves one color, when the picker closes", () => {
+  let list = ["#aa0000"];
+  let saves = 0;
+  const session = createPickSession((color, presets) => { saves += 1; list = addRecentCustomColor(list, color, { presets }); });
+  for (const shade of ["#c026d3", "#c026d4", "#c026d5"]) session.pick(shade, PRESETS);
+  assert.deepEqual(list, ["#aa0000"], "nothing is saved on the way");
+  session.end();
+  session.end(); // the picker says "changed", then loses the focus
+  assert.equal(saves, 1);
   assert.deepEqual(list, ["#c026d5", "#aa0000"]);
 });
 
@@ -50,10 +57,10 @@ test("preferences hook re-exports the recent custom color API", () => {
   assert.match(source, /useRecentCustomColors\.js/);
 });
 
-test("dock renders recent custom swatches before the picker and keeps the 7 presets", () => {
+test("dock renders the recent places before the picker and keeps the 7 presets", () => {
   const dock = read("../src/components/app/ToolOptionsDock.jsx");
   assert.match(dock, /const COLORS = \["#1e1e1e", "#7c828d", "#e05252", "#d9820b", "#3a9663", "#2b79c2", "#ffffff"\]/);
-  assert.match(dock, /<RecentCustomSwatches[\s\S]{0,200}\/>\s*<ColorPicker label=\{`Custom/);
+  assert.match(dock, /<RecentColors[^\n]*\/>\s*<ColorPicker label=\{`Custom/);
   assert.match(dock, /title="Custom color \(click to pick\)"/);
   assert.match(dock, /is-rainbow/);
 });

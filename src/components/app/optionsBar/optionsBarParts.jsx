@@ -1,3 +1,4 @@
+import { MAX_RECENT_CUSTOM_COLORS } from "../../../features/navigation/recentCustomColors.js";
 import useOnePanel from "../../../features/navigation/onePanel.js";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { closeOnEscape } from "../../../features/hud/popoverEscape.js";
@@ -24,7 +25,8 @@ export function useOptionsPanel(rootRef, onClose = null) {
   const [openId, setOpenId] = useState(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const close = useCallback(() => { setOpenId(null); onCloseRef.current?.(); }, []);
+  const close = useCallback(() => setOpenId(null), []);
+  useEffect(() => (openId ? () => onCloseRef.current?.() : undefined), [openId]); // also when another panel takes its place
   useOnePanel("tool-options", Boolean(openId), close);
   const toggle = (id) => (openId === id ? close() : setOpenId(id));
   useEffect(() => {
@@ -196,3 +198,32 @@ function SteadySample({ value }) {
   return <svg width="112" height="30" viewBox="0 0 112 30" aria-hidden="true"><polyline points={smoother.points.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 export const SteadinessSlider = ({ value, onChange }) => <PercentSlider name="Steadiness" value={value} onChange={onChange}><SteadySample value={value} /></PercentSlider>;
+
+/** The colour picker of the system. `onEnd`: it closed. */
+export function ColorInput({ label, value, onChange, onEnd }) {
+  const ref = useRef(null);
+  const endRef = useRef(onEnd);
+  endRef.current = onEnd;
+  useEffect(() => { // React's onChange is the `input` event: every shade on the way
+    const input = ref.current, end = () => endRef.current?.();
+    input.addEventListener("change", end);
+    return () => input.removeEventListener("change", end);
+  }, []);
+  return <input ref={ref} type="color" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} onPointerDown={onEnd} onBlur={onEnd} />;
+}
+
+/** The colours picked last: always three places, so nothing moves when one is filled. `shown`: the colour as it looks here. */
+export function RecentColors({ colors, kind, activeColor, shown = (color) => color, onPick, plain = false }) {
+  const spot = (color, index) => {
+    if (!color) return plain ? null : <span key={`empty-${index}`} className="sk-opt-swatch is-recent is-empty" title="A colour you pick yourself is kept here" aria-hidden="true"><span className="sk-opt-dot" /></span>;
+    const active = String(activeColor || "").toLowerCase() === color;
+    return (
+      <button key={color} type="button" className={`sk-opt-swatch${plain ? "" : " is-recent"}${active ? " is-active" : ""}`}
+        aria-label={`Recent custom ${kind} color ${color}`} aria-pressed={active} title={`Recent colour ${color.toUpperCase()}`} onMouseDown={keepFocus} onClick={(event) => onPick(color, event)}>
+        <span className="sk-opt-dot" style={{ "--sw": shown(color) }} aria-hidden="true" />
+      </button>
+    );
+  };
+  const spots = Array.from({ length: MAX_RECENT_CUSTOM_COLORS }, (_, index) => spot(colors[index], index));
+  return plain ? spots : <div className="sk-opt-recent" role="group" aria-label="Recent colours"><span aria-hidden="true">Recent</span>{spots}</div>;
+}

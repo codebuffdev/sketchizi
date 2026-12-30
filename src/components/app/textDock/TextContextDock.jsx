@@ -1,3 +1,4 @@
+import { useOneBar } from "../../../features/hud/useOneBar.js";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { applyDarkModeFilter } from "@excalidraw/common";
 import { TEXT_CASES, TEXT_WRAP_MODES, transformCase } from "../../../features/canvas/textFormatting.js";
@@ -13,7 +14,7 @@ import { wrapTextToWidth } from "../../../features/canvas/richText/wrapText.js";
 import { measureFor } from "../../../features/canvas/richText/paint.js";
 import { measureTextBlock } from "../../../features/canvas/containerAutoExpand/textMeasure.js";
 import SpectrumPicker from "./SpectrumPicker.jsx";
-import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, keepFocus, useOptionsPanel } from "../optionsBar/optionsBarParts.jsx";
+import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, RecentColors, Separator, keepFocus, useOptionsPanel } from "../optionsBar/optionsBarParts.jsx";
 
 // Nine curated presets: ink + slate neutrals, warm and cool accents, emerald, and white for dark canvases.
 export const PRESET_COLORS = Object.freeze([
@@ -97,6 +98,7 @@ export default function TextContextDock({
   const sel = useSyncExternalStore(selectionStore.subscribe, selectionStore.get, selectionStore.get);
   const session = sel.editing ? editorBridge.session : null;
   const rangeMode = Boolean(session && sel.start !== sel.end);
+  const isPhone = !useOneBar();
   const rootRef = useRef(null);
   const { openId, toggle, close } = useOptionsPanel(rootRef, onEndColorSession);
   const [colorTarget, setColorTarget] = useState("text");
@@ -216,7 +218,7 @@ export default function TextContextDock({
 
   const spectrumValue = colorTarget === "badge" ? (badge?.color || "#34d399") : (activeColor || base);
   const onSpectrum = (color) => (colorTarget === "badge" ? (target && mapTextTargets((element) => elementWithBadge(element, color))) : pickTextColor(color));
-  const spectrumActive = !PRESET_COLORS.some(([c]) => c === activeColor) && !rangeMode;
+  const spectrumActive = !PRESET_COLORS.some(([c]) => c === activeColor) && !recentCustomColors.includes(activeColor) && !rangeMode;
   const clearBadge = () => { mapTextTargets((element) => elementWithBadge(element, null)); notifyRichChanged(); };
   const strikeKeys = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘⇧X" : "Ctrl+Shift+X";
   const resetLabel = rangeMode ? "Clear formatting on selection" : "Reset formatting";
@@ -233,6 +235,7 @@ export default function TextContextDock({
             onMouseDown={keepFocus} onClick={(event) => swatchClick(event, color)}><ColorDot color={shown(color, theme)} /></button>
         );
       })}
+      {!isPhone && <RecentColors colors={recentCustomColors} kind="text" activeColor={activeColor} shown={(color) => shown(color, theme)} onPick={(color, event) => swatchClick(event, color)} />}
       {!compact && (
         <button type="button" className={`sk-opt-swatch is-custom${openId === "color" ? " is-open" : ""}${spectrumActive ? " is-active" : ""}`} aria-label="Custom color" title="Custom color and badge fill"
           aria-haspopup="dialog" aria-expanded={openId === "color"} onMouseDown={keepFocus} onClick={() => toggle("color")}><span className="sk-opt-dot is-rainbow" aria-hidden="true" /></button>
@@ -242,7 +245,7 @@ export default function TextContextDock({
   const spectrum = (
     <div className="sk-td-color">
       <Choices label="Color target" value={colorTarget} onChange={setColorTarget} options={[{ value: "text", label: "Text" }, { value: "badge", label: "Badge fill", disabled: !target }]} />
-      <SpectrumPicker value={spectrumValue} onChange={onSpectrum} onCommit={(color) => onCommitColor?.(color)} recent={recentCustomColors} />
+      <SpectrumPicker value={spectrumValue} onChange={onSpectrum} onCommit={(color) => onCommitColor?.(color)} recent={isPhone ? recentCustomColors : []} />
       {badge && <button type="button" className="sk-opt-choice" onMouseDown={keepFocus} onClick={clearBadge}><span>Remove badge fill</span></button>}
     </div>
   );

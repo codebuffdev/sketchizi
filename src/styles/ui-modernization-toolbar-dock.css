@@ -1337,6 +1337,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.app .contextual-formatting-toolbar .format-recent { display: inline-flex; align-items: center; gap: 8px; }
+.app .contextual-formatting-toolbar .format-recent .format-option-swatch { border-radius: 6px; }
+.app .contextual-formatting-toolbar .format-recent-empty { box-sizing: border-box; width: 26px; height: 26px; border: 1px dashed currentColor; border-radius: 6px; opacity: .4; }
 .app .contextual-formatting-toolbar .format-option-swatch {
   display: inline-flex;
   align-items: center;

@@ -185,9 +185,8 @@ test('contextual toolbar offers a native custom stroke and text color picker', (
   const toolbar = readFileSync(new URL('../src/components/app/ContextualFormattingToolbar.jsx', import.meta.url), 'utf8');
   const dockCss = readFileSync(new URL('../src/styles/ui-modernization-toolbar-dock.css', import.meta.url), 'utf8');
   assert.match(toolbar, /className="format-option-section"/);
-  assert.match(toolbar, /type="color"/);
-  assert.match(toolbar, /aria-label="Choose custom color"/);
-  assert.match(toolbar, /applyFormatting\(\{ strokeColor: event\.target\.value \}\)/);
+  assert.match(toolbar, /<ColorInput label="Choose custom color"/);
+  assert.match(toolbar, /applyFormatting\(\{ strokeColor: color \}\); commitRecent\(color/);
   assert.ok(dockCss.includes(".format-custom-color input"));
 });
 
@@ -239,7 +238,8 @@ test('custom stroke color picker is visible and remains keyboard-accessible', ()
   const toolbarSource = readFileSync(new URL('../src/components/app/ContextualFormattingToolbar.jsx', import.meta.url), 'utf8');
   const toolbarCss = readFileSync(new URL('../src/styles/ui-modernization-toolbar-dock.css', import.meta.url), 'utf8');
   assert.match(toolbarSource, /className="format-custom-color-icon"/);
-  assert.match(toolbarSource, /type="color" aria-label="Choose custom color"/);
+  assert.match(toolbarSource, /<ColorInput label="Choose custom color"/);
+  assert.match(readFileSync(new URL('../src/components/app/optionsBar/optionsBarParts.jsx', import.meta.url), 'utf8'), /type="color" aria-label=\{label\}/);
   assert.match(toolbarCss, /\.format-custom-color-icon[\s\S]*?pointer-events: none/);
   assert.match(toolbarCss, /\.format-custom-color input[\s\S]*?opacity: 0/);
 });
@@ -259,7 +259,7 @@ test('rectangle and diamond stroke popovers include edge, fill, and custom backg
   const toolbar = readFileSync(new URL('../src/components/app/ContextualFormattingToolbar.jsx', import.meta.url), 'utf8');
   const styles = readFileSync(new URL('../src/styles/ui-modernization-toolbar-dock.css', import.meta.url), 'utf8');
   assert.match(toolbar, /Choose custom background color/);
-  assert.match(toolbar, /onChange=\{\(event\) => applyFormatting\(\{ backgroundColor: event\.target\.value \}\)\}/);
+  assert.match(toolbar, /onChange=\{\(color\) => \{ applyFormatting\(\{ backgroundColor: color \}\); commitRecent\(color/);
   assert.ok(toolbar.includes('first?.type === "rectangle" || first?.type === "diamond" || first?.type === "line"'));
   assert.ok(toolbar.includes("(hasLine || hasShape)"));
   assert.match(styles, /\.format-edge-square/);

@@ -1,5 +1,5 @@
 export const RECENT_CUSTOM_COLORS_KEY = "sketchizi.recentCustomColors";
-export const MAX_RECENT_CUSTOM_COLORS = 2;
+export const MAX_RECENT_CUSTOM_COLORS = 3;
 export const RECENT_CUSTOM_COLORS_EVENT = "sketchizi:recent-custom-colors";
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -32,16 +32,21 @@ export function writeRecentCustomColors(colors) {
   try { localStorage.setItem(RECENT_CUSTOM_COLORS_KEY, JSON.stringify(colors)); } catch {}
 }
 
-/**
- * Pure reducer. Prepends `color` (deduplicated, capped). Presets are never
- * stored. With `replaceHead`, the newest entry is swapped instead of pushed:
- * the native picker fires `input` continuously while dragging, and this stops
- * intermediate shades from evicting older saved colors.
- */
-export function addRecentCustomColor(current, color, { presets = [], replaceHead = false, max = MAX_RECENT_CUSTOM_COLORS } = {}) {
+/** Newest first, without duplicates, no more than `max`. A preset is never stored: it has its own place. */
+export function addRecentCustomColor(current, color, { presets = [], max = MAX_RECENT_CUSTOM_COLORS } = {}) {
   if (!isHexColor(color)) return current;
   const next = String(color).toLowerCase();
-  if (presets.some((preset) => String(preset).toLowerCase() === next)) return current;
-  const base = replaceHead ? current.slice(1) : current;
-  return normalizeRecentCustomColors([next, ...base.filter((entry) => entry !== next)], max);
+  if (current[0] === next || presets.some((preset) => String(preset).toLowerCase() === next)) return current;
+  return normalizeRecentCustomColors([next, ...current], max);
+}
+
+/**
+ * One visit to a colour picker. It reports every shade the pointer passes; only the last one is kept, when it closes.
+ */
+export function createPickSession(save) {
+  let last = null;
+  return {
+    pick: (color, presets) => { last = { color, presets }; },
+    end: () => { const done = last; last = null; if (done) save(done.color, done.presets); },
+  };
 }

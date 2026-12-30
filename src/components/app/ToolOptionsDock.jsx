@@ -31,7 +31,7 @@ import { inertAttr } from "../../utils/inertAttribute.js";
 import PhoneStyleBar, { deleteSelection } from "./phone/PhoneStyleBar.jsx";
 import { TOOL_STYLE_EVENT } from "./phone/PhoneDock.jsx";
 import { useOneBar } from "../../features/hud/useOneBar.js";
-import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, Separator, SteadinessSlider, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
+import { Choices, ColorDot, ColorInput, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, RecentColors, Separator, SteadinessSlider, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
 import { getSteadiness, setSteadiness } from "../../features/canvas/mousePen.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import { findChild, findSlot } from "./primaryDockModel.js";
@@ -84,43 +84,15 @@ const sameColor = (a, b) => String(a || "").toLowerCase() === String(b || "").to
 
 /** Rainbow swatch that opens the system color picker; it shows the current color when that is not a preset. */
 function ColorPicker({ label, value, onChange, presets = [], recentCustomColors = [], onCommit = null, onEndSession = null }) {
-  const inputRef = useRef(null);
-  const endSessionRef = useRef(onEndSession);
-  endSessionRef.current = onEndSession;
-  useEffect(() => {
-    // The native `change` event fires when the picker is dismissed; it closes
-    // the "pick session" so the next pick is stored as a new recent color.
-    const input = inputRef.current;
-    if (!input) return undefined;
-    const end = () => endSessionRef.current?.();
-    input.addEventListener("change", end);
-    return () => input.removeEventListener("change", end);
-  }, []);
   const hasValue = isHexColor(value);
   const safeValue = hasValue ? value : (recentCustomColors[0] || "#ffffff");
   const isCustomActive = hasValue && ![...presets, ...recentCustomColors].some((preset) => sameColor(preset, value));
   return (
     <label className={`sk-opt-swatch is-custom${isCustomActive ? " is-active" : ""}`} title="Custom color (click to pick)">
       <span className={`sk-opt-dot${isCustomActive ? "" : " is-rainbow"}`} style={isCustomActive ? { "--sw": safeValue } : undefined} aria-hidden="true" />
-      <input ref={inputRef} type="color" aria-label={label} value={safeValue}
-        onChange={(event) => { onChange(event.target.value); onCommit?.(event.target.value); }}
-        onPointerDown={() => onEndSession?.()} onBlur={() => onEndSession?.()} />
+      <ColorInput label={label} value={safeValue} onChange={(color) => { onChange(color); onCommit?.(color); }} onEnd={onEndSession} />
     </label>
   );
-}
-
-function RecentCustomSwatches({ colors, presets, activeColor, kind, theme, onPick }) {
-  const visible = colors.filter((color) => !presets.some((preset) => sameColor(preset, color)));
-  return visible.map((color) => {
-    const active = sameColor(activeColor, color);
-    return (
-      <button key={`recent-${color}`} type="button" className={`sk-opt-swatch${active ? " is-active" : ""}`}
-        aria-label={`Recent custom ${kind} color ${color}`} aria-pressed={active} title={`Recent custom color ${color}`}
-        onMouseDown={keepFocus} onClick={() => onPick(color)}>
-        <ColorDot color={["stroke", "icon"].includes(kind) ? displayColorForTheme(color, theme) : color} />
-      </button>
-    );
-  });
 }
 
 const ARRANGE_LAYOUTS = [
@@ -700,7 +672,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
             </button>
           );
         })}
-        <RecentCustomSwatches colors={recentCustomColors} presets={presetColors} kind={isStamp ? "stroke" : kindOfColor} activeColor={targetColor} theme={appState.theme} onPick={setTargetColor} />
+        {/* A phone has no room for the fixed places. */}
+        <RecentColors plain={isPhone} colors={recentCustomColors} kind={isStamp ? "stroke" : kindOfColor} activeColor={targetColor} shown={["stroke", "icon", "stamp"].includes(kindOfColor) ? (color) => displayColorForTheme(color, appState.theme) : undefined} onPick={setTargetColor} />
         <ColorPicker label={`Custom ${kindOfColor} color`} value={targetColor} onChange={setTargetColor} {...colorPickerProps} presets={presetColors} />
       </div>
       {iconOnlySelection && iconAppearance.canRestore && <IconButton name="Original colors" onClick={() => iconAppearance.apply({ kind: "restore", patch: () => ICON_RESTORE_PATCH })}><OptIcon d={ICONS.restore} /></IconButton>}

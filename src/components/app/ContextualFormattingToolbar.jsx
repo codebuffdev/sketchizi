@@ -8,7 +8,8 @@ import { freeDrawDisplayWidth } from "../../features/canvas/freeDrawStrokeWidth.
 import { normalizeToolKey } from "../../features/canvas/toolStylePresets.js";
 import { normalizeArrowheadPatch, swapArrowheadsPatch, toUiArrowhead } from "../../features/canvas/arrowheads.js";
 import { getRoutingMode, getRoutingPatch } from "../../features/canvas/arrowRouting.js";
-import { isHexColor } from "../../features/navigation/recentCustomColors.js";
+import { MAX_RECENT_CUSTOM_COLORS, isHexColor } from "../../features/navigation/recentCustomColors.js";
+import { ColorInput } from "./optionsBar/optionsBarParts.jsx";
 import { useRecentCustomColors } from "../../features/navigation/useRecentCustomColors.js";
 import { commitStyleScene } from "../../features/canvas/styleOnlyUpdate.js";
 
@@ -218,14 +219,16 @@ const keepTextSelection = (event) => {
 
 const sameColor = (a, b) => String(a || "").toLowerCase() === String(b || "").toLowerCase();
 
-// Last-used custom colors render as ordinary swatches so they can be re-applied
-// with a single click, without reopening the color picker.
-function RecentCustomSwatches({ colors, presets, current, fill = false, onPick }) {
-  return colors
-    .filter((color) => !presets.some(([preset]) => sameColor(preset, color)))
-    .map((color) => (
-      <Swatch key={`recent-${color}`} color={color} label={`Recent custom color ${color}`} selected={sameColor(current, color)} fill={fill} onClick={() => onPick(color)} />
-    ));
+/** The colours picked last, in three fixed places (as in the bar at the bottom). */
+function RecentCustomSwatches({ colors, current, fill = false, onPick }) {
+  return (
+    <span className="format-recent" role="group" aria-label="Recent colours">
+      <span aria-hidden="true">Recent</span>
+      {Array.from({ length: MAX_RECENT_CUSTOM_COLORS }, (_, index) => (colors[index]
+        ? <Swatch key={colors[index]} color={colors[index]} label={`Recent custom color ${colors[index]}`} selected={sameColor(current, colors[index])} fill={fill} onClick={() => onPick(colors[index])} />
+        : <span key={index} className="format-recent-empty" aria-hidden="true" />))}
+    </span>
+  );
 }
 
 export default function ContextualFormattingToolbar({
@@ -628,7 +631,7 @@ export default function ContextualFormattingToolbar({
           <div className="format-option-label">{(onlyTextSelection && !toolMode) || activeToolMode === "text" ? "Text color" : "Stroke color"}</div>
           <div className="format-option-row">
             {strokePalette.map(([color, label]) => <Swatch key={color} color={color} label={label} selected={currentStroke === color} onClick={() => applyFormatting({ strokeColor: color })} />)}
-            <RecentCustomSwatches colors={recentCustomColors} presets={strokePalette} current={currentStroke} onPick={(color) => applyFormatting({ strokeColor: color })} />
+            <RecentCustomSwatches colors={recentCustomColors} current={currentStroke} onPick={(color) => applyFormatting({ strokeColor: color })} />
             <label
               className={`format-custom-color${isHexColor(currentStroke) && !strokePalette.some(([preset]) => sameColor(preset, currentStroke)) ? "" : " is-rainbow"}`}
               title="Custom color (click to pick)"
@@ -636,7 +639,7 @@ export default function ContextualFormattingToolbar({
               style={{ "--custom-color-value": /^#[0-9a-f]{6}$/i.test(currentStroke || "") ? currentStroke : "#7c3aed" }}
             >
               <span className="format-custom-color-icon" aria-hidden="true">✎</span>
-              <input type="color" aria-label="Choose custom color" value={/^#[0-9a-f]{6}$/i.test(currentStroke || "") ? currentStroke : (recentCustomColors[0] || "#7c3aed")} onChange={(event) => applyFormatting({ strokeColor: event.target.value })} onInput={(event) => commitRecent(event.target.value, strokePalette.map(([c]) => c))} onPointerDown={() => endPickSession()} onBlur={() => endPickSession()} />
+              <ColorInput label="Choose custom color" value={/^#[0-9a-f]{6}$/i.test(currentStroke || "") ? currentStroke : (recentCustomColors[0] || "#7c3aed")} onChange={(color) => { applyFormatting({ strokeColor: color }); commitRecent(color, strokePalette.map(([c]) => c)); }} onEnd={endPickSession} />
             </label>
           </div>
         </div>
@@ -645,7 +648,7 @@ export default function ContextualFormattingToolbar({
             <div className="format-option-label">Background</div>
             <div className="format-option-row">
               {backgroundPalette.map(([color, label]) => <Swatch key={color} color={color} label={label} selected={currentFill === color} fill onClick={() => applyFormatting({ backgroundColor: color })} />)}
-              <RecentCustomSwatches colors={recentCustomColors} presets={backgroundPalette} current={currentFill} fill onPick={(color) => applyFormatting({ backgroundColor: color })} />
+              <RecentCustomSwatches colors={recentCustomColors} current={currentFill} fill onPick={(color) => applyFormatting({ backgroundColor: color })} />
               <label
                 className={`format-custom-color format-custom-fill-color${isHexColor(currentFill) && !backgroundPalette.some(([preset]) => sameColor(preset, currentFill)) ? "" : " is-rainbow"}`}
                 title="Custom color (click to pick)"
@@ -653,14 +656,7 @@ export default function ContextualFormattingToolbar({
                 style={{ "--custom-color-value": /^#[0-9a-f]{6}$/i.test(currentFill || "") ? currentFill : "#e7bfc1" }}
               >
                 <span className="format-custom-color-icon" aria-hidden="true">✎</span>
-                <input
-                  type="color"
-                  aria-label="Choose custom background color"
-                  value={/^#[0-9a-f]{6}$/i.test(currentFill || "") ? currentFill : (recentCustomColors[0] || "#e7bfc1")}
-                  onChange={(event) => applyFormatting({ backgroundColor: event.target.value })}
-                  onInput={(event) => commitRecent(event.target.value, backgroundPalette.map(([c]) => c))}
-                  onPointerDown={endPickSession} onBlur={endPickSession}
-                />
+                <ColorInput label="Choose custom background color" value={/^#[0-9a-f]{6}$/i.test(currentFill || "") ? currentFill : (recentCustomColors[0] || "#e7bfc1")} onChange={(color) => { applyFormatting({ backgroundColor: color }); commitRecent(color, backgroundPalette.map(([c]) => c)); }} onEnd={endPickSession} />
               </label>
             </div>
           </div>
@@ -933,10 +929,10 @@ export default function ContextualFormattingToolbar({
                   <div className="format-option-label">Background</div>
                   <div className="format-option-row">
                     {FILL_COLORS.map(([color, label]) => <Swatch key={color} color={color} label={label} selected={currentFill === color} fill onClick={() => applyFormatting({ backgroundColor: color })} />)}
-                    <RecentCustomSwatches colors={recentCustomColors} presets={FILL_COLORS} current={currentFill} fill onPick={(color) => applyFormatting({ backgroundColor: color })} />
+                    <RecentCustomSwatches colors={recentCustomColors} current={currentFill} fill onPick={(color) => applyFormatting({ backgroundColor: color })} />
                     <label className={`format-custom-color format-custom-fill-color${isHexColor(currentFill) && !FILL_COLORS.some(([preset]) => sameColor(preset, currentFill)) ? "" : " is-rainbow"}`} title="Custom color (click to pick)" aria-label="Choose custom background color" style={{ "--custom-color-value": isHexColor(currentFill) ? currentFill : "#e7bfc1" }}>
                       <span className="format-custom-color-icon" aria-hidden="true">✎</span>
-                      <input type="color" aria-label="Choose custom background color" value={/^#[0-9a-f]{6}$/i.test(currentFill) ? currentFill : (recentCustomColors[0] || "#e7bfc1")} onChange={(event) => applyFormatting({ backgroundColor: event.target.value })} onInput={(event) => commitRecent(event.target.value, FILL_COLORS.map(([c]) => c))} onPointerDown={endPickSession} onBlur={endPickSession} />
+                      <ColorInput label="Choose custom background color" value={/^#[0-9a-f]{6}$/i.test(currentFill) ? currentFill : (recentCustomColors[0] || "#e7bfc1")} onChange={(color) => { applyFormatting({ backgroundColor: color }); commitRecent(color, FILL_COLORS.map(([c]) => c)); }} onEnd={endPickSession} />
                     </label>
                   </div>
                 </div>

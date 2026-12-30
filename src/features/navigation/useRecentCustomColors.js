@@ -3,19 +3,28 @@ import {
   RECENT_CUSTOM_COLORS_EVENT,
   RECENT_CUSTOM_COLORS_KEY,
   addRecentCustomColor,
+  createPickSession,
   readRecentCustomColors,
   writeRecentCustomColors,
 } from "./recentCustomColors.js";
 
+const save = (color, presets) => {
+  const current = readRecentCustomColors();
+  const next = addRecentCustomColor(current, color, { presets });
+  if (next === current) return;
+  writeRecentCustomColors(next);
+  window.dispatchEvent(new Event(RECENT_CUSTOM_COLORS_EVENT));
+};
+
 /**
- * Shared, persisted list of recent custom colors. Every hook instance stays in
- * sync (same tab via a custom event, other tabs via the `storage` event).
- * `commitRecent(color, presets)` records a color from the picker; call
- * `endPickSession()` when the picker closes/blur so the next pick is a new entry.
+ * The colours picked last, shared by Line, Fill and text, kept after a reload. Every user of the hook stays in step (in
+ * this tab by an event of our own, in others by `storage`). A picker calls `commitRecent(color, presets)` for each shade
+ * and `endPickSession()` when it closes, which saves the last one.
  */
 export function useRecentCustomColors() {
-  const [recent, setRecent] = useState(() => readRecentCustomColors());
-  const sessionRef = useRef(false);
+  const [recent, setRecent] = useState(readRecentCustomColors);
+  const session = useRef(null);
+  session.current ||= createPickSession(save);
 
   useEffect(() => {
     const sync = () => setRecent(readRecentCustomColors());
@@ -25,20 +34,12 @@ export function useRecentCustomColors() {
     return () => {
       window.removeEventListener(RECENT_CUSTOM_COLORS_EVENT, sync);
       window.removeEventListener("storage", onStorage);
+      session.current.end();
     };
   }, []);
 
-  const commitRecent = useCallback((color, presets = []) => {
-    const current = readRecentCustomColors();
-    const next = addRecentCustomColor(current, color, { presets, replaceHead: sessionRef.current });
-    if (next === current) return;
-    sessionRef.current = true;
-    writeRecentCustomColors(next);
-    setRecent(next);
-    try { window.dispatchEvent(new Event(RECENT_CUSTOM_COLORS_EVENT)); } catch {}
-  }, []);
-
-  const endPickSession = useCallback(() => { sessionRef.current = false; }, []);
+  const commitRecent = useCallback((color, presets = []) => session.current.pick(color, presets), []);
+  const endPickSession = useCallback(() => session.current.end(), []);
 
   return { recentCustomColors: recent, commitRecent, endPickSession };
 }
