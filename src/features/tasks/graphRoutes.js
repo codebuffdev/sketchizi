@@ -69,10 +69,12 @@ export function routeAround(edges, places, cardWidth = GRAPH_CARD_WIDTH) {
     const ins = (b.x > a.x ? IN : [26, 20, 32, ...IN]).map((gap) => to.x - gap).filter((x) => free(others, x, b.y, b.x, b.y));
     let best = null;
     search: for (const { y } of lanes) {
-      for (const x1 of outs) {
-        if (!free(boxes.filter((box) => box !== from || y !== a.y), x1, a.y, x1, y)) continue;
-        for (const x2 of ins) {
-          if (!free(boxes, x2, y, x2, b.y) || !free(boxes, x1, y, x2, y)) continue;
+      const down = outs.filter((x) => free(y === a.y ? others.concat(to) : boxes, x, a.y, x, y));
+      const back = down.length ? ins.filter((x) => free(boxes, x, y, x, b.y)) : [];
+      const beside = back.length ? boxes.filter((box) => !free([box], -Infinity, y, Infinity, y)) : [];
+      for (const x1 of down) {
+        for (const x2 of back) {
+          if (!free(beside, x1, y, x2, y)) continue;
           const pieces = [piece(true, x1, a.y, y), piece(false, y, x1, x2), piece(true, x2, y, b.y)].filter((one) => one.to > one.from);
           const route = { pieces, d: roundedPath([a, { x: x1, y: a.y }, { x: x1, y }, { x: x2, y }, { x: x2, y: b.y }, b]) };
           best ||= route;

@@ -114,7 +114,7 @@ test("icons land side by side with their name, as one undo step", async ({ page 
 
 test("a switch puts icons down without their name, close together, and is remembered; an icon alone still takes a color", async ({ page }) => {
   await openLibrary(page);
-  const names = page.getByRole("switch", { name: "Name under the icon" });
+  const names = page.getByRole("switch", { name: "Label under the icon" });
   await expect(names).toBeChecked();
   await add(page, "User");
   await names.click();

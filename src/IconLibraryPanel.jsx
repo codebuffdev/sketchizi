@@ -251,7 +251,7 @@ export default function IconLibraryPanel({
       </nav>
       <div className="icon-lib-results" aria-label="Icon results" role="region">{content}</div>
       {!assignmentMode && (
-        <button type="button" role="switch" className="icon-lib-names" aria-checked={withNames} onClick={() => { showIconNames(!withNames); setWithNames(!withNames); }}>Name under the icon</button>
+        <button type="button" role="switch" className="icon-lib-names" aria-checked={withNames} onClick={() => { showIconNames(!withNames); setWithNames(!withNames); }}>Label under the icon</button>
       )}
     </aside>
   );
