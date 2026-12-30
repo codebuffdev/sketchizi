@@ -101,11 +101,25 @@ export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, comp
 
 // ------------------------------------------------------------------ Board
 
+/** The small line under a title on the Board and in the Week. `day: false` where the place already says the day. */
+export function TaskFacts({ task, blockers, day = true }) {
+  const steps = task.subtasks.length;
+  if (!blockers.length && !(day && task.dueDate) && !task.timeSlot && !task.tag && !steps && !task.pomodorosCompleted) return null;
+  return (
+    <div className="tm-card-meta">
+      {blockers.length > 0 && <BlockedPill blockers={blockers} />}
+      <When task={task} today={day} />
+      {steps > 0 && <span className="tm-card-steps">{task.subtasks.filter((s) => s.done).length} of {steps}</span>}
+      {task.tag && <span className="tm-tag">#{task.tag}</span>}
+      <Rounds count={task.pomodorosCompleted} />
+    </div>
+  );
+}
+
 function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, onOpen, onOpenCanvas }) {
-  const done = task.status === "DONE", steps = task.subtasks.length;
+  const done = task.status === "DONE";
   const running = useTaskStore((s) => isTimed(s.timer, task.id));
   const { name } = PRIORITIES[task.priority];
-  const about = blockers.length > 0 || task.dueDate || task.timeSlot || task.tag || steps > 0 || task.pomodorosCompleted > 0;
   return (
     <article className={`tm-card is-p${task.priority}${blockers.length ? " is-blocked" : ""}${focused ? " is-focused" : ""}${running ? " is-running" : ""}${done ? " is-done" : ""}${dragging ? " is-dragging" : ""}`}
       draggable data-task-id={task.id}
@@ -115,15 +129,7 @@ function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, o
       <CheckCircle done={done} locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} hint={`${name} priority`} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleDone(task.id)} />
       <div className="tm-card-body">
         <div className="tm-card-title">{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</div>
-        {about && (
-          <div className="tm-card-meta">
-            {blockers.length > 0 && <BlockedPill blockers={blockers} />}
-            <When task={task} />
-            {steps > 0 && <span className="tm-card-steps">{task.subtasks.filter((s) => s.done).length} of {steps}</span>}
-            {task.tag && <span className="tm-tag">#{task.tag}</span>}
-            <Rounds count={task.pomodorosCompleted} />
-          </div>
-        )}
+        <TaskFacts task={task} blockers={blockers} />
         <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
       </div>
       <div className="tm-card-actions">

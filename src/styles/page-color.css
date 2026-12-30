@@ -13,7 +13,7 @@
 :root[data-page-color] .mdt-root.mdt-root { --mdt-bg: var(--page-color); --mdt-surface: var(--page-raised); --mdt-paper: var(--page-raised-2); --mdt-code-bg: var(--page-sunken); }
 :root[data-page-color] .tb-root.tb-root { --tb-bg: var(--page-color); --tb-surface: var(--page-raised); --tb-surface-2: var(--page-raised-2); }
 :root[data-page-color] .nl-root.nl-root { --nl-bg: var(--page-color); --nl-card: var(--page-raised); --nl-soft: var(--page-raised-2); }
-:root[data-page-color] .tm-root.tm-root { background-color: var(--page-color); --tm-canvas: var(--page-color); --tm-card: var(--page-raised); --tm-inset: var(--page-sunken); --tm-hot: var(--page-raised-2); }
+:root[data-page-color] .tm-root.tm-root { background-color: var(--page-color); --tm-canvas: var(--page-color); --tm-card: var(--page-raised); --tm-inset: var(--page-sunken); --tm-hot: var(--page-raised-2); --tm-hover: var(--page-raised-2); }
 /* To-do names these colours itself in dark. */
 :root[data-page-color] .tm-root.tm-root.is-dark :is(.tm-header .tm-pill-btn, .tm-seg, .tm-quickadd, .tm-count-pill, .tm-completed-chip.is-hidden) { border-color: rgb(255 255 255 / .1); background: var(--page-raised); }
 :root[data-page-color] .tm-root.tm-root.is-dark :is(.tm-header .tm-pill-btn:hover, .tm-seg button.is-active) { background: var(--page-raised-2); }

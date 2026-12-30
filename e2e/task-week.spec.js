@@ -73,11 +73,11 @@ test("what was left moves to today, with Undo, and other weeks stay to look at",
   await open(page, TASKS);
   await page.getByRole("button", { name: "Move Call the hall to today" }).click();
   await expect(day(page, "Wednesday")).toContainText("Call the hall");
-  await expect(page.locator(".tm-week-left")).toContainText("2 left from before");
+  await expect(page.locator(".tm-week-left .tm-week-title")).toHaveText(["Pick a photo", "Answer the bank"]);
   await page.getByRole("button", { name: "Move to today", exact: true }).click();
   await expect(day(page, "Wednesday").locator(".tm-week-title")).toHaveCount(6);
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator(".tm-week-left")).toContainText("2 left from before");
+  await expect(page.locator(".tm-week-left .tm-week-title")).toHaveText(["Pick a photo", "Answer the bank"]);
   await page.getByRole("button", { name: "Week before" }).click();
   await expect(day(page, "Wednesday").locator(".tm-week-title")).toHaveText(["Pick a photo"]);
   await page.getByRole("button", { name: "This week", exact: true }).click();
@@ -121,4 +121,18 @@ for (const [width, height] of [[1024, 768], [390, 844]]) test(`the week fits ${w
   await expect(page.locator(".tm-day:visible")).toHaveCount(1);
   await page.locator(".tm-week-strip").getByRole("button", { name: /^Saturday/ }).click();
   await expect(page.locator(".tm-day:visible .tm-week-title")).toHaveText(["Swim"]);
+});
+
+test("what has no day waits beside the week, and an empty day that is over takes little room", async ({ page }) => {
+  await open(page, TASKS.filter((task) => task.dueDate !== "2026-12-28"));
+  const box = (locator) => locator.boundingBox();
+  const side = await box(page.locator(".tm-anyday"));
+  expect(side.x + side.width).toBeLessThan((await box(day(page, "Monday"))).x);
+  expect((await box(day(page, "Monday"))).width).toBeLessThan(50);
+  expect((await box(day(page, "Wednesday"))).width).toBeGreaterThan((await box(day(page, "Thursday"))).width);
+  await page.locator('[data-task-id="d"]').dragTo(day(page, "Monday"));
+  await expect(day(page, "Monday").locator(".tm-week-title")).toHaveText(["Test with users"]);
+  await page.locator(".tm-anyday .tm-week-task", { hasText: "Holiday photos" }).hover();
+  await page.getByRole("button", { name: "Move Holiday photos to today" }).click();
+  await expect(day(page, "Wednesday")).toContainText("Holiday photos");
 });

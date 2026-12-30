@@ -569,14 +569,17 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .tm-theme.is-dark .tm-completed-chip.is-visible, .tm-theme.is-dark .tm-completed-chip.is-visible:hover { background: rgb(16 185 129 / .1); border-color: rgb(16 185 129 / .3); color: #34d399; }
 
 /* ---- Week: the same tasks, by day ---- */
-.tm-page.is-week { max-width: 1560px; padding-left: 124px; padding-right: 28px; }   /* clear of the filter rail */
+.tm-page.is-week { max-width: 1760px; padding-left: 124px; padding-right: 28px; }   /* clear of the filter rail */
 .tm-page.is-week .tm-header { margin-right: 32px; }   /* clear of the account button */
 .tm-week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; margin-bottom: 12px; }
 .tm-week-bar h2 { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tm-week-bar > .tm-btn { margin-left: 8px; }
-.tm-week-left { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-size: 13px; color: var(--tm-muted); }
 .tm-week-strip { display: none; }
-.tm-week-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(max(190px, calc(50vh - 205px)), auto)); gap: 10px; }
+/* The days, with what has no day yet beside them. An open task leaves less room than the window says, so the days measure the week. */
+.tm-week { container: week / inline-size; display: grid; grid-template-columns: minmax(210px, 280px) minmax(0, 1fr); gap: 0 16px; align-items: start; }
+.tm-week-bar, .tm-week-strip { grid-column: 1 / -1; }
+.tm-week-side { grid-area: 3 / 1; display: grid; gap: 10px; min-width: 0; }
+.tm-week-days { grid-area: 3 / 2; display: grid; grid-template-columns: var(--week-columns); grid-template-rows: repeat(2, minmax(clamp(170px, 24vh, 230px), auto)); gap: 10px; }
 .tm-day { grid-row: 1 / 3; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--tm-line-strong); border-radius: 14px; background: var(--tm-card); transition: border-color .15s, background .15s; }
 .tm-day:nth-child(6) { grid-area: 1 / 6; }
 .tm-day:nth-child(7) { grid-area: 2 / 6; }
@@ -584,9 +587,12 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .tm-day header span { font-size: 12.5px; color: var(--tm-muted); white-space: nowrap; }
 .tm-day.is-today { border-color: var(--tm-ink); }
 .tm-day.is-today header span { padding: 2px 8px; border-radius: 7px; background: var(--tm-ink); color: var(--tm-canvas); font-weight: 600; }
+.tm-day.is-thin { align-items: center; padding: 8px 0; background: none; }
+.tm-day.is-thin header { justify-content: flex-start; padding: 4px 0; writing-mode: vertical-rl; }
+.tm-day.is-thin .tm-day-add { display: none; }
 .tm-day.is-over, .tm-anyday.is-over { border-color: var(--tm-emerald); background: var(--tm-emerald-soft); }
-.tm-day ul { display: flex; flex-direction: column; gap: 3px; }
-.tm-day ul:empty { display: none; }
+:is(.tm-day, .tm-week-side) ul { display: flex; flex-direction: column; gap: 3px; }
+:is(.tm-day, .tm-week-side) ul:empty { display: none; }
 .tm-week-task { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 8px; position: relative; padding: 5px 6px; border: 1px solid transparent; border-radius: 9px; cursor: grab; }
 .tm-week-task .tm-row-focus { position: absolute; right: 3px; bottom: 3px; width: 26px; height: 26px; justify-content: center; padding: 0; background: var(--tm-hover); }
 .tm-week-task .tm-row-focus span { display: none; }
@@ -600,29 +606,35 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .tm-week-task .tm-check { margin-top: 1px; }
 .tm-week-title { flex: 1 1 calc(100% - 30px); min-width: 0; font-size: 13.5px; line-height: 20px; overflow-wrap: anywhere; }
 .tm-week-task.is-done .tm-week-title { text-decoration: line-through; color: var(--tm-muted); }
-.tm-week-task > :is(time, .tm-week-today) { margin-left: 26px; }
-.tm-week-task time + .tm-week-today { margin-left: 0; }
+.tm-week-task > .tm-week-today { margin-left: 26px; }
+.tm-week-task .tm-card-meta { flex: 1 1 auto; gap: 0 8px; min-width: 0; min-height: 20px; margin-left: 26px; }
+.tm-week-task .tm-card-meta + .tm-week-today { flex: none; margin-left: 0; }
+.tm-week-today { margin-left: 0; }
 .tm-week-task time { font-size: 12px; line-height: 20px; color: var(--tm-muted); font-variant-numeric: tabular-nums; }
 .tm-week-today { height: 20px; padding: 0 7px; border: 1px solid var(--tm-line-strong); border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--tm-muted); white-space: nowrap; }
 .tm-week-today:hover { color: var(--tm-ink); background: var(--tm-hover); }
+.tm-week-today.is-quiet { position: absolute; right: 31px; bottom: 3px; height: 26px; background: var(--tm-hover); }
+.tm-week-task:not(:hover, .is-focused) .tm-week-today.is-quiet:not(:focus-visible) { opacity: 0; }
+@media (hover: none) { .tm-week-today.is-quiet { display: none; } }
 .tm-day-add input { width: 100%; height: 30px; padding: 0 8px; font: inherit; font-size: 13.5px; }
 .tm-day-add input::placeholder { color: var(--tm-muted); opacity: 1; }
 .tm-root .tm-day-add input.sketchizi-quick-input:focus { border-radius: 8px !important; background: var(--tm-hover) !important; }
-.tm-anyday { display: flex; align-items: flex-start; gap: 6px 14px; margin-top: 10px; padding: 8px 14px; border: 1px solid var(--tm-line-strong); border-radius: 14px; background: var(--tm-card); transition: border-color .15s, background .15s; }
-.tm-anyday > strong { flex: none; font-size: 13.5px; line-height: 32px; }
-.tm-anyday ul { display: flex; flex-wrap: wrap; gap: 0 10px; min-width: 0; max-height: 132px; overflow-y: auto; }
-.tm-anyday ul:empty { display: none; }
-.tm-anyday .tm-week-task { max-width: 320px; }
-.tm-anyday .tm-day-add { flex: 1 0 110px; }
-@media (max-width: 1180px) {
-  .tm-week-days { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; }
-  .tm-day, .tm-day:nth-child(n) { grid-area: auto; min-height: 190px; }
+.tm-week-side > section { min-width: 0; padding: 8px; border: 1px solid var(--tm-line-strong); border-radius: 14px; background: var(--tm-card); transition: border-color .15s, background .15s; }
+.tm-week-side header { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 2px 6px 4px; font-size: 13.5px; }
+.tm-week-side header em { font-style: normal; color: var(--tm-muted); font-variant-numeric: tabular-nums; }
+.tm-week-side header .tm-btn { margin-left: auto; }
+.tm-week-left ul { max-height: 260px; overflow-y: auto; }
+@container week (max-width: 1020px) {
+  .tm-week-days { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-template-rows: none; }
+  .tm-day, .tm-day:nth-child(n) { grid-area: auto; min-height: 150px; }
+  .tm-day.is-thin { display: none; }
 }
 @media (max-width: 760px) {
   .tm-page.is-week { padding-left: 14px; padding-right: 14px; }
   .tm-page.is-week .tm-header { margin-right: 0; }
   .tm-page.is-week .tm-seg button { padding: 0 8px; }
-  .tm-week-left { margin-left: 0; }
+  .tm-week { display: block; container: none; }
+  .tm-week-side { margin-top: 10px; }
   .tm-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 10px; }
   .tm-week-strip button { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 52px; border: 1px solid transparent; border-radius: 11px; font-size: 12px; color: var(--tm-muted); }
   .tm-week-strip strong { font-size: 16px; color: var(--tm-ink); }
@@ -630,17 +642,16 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
   .tm-week-strip [aria-pressed="true"], .tm-week-strip [aria-pressed="true"] strong { background: var(--tm-ink); color: var(--tm-canvas); }
   .tm-week-days { display: block; }
   .tm-day:not(.is-shown) { display: none; }
-  .tm-week-task { flex-wrap: nowrap; align-items: center; padding: 6px; }
-  .tm-week-task > :is(time, .tm-week-today) { margin-left: 0; }
+  .tm-week-task { align-items: center; padding: 6px; }
+  .tm-week-task > .tm-week-today, .tm-week-task .tm-card-meta { margin-left: 48px; }
+  .tm-day.is-thin { align-items: stretch; padding: 8px; }
+  .tm-day.is-thin header { justify-content: space-between; padding: 4px 6px 6px; writing-mode: horizontal-tb; }
+  .tm-day.is-thin .tm-day-add { display: block; }
   .tm-week-task .tm-row-focus { bottom: 50%; transform: translateY(50%); }
   .tm-week-title, .tm-day-add input { font-size: 16px; }
-  .tm-week-title { flex: 1 1 0; }
+  .tm-week-title { flex: 1 1 calc(100% - 52px); }
   .tm-graph-hint { bottom: 76px; }
   .tm-day-add input { height: 44px; }
-  .tm-anyday { flex-direction: column; }
-  .tm-anyday ul { flex-direction: column; flex-wrap: nowrap; width: 100%; max-height: 260px; }
-  .tm-anyday .tm-week-task { max-width: none; }
-  .tm-anyday .tm-day-add { flex: none; width: 100%; }
 }
 
 /* ---- From 768px up: the look of the other tabs (one-bar.css). The pop-ups live outside .app, so the colors are written out. ---- */
@@ -651,7 +662,7 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
     --pri0-fg: #ff9a86; --pri1-fg: #fb923c; --pri2-fg: #60a5fa; --pri3-fg: #b4bcc8; }
   .tm-theme.tm-root.tm-root { background: var(--tm-canvas); font-family: Inter, "Segoe UI", system-ui, sans-serif; }
   .tm-page.tm-page { max-width: 1128px; padding: 28px 24px 80px; }
-  .tm-page.is-week { max-width: 1560px; padding-left: 84px; }
+  .tm-page.is-week { max-width: 1760px; padding-left: 84px; }
   .tm-page.is-week .tm-header { margin-right: 0; }
   .tm-root .tm-header { flex-wrap: nowrap; gap: 12px; margin-bottom: 18px; }
   .tm-title { margin-right: auto !important; font-size: 26px; font-weight: 600; line-height: 1.25; letter-spacing: -.02em; }
@@ -699,8 +710,9 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
   .tm-root .tm-node.is-done { border-color: var(--tm-line); }
   .tm-root .tm-week-task .tm-check { width: 18px; height: 18px; margin-top: 1px; border-radius: 5px; }
   .tm-root .tm-week-title { font-size: 14px; }
-  .tm-root .tm-week-task time { font-size: 13px; }
-  .tm-root :is(.tm-day, .tm-anyday) { border-color: var(--tm-line); border-radius: 12px; }
+  .tm-root .tm-week-task :is(.tm-card-meta, .tm-row-when, .tm-card-steps, .tm-blocked, .tm-tag, .tm-due) { font-size: 13px; }
+  .tm-root .tm-week-side header { font-size: 14px; }
+  .tm-root :is(.tm-day, .tm-week-side > section) { border-color: var(--tm-line); border-radius: 12px; }
   .tm-root .tm-day.is-today { border-color: var(--ob-mark); }
   .tm-root .tm-day.is-today header strong { color: var(--ob-mark); }
   .tm-root .tm-day.is-today header span { padding: 0; background: none; color: var(--tm-muted); font-weight: 400; }

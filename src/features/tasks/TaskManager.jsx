@@ -167,7 +167,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (columns) return STATUSES.flatMap((s) => columns[s].map((t) => t.id));
-    if (week) return [...week.days.flatMap((day) => day.tasks), ...week.anyDay].map((t) => t.id);
+    if (week) return [...week.days.flatMap((day) => day.tasks), ...(week.isThisWeek ? week.left : []), ...week.anyDay].map((t) => t.id);
     if (view === "graph") return visible.filter((t) => showCompletedOnGraph || t.status !== "DONE").map((t) => t.id);
     return [...groups.flatMap((group) => group.tasks), ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
   }, [visible, view, week, groups, columns, completedOpen, showCompletedOnGraph]);
