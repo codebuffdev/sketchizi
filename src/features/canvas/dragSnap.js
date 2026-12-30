@@ -5,7 +5,10 @@ import { isCommentElement } from "../comments/commentModel.js";
  * The caller moves the pointer by the answer, so the selection sits on the line while it is still held.
  */
 export const SNAP_PX = 6;           // how near, on screen
+const TEXT_SNAP_PX = 10;            // words under words: the usual reason to line up, so it takes less aim
 const REACH_PX = 640;               // how far away something may be to line up with
+const COLUMN_PX = 2400;             // the left edge counts all the way up and down the screen: a tall picture may stand between
+const COLUMN_COST = 2;              // px: something close by wins over the far end of the column
 const MIDDLE_COST = 2;              // px: edges win over centres when both are near
 const SAME = 0.05;
 /** A line that ends where it began is a shape (triangle, hexagon); any other line, arrow or stroke only joins things. */
@@ -41,6 +44,7 @@ export function selectionBox(elements, selectedIds) {
     left: Math.min(...boxes.map((b) => b.left)), top: Math.min(...boxes.map((b) => b.top)),
     right: Math.max(...boxes.map((b) => b.right)), bottom: Math.max(...boxes.map((b) => b.bottom)),
   };
+  box.text = moving.every((element) => element.type === "text");
   if (moving.length === 1) box.base = baseOf(moving[0]);
   return box;
 }
@@ -55,7 +59,7 @@ function baseOf(element) {
 export function snapTargets(elements, selectedIds) {
   return elements.filter((element) => element && !element.isDeleted && !selectedIds.has(element.id) && !isOpen(element)
     && !isCommentElement(element) && !(element.type === "text" && element.containerId) && !(element.frameId && selectedIds.has(element.frameId)))
-    .map((element) => ({ ...outerBox(element), base: baseOf(element) }));
+    .map((element) => ({ ...outerBox(element), base: baseOf(element), text: element.type === "text" }));
 }
 
 const AXES = {
@@ -90,15 +94,17 @@ function equalGaps(box, targets, axis) {
 
 function bestShift(box, targets, axis, zoom, near) {
   let best = null;
-  const offer = (shift, cost, away) => {
-    if (Math.abs(shift) > near) return;
+  const offer = (shift, cost, away, reach = near) => {
+    if (Math.abs(shift) > reach) return;
     const score = Math.abs(shift) + cost / zoom;
     if (!best || score < best.score - SAME || (score < best.score + SAME && away < best.away)) best = { shift, score, away };
   };
   for (const other of targets) {
     const away = distance(box, other, axis);
-    if (away > REACH_PX / zoom) continue;
-    offer(other[axis.start] - box[axis.start], 0, away);
+    const far = away > REACH_PX / zoom;
+    if (far && !(axis === AXES.x && away <= COLUMN_PX / zoom)) continue;
+    offer(other[axis.start] - box[axis.start], far ? COLUMN_COST : 0, away, axis === AXES.x && box.text && other.text ? TEXT_SNAP_PX / zoom : near);
+    if (far) continue;
     offer(other[axis.end] - box[axis.end], 1, away);
     offer(middle(other, axis) - middle(box, axis), MIDDLE_COST, away);
     if (axis === AXES.y && box.base != null && other.base != null) offer(other.bottom - other.base - (box.bottom - box.base), 0, away);
@@ -127,8 +133,9 @@ export function restLines(box, targets, zoom = 1) {
     const near = targets.filter((other) => distance(box, other, axis) <= REACH_PX / zoom);
     const spots = [(b) => b[start], (b) => b[end], (b) => middle(b, axis)];
     if (name === "y" && box.base != null) spots.push((b) => (b.base == null ? NaN : b.bottom - b.base));
-    for (const spot of spots) {
-      const at = spot(box), on = near.filter((other) => Math.abs(spot(other) - at) < SAME);
+    const column = name === "x" ? targets.filter((other) => distance(box, other, axis) <= COLUMN_PX / zoom) : near;
+    for (const [index, spot] of spots.entries()) {
+      const at = spot(box), on = (index ? near : column).filter((other) => Math.abs(spot(other) - at) < SAME);
       if (!on.length) continue;
       lines.push({ axis: name, at, from: Math.min(box[crossStart], ...on.map((b) => b[crossStart])), to: Math.max(box[crossEnd], ...on.map((b) => b[crossEnd])) });
       break;
@@ -197,8 +204,10 @@ export function snapPoint(point, targets, { tool, zoom = 1, from = null } = {}) 
     const on = [];
     for (const target of all) {
       const away = distance(at, target, axis);
-      if (away > (target.start ? Infinity : reach)) continue;
+      const far = away > (target.start ? Infinity : reach);
+      if (far && !(tool === "text" && target.text && axis === AXES.x && away <= COLUMN_PX / zoom)) continue;
       for (const [place, indent = 0] of placesOn(target, axis, tool, away, zoom)) {
+        if (far && indent) continue;
         const off = Math.abs(place - point[name]);
         if (off > near) continue;
         on.push({ place, target, indent });

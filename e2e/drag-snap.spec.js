@@ -57,6 +57,20 @@ test("with Alt it does not stick", async ({ page }) => {
   await page.mouse.up(); await page.keyboard.up("Alt");
 });
 
+test("a copy pulled out with Alt lines up with the one it came from, also a whole screen further down", async ({ page }) => {
+  const [first] = await boxes(page);
+  await page.keyboard.down("Alt");
+  await page.mouse.move(401, 230); await page.mouse.down();
+  await page.mouse.move(404, 300, { steps: 5 });
+  await page.mouse.move(405, 875, { steps: 12 }); await page.waitForTimeout(80);
+  await expect(lines(page).first()).toBeAttached();
+  await page.mouse.up(); await page.keyboard.up("Alt");
+  await expect.poll(async () => (await boxes(page)).length).toBe(3);
+  const column = (await boxes(page)).filter((box) => Math.abs(box.x - first.x) < 0.01);
+  expect(column.length).toBe(2);
+  expect(Math.abs(column[0].y - column[1].y)).toBeGreaterThan(630);
+});
+
 test("drawing lines up too: the corner it begins at and the one it is pulled to", async ({ page }) => {
   const [first] = await boxes(page);
   await page.keyboard.press("r");

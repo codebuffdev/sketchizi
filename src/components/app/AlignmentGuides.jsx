@@ -20,7 +20,7 @@ const drawingTool = (appState) => {
   const type = appState.activeTool?.type;
   return DRAWING_TOOLS.has(type) ? type : presetKindOfTool(appState.activeTool);
 };
-const free = (event, appState) => event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || appState.gridModeEnabled;
+const free = (event, appState, copying = false) => (event.altKey && !copying) || event.ctrlKey || event.metaKey || event.shiftKey || appState.gridModeEnabled;
 const moveEvent = (event, x, y) => Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } });
 const idsOf = (appState) => new Set(Object.entries(appState.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id));
 
@@ -120,7 +120,8 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
 
     /**
      * The selection sticks to a line while it is held: the editor is told the pointer is where the selection would be in line.
-     * Nothing is written to the drawing here, so a drag stays one step to undo. Alt, Ctrl, Shift and the grid switch it off.
+     * Nothing is written to the drawing here, so a drag stays one step to undo. Alt, Ctrl, Shift and the grid switch it off;
+     * Alt held from the start makes a copy, and a copy lines up like the rest.
      */
     const stick = (event) => {
       const appState = apiRef?.current?.getAppState?.() || {};
@@ -133,9 +134,10 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
         return;
       }
       if (!held.box) return;
-      const view = `${appState.scrollX} ${appState.scrollY} ${zoom}`;
-      if (held.view !== view) { held.view = view; held.targets = targetsFor(appState, held.ids); }
-      if (!held.targets.length || free(event, appState)) { setGuides(EMPTY_GUIDES); return; }
+      // With Alt a copy moves on and the other one stays: from then on that one is something to line up with.
+      const ids = idsOf(appState), view = `${appState.scrollX} ${appState.scrollY} ${zoom} ${[...ids].join()}`;
+      if (held.view !== view) { held.view = view; held.targets = targetsFor(appState, ids); }
+      if (!held.targets.length || free(event, appState, held.copying)) { setGuides(EMPTY_GUIDES); return; }
       const dx = at.x - held.start.x, dy = at.y - held.start.y;
       const box = { ...held.box, left: held.box.left + dx, right: held.box.right + dx, top: held.box.top + dy, bottom: held.box.bottom + dy };
       const shift = snapShift(box, held.targets, zoom);
@@ -183,7 +185,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       if (event.isPrimary === false) return;
       dragging = true;
       activePointerId = event.pointerId;
-      held = { start: pointerScene(event, appState, zoomOf(appState)), box: null, ids: null, targets: EMPTY_GUIDES, view: "", moving: false };
+      held = { start: pointerScene(event, appState, zoomOf(appState)), box: null, ids: null, targets: EMPTY_GUIDES, view: "", moving: false, copying: event.altKey };
     };
     const onPointerMove = (event) => {
       if (!dragging) {

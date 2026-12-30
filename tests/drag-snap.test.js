@@ -31,6 +31,16 @@ test("an edge wins over a middle when both are near, and the nearer thing over t
   assert.equal(at([box("a", 100, 0), box("b", 106, 100), box("m", 103, 200)]).dx, 3);
 });
 
+test("under a tall picture the left edge still counts, though the words above are most of a screen away", () => {
+  const note = [words("26. graph", 554, 115, 40, 12), box("picture", 612, 158, 590, 1000), words("m", 562, 1200, 40, 12)];
+  const r = at(note);
+  assert.equal(r.dx, -8);
+  assert.deepEqual(r.lines, [{ axis: "x", at: 554, from: 115, to: 1212 }]);
+  assert.equal(at([box("a", 100, 0, 100), box("m", 157, 900, 40)]).dx, 0, "right edges and middles only close by");
+  assert.equal(at([words("a", 100, 0), words("b", 106, 1100), words("m", 103, 1200)]).dx, 3, "close by wins");
+  assert.equal(at([words("a", 100, 0), words("m", 111, 60, 60)]).dx, 0);
+});
+
 test("right edges, middles, tops and the feet of words of two sizes", () => {
   assert.equal(at([box("a", 100, 0, 100), box("m", 158, 60, 40)]).dx, 2);
   assert.equal(at([box("a", 100, 0, 100), box("m", 127, 60, 50)]).dx, -2);
