@@ -27,6 +27,43 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /** Ids of connectors currently being drawn / dragged by an editor; reconcile leaves them alone. */
 export const connectorActivity = { dragId: null };
 
+/* ---------- icons ---------- */
+
+const ICON_PAD = 6;        // an icon has no border of its own: arrows stop just short of the picture
+const NAME_REACH = 24;     // px under the picture in which its name is looked for
+const NAME_EDGE = 10;      // px at the foot of the name that count as the lower border
+
+/** An icon from the library, or a small picture brought in as one. Not the pictures inside a Kubernetes card. */
+export const isIcon = (element) => {
+  const data = element?.type === "image" ? element.customData : null;
+  return Boolean(data && (data.diagramIcon || data.iconId || data.iconMetadata) && !data.kubernetesManifestResource && !data.kubernetesPracticeResource);
+};
+/** The name under an icon belongs to it: arrows go to the icon, not to the words. */
+export const isIconName = (element) => element?.type === "text" && element.customData?.iconLabel === true;
+
+const nameRoom = new Map(); // icon id -> height its name takes below the picture
+
+/**
+ * Notes how far down each icon reaches with its name, so that an arrow from below stops under the words instead of
+ * running through them. Returns the ids of the icons for which that changed.
+ */
+export function measureIconNames(elements) {
+  const names = new Map();
+  for (const el of elements || []) if (isIconName(el) && !el.isDeleted) for (const id of el.groupIds || []) names.set(id, [...(names.get(id) || []), el]);
+  const changed = [];
+  for (const el of elements || []) {
+    if (!isIcon(el)) continue;
+    const foot = el.y + el.height;
+    const name = el.angle ? null : (el.groupIds || []).flatMap((id) => names.get(id) || []).find((text) => !text.angle
+      && text.y >= foot - 2 && text.y <= foot + NAME_REACH && text.x < el.x + el.width && text.x + text.width > el.x);
+    const room = name ? Math.round(name.y + name.height - foot) : 0;
+    if (room === (nameRoom.get(el.id) || 0)) continue;
+    if (room) nameRoom.set(el.id, room); else nameRoom.delete(el.id);
+    changed.push(el.id);
+  }
+  return changed;
+}
+
 /* ---------- normalised shape frame ---------- */
 
 /** minX/minY/maxX/maxY with width,height > 0 regardless of draw direction; null when degenerate. */
@@ -37,10 +74,11 @@ export function normalizeBounds(element) {
   const y = Number(box.y) || 0;
   const w = Number(box.width) || 0;
   const h = Number(box.height) || 0;
-  const minX = Math.min(x, x + w);
-  const maxX = Math.max(x, x + w);
-  const minY = Math.min(y, y + h);
-  const maxY = Math.max(y, y + h);
+  const pad = isIcon(element) ? ICON_PAD : 0;
+  const minX = Math.min(x, x + w) - pad;
+  const maxX = Math.max(x, x + w) + pad;
+  const minY = Math.min(y, y + h) - pad;
+  const maxY = Math.max(y, y + h) + pad;
   const width = maxX - minX;
   const height = maxY - minY;
   if (!(width >= 1) || !(height >= 1)) return null;
@@ -58,7 +96,7 @@ export function isConnectableShape(element) {
   // inside a container (`containerId`) is part of that container and binds through it, like Excalidraw does.
   const ok = t === "rectangle" || t === "stickynote" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
     || (t === "text" && !element.containerId)
-    || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY] || element.customData?.[NOTE_DATA_KEY]));
+    || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY] || element.customData?.[NOTE_DATA_KEY] || isIcon(element)));
   return ok && Boolean(normalizeBounds(element));
 }
 
@@ -88,15 +126,22 @@ function frameOf(element) {
     angle: Number(element.angle) || 0,
     kind: element.type === "ellipse" ? "ellipse" : element.type === "diamond" ? "diamond" : "rect",
     r: cornerRadius(element, b),
+    icon: isIcon(element),
+    room: nameRoom.get(element.id) || 0,
   };
 }
 
 const toLocal = (f, p) => {
   const dx = p.x - f.cx; const dy = p.y - f.cy;
   const c = Math.cos(-f.angle); const s = Math.sin(-f.angle);
-  return { x: dx * c - dy * s, y: dx * s + dy * c };
+  const p2 = { x: dx * c - dy * s, y: dx * s + dy * c };
+  // The name of an icon: its last few pixels are the lower border, the rest of it is inside.
+  if (f.room && p2.y > f.b) p2.y = p2.y > f.b + f.room - NAME_EDGE ? p2.y - f.room : Math.abs(p2.x) <= f.a ? f.b / 2 : p2.y;
+  return p2;
 };
-const toWorld = (f, p) => {
+const toWorld = (f, local) => {
+  // The lower border of an icon lies under its name.
+  const p = f.room && local.y >= f.b - 1e-6 && Math.abs(local.x) < f.a - 1e-6 ? { x: local.x, y: local.y + f.room } : local;
   const c = Math.cos(f.angle); const s = Math.sin(f.angle);
   return { x: f.cx + p.x * c - p.y * s, y: f.cy + p.x * s + p.y * c };
 };
@@ -185,7 +230,7 @@ export function getConnectionPorts(element) {
 
 /* ---------- smart binding resolution ---------- */
 
-const fillsArea = (el) => isFrameType(el) ? false : el.type === "text" || (Boolean(el.backgroundColor) && el.backgroundColor !== "transparent");
+const fillsArea = (el) => isFrameType(el) ? false : el.type === "text" || isIcon(el) || (Boolean(el.backgroundColor) && el.backgroundColor !== "transparent");
 
 /**
  * Resolve where an endpoint at world `point` should bind.
@@ -235,7 +280,8 @@ function snapAt(el, f, onBorder, signed, magnet) {
   }
   // On a short side (a line of text is ~25px high) the corners must stay outside the pull of the middle.
   const halfSide = nearest.side === "left" || nearest.side === "right" ? f.b : f.a;
-  const portSnapped = nearest.d <= Math.min(magnet, halfSide * 0.65);
+  // An icon is small and has no border to aim at: always the middle of a side.
+  const portSnapped = f.icon || nearest.d <= Math.min(magnet, halfSide * 0.65);
   if (portSnapped) local = { x: nearest.x, y: nearest.y };
   const normalizedOffset = { x: clamp((local.x + f.a) / (2 * f.a), 0, 1), y: clamp((local.y + f.b) / (2 * f.b), 0, 1) };
   const world = toWorld(f, local);
@@ -607,7 +653,7 @@ function changeFingerprint(el) {
   return `${el.version}|${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.isDeleted ? 1 : 0}|${pts ? `${pts[0]},${pts[1]},${el.points.length}` : ""}|${el.startBinding?.elementId || ""}|${el.endBinding?.elementId || ""}|${el.customData?.[BINDING_DATA_KEY] ? 1 : 0}`;
 }
 
-const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}`;
+const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}|${nameRoom.get(el.id) || 0}`;
 const DEVIATION = 0.5;
 
 /** How a shape moved since the last pass: null = not at all, { dx, dy } = as a whole, "changed" = any other way. */
@@ -787,6 +833,7 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
     if (incremental) changedIds.add(id);
   }
   mem.byId = byIdAll;
+  for (const id of measureIconNames(all)) if (incremental) changedIds.add(id); // a longer name pushes the arrow below it down
   // Incremental pass: Excalidraw bumps `version` on every change (also when it mutates during a drag), so an element
   // whose version matches the last pass is unchanged. A connector is only re-examined when it, or a shape it is bound
   // to, changed; every other connector keeps last pass's (correct) result. On a large board a drag used to recompute

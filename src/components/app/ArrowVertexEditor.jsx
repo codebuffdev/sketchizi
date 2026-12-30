@@ -16,6 +16,9 @@ import {
   getConnectionPorts,
   getShapeCornerRadius,
   isConnectableShape,
+  isIcon,
+  isIconName,
+  measureIconNames,
   normalizeBounds,
   readConnectorBindings,
   resolveConnectorEnd,
@@ -35,7 +38,10 @@ const MAX_ANGLE_SHIFT_PX = 6; // releasing the pointer never moves a line end fu
 const wholeScene = (api) => api.getSceneElementsIncludingDeleted?.() || api.getSceneElements();
 
 const liveElements = (api) => (api?.getSceneElements?.() || []).filter((el) => el && !el.isDeleted);
-const connectableShapes = (elements) => elements.filter(isConnectableShape);
+const connectableShapes = (elements) => {
+  measureIconNames(elements);
+  return elements.filter((element) => isConnectableShape(element) && !isIconName(element));
+};
 const isBypass = (event) => Boolean(event?.altKey || event?.metaKey); // Alt / Cmd: freehand, no magnetism
 
 function getView(api) {
@@ -143,8 +149,9 @@ function TargetOutline({ shape, view }) {
   const b = normalizeBounds(shape);
   if (!b) return null;
   const c = toClient(view, { x: b.cx, y: b.cy });
-  const w = b.width * view.zoom;
-  const h = b.height * view.zoom;
+  // Around an icon Excalidraw marks the picture itself: the same line, not a second one beside it.
+  const w = (isIcon(shape) ? shape.width : b.width) * view.zoom;
+  const h = (isIcon(shape) ? shape.height : b.height) * view.zoom;
   const deg = ((Number(shape.angle) || 0) * 180) / Math.PI;
   const r = getShapeCornerRadius(shape) * view.zoom;
   // CSS custom properties only resolve inside `style`, not in SVG presentation attributes.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { HOME_KEY, resolveConnectorEnd, resolveConnectorEnds, routeConnector, settleSnaps } from "../src/features/canvas/connectorBinding.js";
+import { HOME_KEY, getConnectionPorts, isConnectableShape, resolveConnectorEnd, resolveConnectorEnds, routeConnector, settleSnaps } from "../src/features/canvas/connectorBinding.js";
 import { connector, createEditor, getAbsolutePoints, link, rect, text } from "./helpers/connector-scene-sim.js";
 
 const P = (x, y) => ({ x, y });
@@ -105,4 +105,42 @@ test("drawn between nearly level boxes it is level at once; round and diamond si
   assert.deepEqual(r.start.home, { x: 1, y: 0.5 });
   const way = routeConnector({ shape: { ...a, type: "diamond" }, offset: P(1, 0.5) }, { shape: b, offset: P(0, 0.5) });
   assert.ok(Math.abs(way.start.offset.y - 0.6) < 1e-6 && Math.abs(way.start.offset.x - 0.9) < 1e-6);
+});
+
+/* ---------- icons ---------- */
+
+const icon = (id, x, y, extra = {}) => ({ ...rect(id, x, y, 64, 64), type: "image", groupIds: [`g-${id}`], customData: { diagramIcon: true, iconId: "aws-s3" }, ...extra });
+const named = (id, x, y, height = 20) => [icon(id, x, y), { ...text(`${id}-name`, x - 18, y + 72, 100, height), groupIds: [`g-${id}`], customData: { iconLabel: true } }];
+
+test("icons can be connected; photos and the pictures inside a Kubernetes card cannot", () => {
+  assert.ok(isConnectableShape(icon("i1", 0, 0)));
+  assert.ok(isConnectableShape(icon("i2", 0, 0, { customData: { iconMetadata: { source: "custom" } } })));
+  assert.equal(isConnectableShape(icon("i3", 0, 0, { customData: undefined })), false);
+  assert.equal(isConnectableShape(icon("i4", 0, 0, { customData: { diagramIcon: true, kubernetesManifestResource: {} } })), false);
+});
+
+test("an arrow meets an icon at the middle of a side, just short of the picture, also when dropped on it", () => {
+  const i = icon("j1", 400, 0);
+  for (const end of [P(385, 20), P(432, 32), P(405, 50)]) {
+    const snap = resolveConnectorEnds([P(100, 32), end], [i]).end;
+    assert.deepEqual([snap.side, snap.x, snap.y], ["left", 394, 32]);
+  }
+});
+
+test("carried round, an icon is met above, beside, and below its name; a longer name pushes the arrow down", () => {
+  const A = rect("A", 0, 0);
+  const parts = named("k1", 400, 8);
+  const [k] = parts;
+  const c = connector("c", "arrow", A, k, RIGHT, LEFT);
+  const ed = createEditor([...link([A, k], c), parts[1], c]);
+  const place = (dx, dy) => ed.replace(ed.scene.map((el) => (el.id.startsWith("k1") ? { ...el, x: el.x + dx, y: el.y + dy, version: el.version + 1 } : el)));
+  place(0, 0);
+  place(-372, -300); // above the box
+  assert.deepEqual(sides(ed), ["top", "bottom"]);
+  assert.deepEqual(ends(ed), [[60, 0], [60, -194]], "just under the name, which ends at -200");
+  ed.replace(ed.scene.map((el) => (el.id === "k1-name" ? { ...el, height: 40, version: el.version + 1 } : el)));
+  assert.deepEqual(ends(ed)[1], [60, -174]);
+  place(0, 600); // below: on top of the picture
+  assert.deepEqual([sides(ed), ends(ed)[1]], [["bottom", "top"], [60, 302]]);
+  assert.equal(getConnectionPorts(ed.get("k1")).find((port) => port.side === "bottom").y, 308 + 64 + 48 + 6);
 });

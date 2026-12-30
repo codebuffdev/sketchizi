@@ -37,3 +37,34 @@ for (const [name, key] of [["arrow", "a"], ["line", "l"]]) {
     await expect.poll(() => arrow(page)).toEqual(drawn);
   });
 }
+
+test("icons from the library are joined like boxes, and the arrow comes out under the name", async ({ page }) => {
+  await press(page, "Control+a", "Delete", "/");
+  await expect(page.locator(".icon-lib")).toBeVisible();
+  for (const name of ["Database", "Server"]) {
+    await page.getByLabel("Search icons").fill(name);
+    await page.getByRole("button", { name: `Add ${name} to canvas`, exact: true }).first().click();
+    await page.waitForTimeout(500);
+  }
+  await press(page, "Escape", "Escape");
+  await arrow(page); // finds the app
+  const icons = () => page.evaluate(() => {
+    const { state, scene } = window.__skApp;
+    return scene.getNonDeletedElements().filter((e) => e.type === "image").map((e) => ({ x: e.x + 32 + state.scrollX, y: e.y + 32 + state.scrollY + state.offsetTop }));
+  });
+  await expect.poll(async () => (await icons()).length).toBe(2);
+  await press(page, "Shift+Alt+V"); await page.mouse.click(1300, 150);
+  const [a, b] = await icons();
+  await press(page, "a"); await drag(page, a.x, a.y, b.x, b.y);
+  await expect.poll(async () => { const c = await arrow(page); return c && [c.from, c.to, c.slope]; }).toEqual(["right", "left", 0]);
+  await press(page, "Escape", "Escape", "Shift+Alt+V"); await page.mouse.click(1300, 150);
+  await drag(page, b.x, b.y, a.x, a.y - 220);
+  await expect.poll(async () => { const c = await arrow(page); return [c.from, c.to]; }).toEqual(["top", "bottom"]);
+  const gap = await page.evaluate(() => {
+    const all = window.__skApp.scene.getNonDeletedElements(), c = all.find((e) => e.type === "arrow");
+    const name = all.filter((e) => e.type === "text").sort((p, q) => p.y - q.y)[0];
+    return c.y + c.points.at(-1)[1] - (name.y + name.height);
+  });
+  expect(gap).toBeGreaterThan(3);
+  expect(gap).toBeLessThan(10);
+});
