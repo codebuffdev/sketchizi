@@ -4,6 +4,7 @@ import { buildIconMetadata } from "./styling/iconSourceRegistry.js";
 import { getVisibleCanvasRect, nextFreeSpot } from "./clickPlacement.js";
 import { packedIconSvg } from "./iconArt.js";
 import { iconFile } from "./iconFile.js";
+import { iconNamesShown } from "./iconNameChoice.js";
 import { ICON_SIZE, ICON_SLOT_WIDTH, iconWithName } from "./iconWithName.js";
 import { CaptureUpdateAction, restoreElements, viewportCoordsToSceneCoords } from "@excalidraw/excalidraw";
 import { convertToExcalidrawElements } from "../canvas/convertElements.js";
@@ -233,7 +234,8 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
   const place = (api, icon, made, point, options) => {
     const elements = restoreElements(made, null, { deleteInvisibleElements: true });
     if (!elements.length) return;
-    const minWidth = isCard(icon) ? 0 : ICON_SLOT_WIDTH;
+    const named = made.length > 1; // a picture alone needs no room for a long name
+    const minWidth = isCard(icon) || !named ? 0 : ICON_SLOT_WIDTH;
     const box = boundsOf(elements, minWidth);
     const snap = (value) => (gridEnabled ? Math.round(value / gridSize) * gridSize : value);
     const appState = api.getAppState();
@@ -303,7 +305,7 @@ export function createIconInserter({ apiRef, gridEnabled, gridSize, markRecently
         const file = iconFile(icon, svg);
         api.addFiles([file]);
         putCachedFiles({ [file.id]: file }).catch(() => {});
-        place(api, icon, iconWithName({ name: icon.name, fileId: file.id, ...partsFor(icon) }), point, options);
+        place(api, icon, iconWithName({ name: iconNamesShown() ? icon.name : null, fileId: file.id, ...partsFor(icon) }), point, options);
       })
       .catch((error) => {
         logger.error("Could not load library icon", error, { category: "canvas", operation: "icon-insert", iconSource: icon.source || "unknown", iconId: icon.id });

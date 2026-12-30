@@ -7,6 +7,7 @@ import { catalogKey } from "./features/icon-library/catalog/iconCatalog.js";
 import { getIconSource, sourceIdOf } from "./features/icon-library/catalog/iconSources.js";
 import { MORE_PACKS, PACK_TABS, isMorePack, packLabel } from "./features/icon-library/packs/iconPacks.js";
 import { searchPacks } from "./features/icon-library/packs/searchPacks.js";
+import { iconNamesShown, showIconNames } from "./features/icon-library/iconNameChoice.js";
 import { iconPicture, loadIconPicture } from "./features/icon-library/iconArt.js";
 import { useIconPacks } from "./features/icon-library/useIconPacks.js";
 import VirtualIconGrid from "./features/icon-library/VirtualIconGrid.jsx";
@@ -66,6 +67,7 @@ export default function IconLibraryPanel({
 }) {
   const [view, setView] = useState("all");
   const [category, setCategory] = useState("");
+  const [withNames, setWithNames] = useState(iconNamesShown);
   // Results follow a deferred copy of the query, so typing never waits for thousands of names.
   const query = useDeferredValue(search).trim();
   // What "All" lists on top stays put while icons are being added: a list that moves makes the next click miss.
@@ -248,6 +250,9 @@ export default function IconLibraryPanel({
         ))}
       </nav>
       <div className="icon-lib-results" aria-label="Icon results" role="region">{content}</div>
+      {!assignmentMode && (
+        <button type="button" role="switch" className="icon-lib-names" aria-checked={withNames} onClick={() => { showIconNames(!withNames); setWithNames(!withNames); }}>Name under the icon</button>
+      )}
     </aside>
   );
 }

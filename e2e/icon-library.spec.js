@@ -112,6 +112,35 @@ test("icons land side by side with their name, as one undo step", async ({ page 
   }
 });
 
+test("a switch puts icons down without their name, close together, and is remembered; an icon alone still takes a color", async ({ page }) => {
+  await openLibrary(page);
+  const names = page.getByRole("switch", { name: "Name under the icon" });
+  await expect(names).toBeChecked();
+  await add(page, "User");
+  await names.click();
+  await expect(names).not.toBeChecked();
+  for (const name of ["Database", "Server"]) await add(page, name);
+  const kinds = async () => (await savedScene(page)).map((e) => e.type).sort().join();
+  await expect.poll(kinds, { timeout: 10_000 }).toBe("image,image,image,text");
+  const [, database, server] = (await savedScene(page)).filter((e) => e.type === "image");
+  expect(server.y).toBe(database.y);
+  expect(server.x - database.x).toBeLessThan(100);
+  await page.reload();
+  await openLibrary(page);
+  await expect(names).not.toBeChecked();
+  await add(page, "Cloud");
+  await expect.poll(kinds, { timeout: 10_000 }).toBe("image,image,image,image,text");
+  await page.locator(PANEL).getByRole("button", { name: "Close icon library" }).click();
+  const bar = page.getByRole("toolbar", { name: "Icon options" });
+  await bar.getByRole("button", { name: "Icon color" }).click();
+  await bar.getByRole("button", { name: "Red icon" }).click();
+  await expect.poll(async () => (await savedScene(page)).filter((e) => e.customData?.iconStyle?.primaryColor === "#e05252").length, { timeout: 10_000 }).toBe(1);
+  await page.keyboard.press("/");
+  await names.click();
+  await add(page, "Lock");
+  await expect.poll(async () => (await savedScene(page)).filter((e) => e.type === "text").map((e) => e.text), { timeout: 10_000 }).toEqual(["User", "Lock"]);
+});
+
 const closeLibrary = async (page) => { await page.locator(PANEL).getByRole("button", { name: "Close icon library" }).click(); await expect(page.locator(PANEL)).toBeHidden(); };
 /** By name: the color an icon was given ("" for its own), its line width, and the color of its name. */
 const looks = async (page) => {

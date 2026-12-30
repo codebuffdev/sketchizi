@@ -81,6 +81,12 @@
 .icon-lib-note { margin: 0; padding: 18px 14px; color: var(--dd-muted); text-align: center; }
 .app .icon-lib-note button { color: var(--dd-accent); text-decoration: underline; }
 
+/* The switch at the bottom: icons with or without their name. */
+.app .icon-lib-names { display: flex; flex: none; align-items: center; justify-content: space-between; height: 38px; padding: 0 14px; border-top: 1px solid var(--dd-line); font-size: 13px; text-align: left; }
+.app .icon-lib-names:hover { background: var(--dd-hover); }
+.icon-lib-names::after { content: ""; width: 30px; height: 18px; border-radius: 9px; background: radial-gradient(circle at 9px 50%, var(--dd-surface) 6px, transparent 6.5px) var(--dd-muted); }
+.icon-lib-names[aria-checked="true"]::after { background: radial-gradient(circle at 21px 50%, var(--dd-surface) 6px, transparent 6.5px) var(--dd-accent); }
+
 /* What follows the pointer while an icon is dragged. */
 .icon-drag-ghost { position: fixed; z-index: 10060; width: 64px; transform: translate(-50%, -32px); pointer-events: none; text-align: center; }
 .icon-drag-ghost img { display: block; width: 64px; height: 64px; object-fit: contain; }
@@ -97,6 +103,7 @@
   .icon-lib-art, .icon-lib-art img { width: 32px; height: 32px; }
   .app .icon-lib-packs button { height: 34px; padding: 0 8px; }
   .app .icon-lib-search button { width: 40px; height: 40px; }
+  .app .icon-lib-names { height: 46px; font-size: 15px; }
   .app .icon-lib-search input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: no-preference) { .icon-lib-card { transition: background-color .1s; } }
