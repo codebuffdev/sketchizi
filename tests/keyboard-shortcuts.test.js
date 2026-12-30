@@ -1,3 +1,5 @@
+import { everyTool, findShortcuts, shortcutColumns } from "../src/features/commands/shortcutList.js";
+import { keysOf } from "../src/features/commands/keyNames.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -260,9 +262,11 @@ test("tooltips and menu text are readable in Light and Dark Mode", () => {
 });
 
 test("Help dialog lists registry shortcuts and Properties moved off plain P", () => {
-  const help = read("../src/ShortcutHelp.jsx");
-  assert.match(help, /getShortcutsForTool/);
-  assert.match(help, /\["Shift\+P", "Toggle Properties/);
+  const everything = [...shortcutColumns(false).flat(), everyTool()];
+  const listed = everything.flatMap((group) => group.rows.flatMap((row) => row.combos));
+  for (const definition of SHORTCUT_DEFINITIONS) assert.ok(listed.includes(formatShortcut(definition)), definition.id);
+  for (const combo of ["Ctrl+Shift+P", "Ctrl+S", "/", "Shift+P", "Shift+D", "G", "M", "1", "F", "Enter", "Double-click", "Alt", "Alt+Click", "Control+Tab", "Control+Shift+Tab", "Control+]", "Control+[", "Ctrl+W", "Ctrl+Shift+T", "Right-click", "Ctrl+Shift+H", "Esc", "?"]) assert.ok(listed.includes(combo), combo);
+  assert.deepEqual(everything.flatMap((group) => group.rows).find((row) => row.name === "Style of the selection").combos, ["Shift+P"]);
   const prefs = read("../src/features/navigation/useSketchiziPreferences.js");
   assert.match(prefs, /key === "p" && event\.shiftKey && selectedCount > 0/);
 });
@@ -294,4 +298,18 @@ test("plain L/l selects the Line tool; Todo List has no shortcut", () => {
   assert.equal(SHORTCUT_DEFINITIONS.some((d) => d.toolId === "todo"), false);
   assert.equal(matchShortcut(ev({ key: "Dead", code: "KeyL", altKey: true, shiftKey: true }))?.toolId, "line");
   assert.doesNotMatch(read("../src/components/app/SketchiziCanvas.jsx"), /onTodoShortcut/);
+});
+
+test("the list: one cap per key, a Mac's own names, and a search over names and keys", () => {
+  assert.deepEqual(keysOf("Ctrl+Shift+T", false), ["Ctrl", "Shift", "T"]);
+  assert.deepEqual(keysOf("Ctrl+Shift+T", true), ["Cmd", "Shift", "T"]);
+  assert.deepEqual(keysOf("Alt+Z", true), ["Option", "Z"]);
+  assert.deepEqual(keysOf("Control+Tab", true), ["Control", "Tab"]); // Cmd+Tab changes the app
+  assert.deepEqual(keysOf("Ctrl++", false), ["Ctrl", "+"]);
+  const names = (query, mac = false) => findShortcuts([...shortcutColumns(mac).flat(), everyTool()], query, mac).flatMap((group) => group.rows.map((row) => row.name));
+  assert.deepEqual(names("focus"), ["Focus mode"]);
+  assert.deepEqual(names("ctrl k"), ["Search"]);
+  assert.deepEqual(names("cmd+k", true), ["Search"]);
+  assert.ok(names("r").includes("Rectangle"));
+  assert.deepEqual(names("nothing like this"), []);
 });

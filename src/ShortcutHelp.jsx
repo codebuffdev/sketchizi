@@ -1,78 +1,64 @@
-import React from "react";
-import { DOCK_SLOTS } from "./components/app/primaryDockModel.js";
-import { detectPlatform, formatShortcut, getShortcutsForTool } from "./features/commands/keyboardShortcutRegistry.js";
+import { Fragment, useMemo, useRef, useState } from "react";
+import { BarIcon } from "./components/app/barParts.jsx";
+import { keysOf } from "./features/commands/keyNames.js";
+import { isMacPlatform } from "./features/commands/platformShortcut.js";
+import { everyTool, findShortcuts, shortcutColumns } from "./features/commands/shortcutList.js";
+import { useModalFocus } from "./features/thinking/useModalFocus.js";
+import "./styles/shortcut-help.css";
 
-const SHORTCUTS = [
-  ["Ctrl+Shift+P", "Open command palette"],
-  ["Ctrl+S", "Save: this browser, the cloud or this computer (again: where it is already)"],
-  ["/", "Open icon library & focus search"],
-  ["Shift+P", "Toggle Properties (when selected)"],
-  ["Shift+D", "Toggle Dark / Light theme"],
-  ["G", "Toggle canvas pattern"],
-  ["M", "Pin / unpin the Map"],
-  ["1", "Fit all content (while the Map is open)"],
-  ["F", "Fit diagram to viewport"],
-  ["C", "Code Block: click the canvas to place a syntax-highlighted code card"],
-  ["Enter / double-click", "Finish an arrow or line while drawing"],
-  ["Alt", "Arrow drawing / handle drag: skip angle snap"],
-  ["Alt + click", "Delete a bend on a selected arrow"],
-  ["Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab (Ctrl+] / Ctrl+[ also work)"],
-  ["Ctrl+W", "Close the current tab (desktop app / Firefox; press again on the save prompt to keep it in Local Drafts)"],
-  ["Ctrl+Shift+T", "Reopen the last closed tab"],
-  ["Right-click a tab", "Pin tab / Unpin tab (up to 2 pinned)"],
-  ["V, then V again", "Toggle Select <-> Lasso"],
-  ["Right-click / long-press a flyout tool", "Pin it to the dock (up to 4); right-click a pinned tool to unpin"],
-  ["Ctrl+Shift+H (Notebook)", "Apply the last used text / background colour to the selection"],
-  ["Esc", "Close panels / exit modes"],
-  ["?", "Show keyboard shortcuts"],
-];
+/** In a tab of the browser some keys never reach a page. */
+const inBrowserTab = () => Boolean(window.matchMedia?.("(display-mode: browser)").matches);
 
-/** Tool shortcuts grouped by dock slot, straight from the central registry. */
-function toolShortcutGroups(platform) {
-  return DOCK_SLOTS.map((slot) => ({
-    label: slot.label,
-    rows: slot.tools.map((tool) => ({
-      id: tool.id,
-      label: tool.label,
-      keys: getShortcutsForTool(tool.id).map((definition) => formatShortcut(definition, platform)),
-    })).filter((row) => row.keys.length),
-  })).filter((group) => group.rows.length);
+function Group({ title, rows, note, mac }) {
+  return (
+    <section className="keys-group" aria-label={title}>
+      <h3>{title}</h3>
+      {note && <p>{note}</p>}
+      <dl>
+        {rows.map(({ name, combos, join = "or" }) => (
+          <div key={name + combos[0]} className="keys-row">
+            <dt>{name}</dt>
+            <dd>{combos.map((combo, index) => (
+              <Fragment key={index}>{index > 0 && <span>{join}</span>}{keysOf(combo, mac).map((key) => <kbd key={key}>{key}</kbd>)}</Fragment>
+            ))}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 }
 
-export default function ShortcutHelp({ open, onClose }) {
-  if (!open) return null;
-  const groups = toolShortcutGroups(detectPlatform());
+function ShortcutWindow({ onClose }) {
+  const mac = useMemo(() => isMacPlatform(), []);
+  const [query, setQuery] = useState("");
+  const rootRef = useRef(null);
+  useModalFocus(rootRef, onClose);
+  const columns = shortcutColumns(mac).map((groups) => findShortcuts(groups, query, mac)).filter((groups) => groups.length);
+  const every = findShortcuts([everyTool()], query, mac)[0];
+  const tabNote = inBrowserTab() ? `The browser keeps ${keysOf("Control+Tab", mac).join(" ")}, ${keysOf("Ctrl+W", mac).join(" ")} and ${keysOf("Ctrl+Shift+T", mac).join(" ")} for its own tabs. They work in the installed app.` : "";
   return (
     <div className="shortcut-overlay" role="presentation" onPointerDown={onClose}>
-      <section className="shortcut-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcut-title" onPointerDown={(event) => event.stopPropagation()}>
-        <header className="shortcut-header">
-          <div>
-            <div className="shortcut-eyebrow">SKETCHIZI</div>
-            <h2 id="shortcut-title">Keyboard shortcuts</h2>
-          </div>
-          <button type="button" className="shortcut-close" onClick={onClose} aria-label="Close shortcuts">×</button>
+      <section ref={rootRef} className="shortcut-dialog" role="dialog" aria-modal="true" aria-labelledby="shortcut-title" onPointerDown={(event) => event.stopPropagation()}>
+        <header>
+          <h2 id="shortcut-title">Keyboard shortcuts</h2>
+          <label>
+            <BarIcon name="search" size={17} />
+            <input type="text" data-autofocus aria-label="Find a shortcut" placeholder="Find a shortcut" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <button type="button" onClick={onClose} aria-label="Close shortcuts" title="Close"><BarIcon name="close" size={20} /></button>
         </header>
-        <div className="shortcut-list">
-          {SHORTCUTS.map(([key, label]) => (
-            <div className="shortcut-row" key={key}>
-              <kbd>{key}</kbd><span>{label}</span>
-            </div>
-          ))}
+        <div className="keys-body">
+          {columns.length > 0 && <div className="keys-columns">
+            {columns.map((groups) => <div key={groups[0].title}>{groups.map((group) => <Group key={group.title} {...group} note={group.inApp ? tabNote : ""} mac={mac} />)}</div>)}
+          </div>}
+          {every && <div className="keys-every"><Group {...every} mac={mac} /></div>}
+          {!columns.length && !every && <p className="keys-none" role="status">No shortcut like that.</p>}
         </div>
-        <div className="shortcut-list shortcut-tool-list" aria-label="Tool shortcuts">
-          {groups.map((group) => (
-            <React.Fragment key={group.label}>
-              <div className="shortcut-eyebrow">{group.label}</div>
-              {group.rows.map((row) => (
-                <div className="shortcut-row" key={row.id}>
-                  <kbd>{row.keys.join("  ·  ")}</kbd><span>{row.label}</span>
-                </div>
-              ))}
-            </React.Fragment>
-          ))}
-        </div>
-        <div className="shortcut-footer">Shortcuts are disabled while typing in a field.</div>
       </section>
     </div>
   );
+}
+
+export default function ShortcutHelp({ open, onClose }) {
+  return open ? <ShortcutWindow onClose={onClose} /> : null;
 }

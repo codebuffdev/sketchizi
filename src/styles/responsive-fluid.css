@@ -262,8 +262,7 @@ html, body {
   :root .sketchizi-command-palette-overlay,
   :root .auth-dialog-backdrop,
   :root .design-dialog-backdrop,
-  :root .design-confirm-backdrop,
-  :root .shortcut-overlay {
+  :root .design-confirm-backdrop {
     align-items: flex-end;
     justify-content: center;
     padding: 0 0 var(--keyboard-inset, 0px);

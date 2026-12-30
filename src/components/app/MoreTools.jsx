@@ -45,7 +45,7 @@ export default function MoreTools({ open, anchor, position, activateTool, openPa
   const items = [
     ["layers", "Open Layers", ""],
     ["image", "Insert image", "9"],
-    ["frame", "Frame tool", "F"],
+    ["frame", "Frame tool", "Alt+Shift+F"],
     ["embeddable", "Web Embed", ""],
     ["laser", "Laser pointer", "K"],
     ["lasso", "Lasso selection", ""],

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import MapDock from "./MapDock.jsx";
 import ViewPanel from "./ViewPanel.jsx";
 import { BarButton, BarIcon, BarPopover } from "./barParts.jsx";
-import { keysText } from "../../features/commands/keyNames.js";
+import { keysText, redoCombo } from "../../features/commands/keyNames.js";
 
 const historyButton = (name) => document.querySelector(`[data-testid="button-${name}"]`);
 
@@ -39,7 +39,7 @@ export function FrameViewBar({ canEdit = true, onUndo, onRedo, percent, onResetZ
     <div className="ob-view-bar" role="toolbar" aria-label="View">
       {canEdit && <>
         <BarButton label="Undo" icon="undo" title={`Undo (${keysText("Ctrl+Z")})`} disabled={!onUndo} onClick={onUndo} />
-        <BarButton label="Redo" icon="redo" title={`Redo (${keysText("Ctrl+Y")})`} disabled={!onRedo} onClick={onRedo} />
+        <BarButton label="Redo" icon="redo" title={`Redo (${keysText(redoCombo())})`} disabled={!onRedo} onClick={onRedo} />
         <i aria-hidden="true" />
       </>}
       <button type="button" className="ob-button ob-zoom desktop-app-zoom-control" aria-label="Reset zoom to 100%" title={`Back to 100% (${keysText("Ctrl+0")}). Zoom with ${keysText("Ctrl")} and the wheel`} onClick={onResetZoom}>{percent}%</button>

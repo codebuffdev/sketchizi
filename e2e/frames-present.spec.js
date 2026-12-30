@@ -11,7 +11,7 @@ async function openCanvas(page) {
 }
 
 async function drawFrame(page, x) {
-  await page.keyboard.press("f");
+  await page.keyboard.press("Alt+Shift+KeyF");
   await page.mouse.move(x, 250);
   await page.mouse.down();
   await page.mouse.move(x + 250, 400, { steps: 6 });

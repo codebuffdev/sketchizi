@@ -1,3 +1,4 @@
+import { shortcutColumns } from "../src/features/commands/shortcutList.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -57,7 +58,7 @@ test("dock, canvas and help are wired to the Code Block tool", () => {
   assert.match(dock, /sketchizi:clear-custom-tool/);
   const canvas = read("../src/components/app/SketchiziCanvas.jsx");
   assert.match(canvas, /<CodeBlockLayer[^>]*apiRef=\{apiRef\}/);
-  assert.match(read("../src/ShortcutHelp.jsx"), /\["C", "Code Block/);
+  assert.ok(shortcutColumns(false)[1][0].rows.some((row) => row.name === "Code Block" && row.combos[0] === "C"));
   const icons = read("../src/components/app/primaryDockIcons.jsx");
   assert.match(icons, /"code-block": /);
   const layer = read("../src/components/app/CodeBlockLayer.jsx");

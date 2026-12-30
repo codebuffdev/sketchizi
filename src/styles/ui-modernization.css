@@ -388,19 +388,19 @@
   padding: 20px;
 }
 
-.app :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog, .shortcut-dialog) {
+.app :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog) {
   border: 1px solid var(--ui-border, #e4e7ef);
   border-radius: var(--sk-radius-dialog);
   box-shadow: 0 24px 72px rgb(16 20 40 / 22%), 0 3px 10px rgb(16 20 40 / 5%);
   overflow: hidden;
 }
 
-.app.theme-light :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog, .shortcut-dialog) {
+.app.theme-light :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog) {
   background: #fff;
   color: #25283b;
 }
 
-.app.theme-dark :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog, .shortcut-dialog) {
+.app.theme-dark :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog) {
   background: #171b28;
   border-color: #30364a;
   color: #edf0fa;
@@ -498,7 +498,7 @@
     align-items: center;
   }
 
-  .app :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog, .shortcut-dialog) {
+  .app :is(.design-dialog, .design-confirm-dialog, .design-recommendation-confirm, .auth-dialog, .collaboration-confirm-dialog, .collaboration-dialog) {
     width: min(100%, 560px);
     max-height: calc(100dvh - 24px);
     overflow: auto;

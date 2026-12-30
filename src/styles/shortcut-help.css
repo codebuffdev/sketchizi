@@ -1,0 +1,39 @@
+/* Keyboard shortcuts: three columns, then two, then one. */
+.app .shortcut-overlay { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: flex-start; justify-content: center; padding: 64px 12px 16px; background: rgba(8, 10, 13, .5); }
+.app .shortcut-dialog[role="dialog"][aria-modal="true"] {
+  container: keys / inline-size; display: flex; flex-direction: column; box-sizing: border-box; width: 1040px; max-width: 100%; max-height: calc(100dvh - 80px); overflow: hidden; padding: 0;
+  border: 1px solid var(--ob-edge); border-radius: 14px; background: var(--ob-panel); color: var(--ob-ink); box-shadow: 0 18px 48px var(--ob-shade); font-size: 14.5px; line-height: 1.4;
+}
+.shortcut-dialog header { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 14px 14px 24px; border-bottom: 1px solid var(--ob-line); }
+.shortcut-dialog h2 { margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -.01em; }
+.shortcut-dialog header label { display: flex; flex: 1; align-items: center; gap: 10px; box-sizing: border-box; min-width: 160px; max-width: 366px; height: 38px; margin-left: auto; padding: 0 12px; border: 1px solid var(--ob-edge); border-radius: 9px; background: var(--ob-well); color: var(--ob-soft); }
+.shortcut-dialog header label:focus-within { border-color: var(--ob-soft); }
+.app .shortcut-dialog.shortcut-dialog.shortcut-dialog header input:is(input, :focus, :focus-visible) { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 2px solid transparent !important; box-shadow: none !important; background: transparent !important; color: var(--ob-ink); font: inherit; }
+.shortcut-dialog header input::placeholder { color: var(--ob-soft); opacity: 1; }
+.shortcut-dialog header button { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.shortcut-dialog header button:hover { background: var(--ob-hover); }
+
+.keys-body { min-height: 0; overflow: auto; padding: 4px 24px 24px; overscroll-behavior: contain; }
+.keys-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0 36px; }
+.keys-group { break-inside: avoid; padding-top: 14px; }
+.keys-group h3 { margin: 0 0 2px; color: var(--ob-soft); font-size: 14px; font-weight: 600; }
+.keys-group p { margin: 0 0 4px; color: var(--ob-soft); font-size: 13px; }
+.keys-group dl { margin: 0; }
+.keys-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 34px; break-inside: avoid; }
+.keys-row dt { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.keys-row dd { display: flex; flex: none; align-items: center; gap: 4px; margin: 0; }
+.keys-row dd span { padding: 0 2px; color: var(--ob-soft); font-size: 12.5px; }
+.app .keys-row kbd { box-sizing: border-box; min-width: 26px; height: 26px; padding: 0 7px; border: 1px solid var(--ob-edge); border-bottom-width: 2px; border-radius: 6px; background: var(--ob-well); color: inherit; font: 500 13px/22px Inter, system-ui, sans-serif; text-align: center; }
+.keys-every { margin-top: 18px; border-top: 1px solid var(--ob-line); }
+.keys-every dl { columns: 3; column-gap: 36px; }
+.keys-none { margin: 40px 0; color: var(--ob-soft); text-align: center; }
+@container keys (max-width: 860px) {
+  .keys-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .keys-columns > :nth-child(3) { grid-column: 1 / -1; columns: 2; column-gap: 36px; }
+  .keys-every dl { columns: 2; }
+}
+@container keys (max-width: 600px) {
+  .keys-columns { grid-template-columns: minmax(0, 1fr); }
+  .keys-columns > :nth-child(3), .keys-every dl { columns: 1; }
+}
+@media (max-width: 767.98px) { .app .shortcut-overlay { padding: 12px 12px calc(12px + var(--safe-bottom, 0px)); } .shortcut-dialog header { padding-left: 16px; } .keys-body { padding-inline: 16px; } }

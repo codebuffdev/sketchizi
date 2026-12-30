@@ -165,18 +165,6 @@ body,
   .minimap-footer {
     margin-top: 5px;
   }
-
-  .shortcut-overlay {
-    align-items: flex-end;
-    padding: 8px;
-  }
-
-  .shortcut-dialog {
-    width: 100%;
-    max-height: calc(100dvh - 16px);
-    padding: 15px;
-    border-radius: 14px;
-  }
 }
 
 /* Very narrow phones: icon-only custom controls free horizontal space while
@@ -222,8 +210,7 @@ body,
 /* Prevent accidental horizontal scrolling caused by long icon names or
    controls on small screens. */
 .properties-panel,
-.theme-menu,
-.shortcut-dialog {
+.theme-menu {
   overflow-wrap: anywhere;
 }
 

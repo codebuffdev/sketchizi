@@ -9,13 +9,13 @@ const entry = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8'
 const mapRadar = readFileSync(new URL('../src/features/canvas/mapRadar.js', import.meta.url), 'utf8');
 const mapRadarView = readFileSync(new URL('../src/components/app/CanvasMapRadar.jsx', import.meta.url), 'utf8');
 const preferences = readFileSync(new URL('../src/features/navigation/useSketchiziPreferences.js', import.meta.url), 'utf8');
-const shortcutHelp = readFileSync(new URL('../src/ShortcutHelp.jsx', import.meta.url), 'utf8');
+const shortcutHelp = readFileSync(new URL('../src/features/commands/shortcutList.js', import.meta.url), 'utf8');
 
 test('Fit to content is offered from the Map header and the F shortcut', () => {
   assert.match(mapRadarView, /className="sk-map-fit"/);
   assert.match(mapRadarView, /Center and fit all content/);
-  assert.match(shortcutHelp, /\["F", "Fit diagram to viewport"\]/);
-  assert.match(preferences, /if \(key === "f"\) \{ event\.preventDefault\(\); fitDiagram\(\); \}/);
+  assert.match(shortcutHelp, /row\("Fit the drawing", "F"\)/);
+  assert.match(preferences, /\{ f: fitDiagram, g: toggleGrid \}[\s\S]*?addEventListener\("keydown", beforeEditor, true\)/);
 });
 
 test('fit action delegates to native viewport APIs and ignores deleted elements', () => {

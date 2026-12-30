@@ -6,7 +6,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const app = read('../src/App.jsx');
 const commands = read('../src/features/commands/commandRegistry.js');
 const preferences = read('../src/features/navigation/useSketchiziPreferences.js');
-const shortcuts = read('../src/ShortcutHelp.jsx');
+const shortcuts = read('../src/features/commands/shortcutList.js');
 const panelState = read('../src/features/navigation/usePanelState.js');
 
 test('the command palette exposes the canvas pattern toggle', () => {
@@ -17,7 +17,7 @@ test('the command palette exposes the canvas pattern toggle', () => {
 test('G is the canvas pattern shortcut without a separate Shift+G binding', () => {
   assert.match(preferences, /if \(!event\.shiftKey && key === "g"\) \{ event\.preventDefault\(\); toggleGrid\(\); return; \}/);
   assert.doesNotMatch(preferences, /toggleCanvasGrid|if \(event\.shiftKey && key === "g"/);
-  assert.match(shortcuts, /\["G", "Toggle canvas pattern"\]/);
+  assert.match(shortcuts, /row\("Background on or off", "G"\)/);
   assert.doesNotMatch(shortcuts, /Toggle grid snapping|⇧ G/);
 });
 

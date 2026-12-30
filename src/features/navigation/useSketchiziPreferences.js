@@ -1,3 +1,4 @@
+import { isTypingTarget } from "../commands/keyboardShortcutRegistry.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getInitialThemeMode, THEME_PREFERENCE_KEY } from "./themePreference.js";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
@@ -96,6 +97,21 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
     return () => window.removeEventListener("keydown", openShortcuts, true);
   }, [openPanel]);
 
+  // F and G before the editor sees them: once the canvas has the focus, F also picks its Frame tool, and G opens its own
+  // colour panel when a shape is selected.
+  useEffect(() => {
+    const beforeEditor = (event) => {
+      const run = { f: fitDiagram, g: toggleGrid }[event.key.toLowerCase()];
+      if (!run || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || isTypingTarget(event.target)) return;
+      if (document.querySelector(".desktop-canvas-view-hidden, .startup-canvas-chooser, .design-studio-screen")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      run();
+    };
+    window.addEventListener("keydown", beforeEditor, true);
+    return () => window.removeEventListener("keydown", beforeEditor, true);
+  }, [fitDiagram, toggleGrid]);
+
   useEffect(() => {
     const handleKeyDown = (event) => {
       const target = event.target;
@@ -115,11 +131,10 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
       if (!event.shiftKey && key === "g") { event.preventDefault(); toggleGrid(); return; }
       if (key === "p" && event.shiftKey && selectedCount > 0) { event.preventDefault(); togglePanel("properties"); return; }
       if (key === "m") { event.preventDefault(); setMinimapOpen((open) => !open); return; }
-      if (key === "f") { event.preventDefault(); fitDiagram(); }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canEdit, fitDiagram, openPanel, searchRef, selectedCount, setMinimapOpen, toggleGrid, togglePanel]);
+  }, [canEdit, openPanel, searchRef, selectedCount, setMinimapOpen, toggleGrid, togglePanel]);
 
   useEffect(() => {
     const handleResetCanvas = (event) => {

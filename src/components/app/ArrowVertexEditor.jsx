@@ -441,23 +441,32 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
         scheduleFinalize();
       }
     };
+    // The double-click that finishes an arrow is not a double-click on it, which starts a label.
+    let drawnAt = 0;
+    const noteDraft = () => { if (LINEAR_TYPES.has(apiRef?.current?.getAppState?.()?.multiElement?.type)) drawnAt = performance.now(); };
+    const onDoubleClick = (event) => {
+      if (performance.now() - drawnAt < 700) event.stopPropagation();
+      scheduleFinalize();
+    };
     const onToolLeave = () => setHint((current) => (current ? null : current));
 
+    window.addEventListener("pointerdown", noteDraft, true);
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("pointermove", onMove, true);
     window.addEventListener("pointerup", scheduleFinalize, true);
     window.addEventListener("pointercancel", clearAngleHud, true);
     window.addEventListener("blur", clearAngleHud);
-    window.addEventListener("dblclick", scheduleFinalize, true);
+    window.addEventListener("dblclick", onDoubleClick, true);
     window.addEventListener("keydown", onKeyDown, true);
     root.addEventListener("pointerleave", onToolLeave);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("pointermove", onMove, true);
+      window.removeEventListener("pointerdown", noteDraft, true);
       window.removeEventListener("pointerup", scheduleFinalize, true);
       window.removeEventListener("pointercancel", clearAngleHud, true);
       window.removeEventListener("blur", clearAngleHud);
-      window.removeEventListener("dblclick", scheduleFinalize, true);
+      window.removeEventListener("dblclick", onDoubleClick, true);
       window.removeEventListener("keydown", onKeyDown, true);
       root.removeEventListener("pointerleave", onToolLeave);
       if (frame) cancelAnimationFrame(frame);
