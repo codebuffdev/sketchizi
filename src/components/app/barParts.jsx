@@ -15,8 +15,9 @@ const PATHS = {
   minus: "M6 12h12",
   plus: "M12 5v14M5 12h14",
   fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+  map: "M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13",
   view: "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
-  focus: "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2",
+  focus: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0",
   layers: "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
   menu: "M4 7h16M4 12h16M4 17h16",
   down: "M7 10l5 5 5-5",
@@ -58,6 +59,11 @@ export function BarPopover({ name, label, className = "", panelClassName = "", p
       {open && <div className={`ob-panel ${panelClassName}`} role="dialog" aria-label={panelLabel || label}>{children(() => setOpen(false))}</div>}
     </div>
   );
+}
+
+/** A square button of the view bar. */
+export function BarButton({ label, icon, ...rest }) {
+  return <button type="button" className="ob-button ob-icon" aria-label={label} title={label} {...rest}><BarIcon name={icon} /></button>;
 }
 
 /** The parts of a panel: a small heading, one choice out of a few, a switch with a line that says what it does. */

@@ -29,6 +29,7 @@ import NetIcon from "./NetworkIcons.jsx";
 import NetworkSettings, { CableSettings, ProblemList } from "./NetworkSettings.jsx";
 import NetworkTerminal from "./NetworkTerminal.jsx";
 import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
+import useZoomKeys from "../canvas/useZoomKeys.js";
 import { FrameViewBar } from "../../components/app/ViewBar.jsx";
 import ViewPanel from "../../components/app/ViewPanel.jsx";
 import { SwitchRow } from "../../components/app/barParts.jsx";
@@ -58,7 +59,7 @@ const isTyping = (target) => target instanceof Element && Boolean(target.closest
 const takeKeys = (stage) => { const at = document.activeElement; if (at instanceof HTMLElement && (isTyping(at) || !stage?.contains(at))) at.blur(); };
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast, onToggleZen = null }) {
+export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast, onToggleZen = null, isZen = false }) {
   const oneBar = useOneBar();
   const [dockRef, raised] = useRaisedDock(oneBar);
   const [lab, setLabState] = useState(() => readLab(stored));
@@ -610,6 +611,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const skipClick = useRef(false);
 
   /* ---- keys ---- */
+  useZoomKeys(active, (way) => zoomTo(way === "reset" ? 1 : viewRef.current.zoom * (way === "in" ? 1.2 : 1 / 1.2)));
   const keys = useRef(null);
   keys.current = (event) => {
     if (!active || event.defaultPrevented || tour) return;
@@ -780,8 +782,8 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
           { id: "area", label: "Area", title: selected.length && !chosenMark ? "Put an area around what is selected" : "Area: a box with a name, such as Office", icon: "frame", on: drawing, onPointerDown: (event) => onPaletteDown(event, "area"), run: () => { if (!skipClick.current) takeArea(); } },
           { id: "note", label: "Note", icon: "sticky-note", on: undefined, onPointerDown: (event) => onPaletteDown(event, "note"), run: () => { if (!skipClick.current) takeNote(); } },
         ]} />
-        <FrameViewBar percent={Math.round(view.zoom * 100)} onUndo={past.length ? undo : null} onRedo={future.length ? redo : null} onZoomOut={() => zoomTo(view.zoom / 1.2)} onZoomIn={() => zoomTo(view.zoom * 1.2)} onResetZoom={() => zoomTo(1)} onFit={() => fit()}
-          panel={(close) => <ViewPanel close={close} onFocus={onToggleZen}><SwitchRow name="Addresses on cables" label="Addresses on cables" note="Beside the ports of routers" on={addresses} onChange={switchAddresses} /></ViewPanel>} />
+        <FrameViewBar percent={Math.round(view.zoom * 100)} onUndo={past.length ? undo : null} onRedo={future.length ? redo : null} onResetZoom={() => zoomTo(1)} onFit={() => fit()} onFocus={onToggleZen} focused={isZen}
+          panel={() => <ViewPanel><SwitchRow name="Addresses on cables" label="Addresses on cables" note="Beside the ports of routers" on={addresses} onChange={switchAddresses} /></ViewPanel>} />
       </>}
       {!oneBar && !tour && <PhoneNetwork empty={!lab.devices.length} starting={starting} tools={tools} mode={drawing ? "area" : cable ? "cable" : pinging ? "test" : "select"} onSelect={putDown}
         onCable={() => { const next = cable ? null : "auto"; putDown(); setCable(next); }} onTest={togglePing} onPlace={place} onArea={takeArea} onNote={takeNote} onExample={start} onUndo={past.length ? undo : null} onRedo={future.length ? redo : null} onFit={() => fit()} />}

@@ -787,9 +787,9 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 @media (max-width: 1240px) { .mdt-view-bar .mdt-minimap-btn { display: none; } } /* no room for the minimap itself */
 @media (max-width: 820px) { .app .mdt-view-bar .mdt-outline-btn { display: none; } }
 /* Where the text comes near the left edge it ends above the bar. */
-@media (max-width: 1300px) { .mdt-root.has-dock .mdt-editor-wrap { margin-bottom: 58px; } }
-@media (max-width: 1400px) { .mdt-root.has-dock .mdt-body:not(:has(> .mdt-outline)) .mdt-editor-wrap { margin-bottom: 58px; } }
-.mdt-root.has-dock :is(.mdt-source-pane, .mdt-body:not(:has(> .mdt-outline)) > .mdt-editor-wrap:is(.mdt-root.is-wide *)) { margin-bottom: 58px; }
+@media (max-width: 1300px) { .mdt-root.has-dock .mdt-editor-wrap { margin-bottom: 54px; } }
+@media (max-width: 1400px) { .mdt-root.has-dock .mdt-body:not(:has(> .mdt-outline)) .mdt-editor-wrap { margin-bottom: 54px; } }
+.mdt-root.has-dock :is(.mdt-source-pane, .mdt-body:not(:has(> .mdt-outline)) > .mdt-editor-wrap:is(.mdt-root.is-wide *)) { margin-bottom: 54px; }
 .app.is-zen-mode .mdt-root.has-dock .mdt-editor-wrap.mdt-editor-wrap { margin-bottom: 0; }
 /* A low window: the dock goes down to the edge, with the bar beside it. */
 @media (max-height: 560px) { .mdt-root .mdt-view-bar { left: calc(var(--safe-left, 0px) + 76px); } }

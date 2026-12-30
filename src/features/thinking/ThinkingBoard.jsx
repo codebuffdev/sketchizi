@@ -17,6 +17,7 @@ import CardBodyEditor from "./CardBodyEditor.jsx";
 import { withoutEmptyItems } from "./cardBody.js";
 import TopActionBar, { DockButton } from "./TopActionBar.jsx";
 import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
+import useZoomKeys from "../canvas/useZoomKeys.js";
 import { FrameViewBar } from "../../components/app/ViewBar.jsx";
 import ViewPanel from "../../components/app/ViewPanel.jsx";
 import { useOneBar } from "../hud/useOneBar.js";
@@ -273,7 +274,7 @@ function EmptyStart({ active, onTopic, onFramework, onMore, onBlank }) {
 
 export default function ThinkingBoard({
   board: storedBoard, incoming = null, active = true, isDarkTheme = true, storageLabel = "This device",
-  onChange, onToggleZen = null,
+  onChange, onToggleZen = null, isZen = false,
 }) {
   const oneBar = useOneBar();
   const [dockRef, raised] = useRaisedDock(oneBar);
@@ -594,6 +595,7 @@ export default function ThinkingBoard({
     const { width, height } = sizeRef.current;
     setView(zoomAt(viewRef.current, factor, width / 2, height / 2));
   }, [setView]);
+  useZoomKeys(active, (way) => zoomBy(way === "reset" ? 1 / viewRef.current.zoom : way === "in" ? 1.2 : 1 / 1.2));
 
   const deleteSelection = useCallback(() => {
     if (selectedEdge) { commit((b) => deleteEdge(b, selectedEdge)); setSelectedEdge(null); return; }
@@ -1461,8 +1463,8 @@ export default function ThinkingBoard({
           { id: "text", label: "Text", title: "Text (T) · click anywhere to write", icon: "text", on: tool === "text", run: () => switchTool("text") },
           { id: "eraser", label: "Eraser", title: "Eraser (E)", icon: "eraser", on: tool === "eraser", run: () => switchTool("eraser") },
         ]} />
-        <FrameViewBar percent={zoomPercent} onUndo={canUndo ? doUndo : null} onRedo={canRedo ? doRedo : null} onZoomOut={view.zoom > MIN_ZOOM ? () => zoomBy(1 / 1.2) : null} onZoomIn={view.zoom < MAX_ZOOM ? () => zoomBy(1.2) : null}
-          onResetZoom={() => setView(zoomAt(viewRef.current, 1 / viewRef.current.zoom, sizeRef.current.width / 2, sizeRef.current.height / 2))} onFit={fit} panel={(close) => <ViewPanel close={close} onFocus={onToggleZen} />} />
+        <FrameViewBar percent={zoomPercent} onUndo={canUndo ? doUndo : null} onRedo={canRedo ? doRedo : null}
+          onResetZoom={() => zoomBy(1 / viewRef.current.zoom)} onFit={fit} onFocus={onToggleZen} focused={isZen} panel={() => <ViewPanel />} />
       </>}
       {!oneBar && <PhoneIdeas onAdd={addIdea} onUndo={canUndo ? doUndo : null} onRedo={canRedo ? doRedo : null} onFit={isEmpty ? null : fit}
         inHand={tool !== "select" || boxing} hint={boxing ? "Drag a box around the cards" : { pan: "Drag to move the board", connect: connectFrom ? "Tap the card to connect to" : "Tap a card to start a line", pen: "Draw on the board", highlighter: "Highlight on the board", eraser: "Rub over what you drew", text: "Tap where the text goes", sticky: "Tap where the note goes" }[tool]} onDone={() => { setBoxing(false); setTool("select"); setConnectFrom(null); }}

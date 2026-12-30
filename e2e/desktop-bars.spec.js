@@ -59,3 +59,45 @@ test("the top bar is 44px high, its controls 32px, the account 28px, and the pag
   expect((await box(".auth-header-sign-in-icon")).height).toBe(28);
   expect((await box(".desktop-workspace")).y).toBe(44);
 });
+
+test("the view bar is thin: zoom by wheel and keys, the percentage goes back, map and focus are buttons", async ({ page }) => {
+  await open(page);
+  const bar = page.locator(".ob-view-bar").filter({ visible: true });
+  const press = (name) => bar.getByRole("button", { name, exact: true });
+  const percent = async () => parseInt(await press("Reset zoom to 100%").textContent(), 10);
+  expect(await bar.getByRole("button").evaluateAll((all) => all.map((one) => one.getAttribute("aria-label")))).toEqual(["Undo", "Redo", "Reset zoom to 100%", "Fit drawing to window", "Map", "Focus mode", "View options"]);
+  expect((await bar.boundingBox()).height).toBe(36);
+  expect(await press("Map").boundingBox()).toMatchObject({ width: 32, height: 28 });
+  await expect(press("Map")).toHaveAttribute("aria-pressed", "false");
+  await press("Map").click();
+  await expect(press("Map")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Canvas Overview" })).toBeVisible();
+  await page.keyboard.press("m");
+  await expect(press("Map")).toHaveAttribute("aria-pressed", "false");
+  await press("View options").click();
+  await expect(page.getByRole("switch", { name: /^(Map|Focus mode)$/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  for (const kind of [null, "network", "thinking"]) {
+    if (kind) await add(page, kind);
+    await expect(press("Map")).toHaveCount(kind ? 0 : 1);
+    await page.mouse.move(1000, 700);
+    await page.keyboard.press("Control+=");
+    await expect.poll(percent, `${kind} key in`).toBeGreaterThan(100);
+    await press("Reset zoom to 100%").click();
+    await expect.poll(percent).toBe(100);
+    await page.keyboard.press("Control+-");
+    await expect.poll(percent, `${kind} key out`).toBeLessThan(100);
+    await page.keyboard.press("Control+0");
+    await expect.poll(percent, `${kind} key back`).toBe(100);
+    await page.mouse.move(1000, 700);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up("Control");
+    await expect.poll(percent, `${kind} wheel`).toBeGreaterThan(100);
+  }
+  // Brainstorming keeps its bars in focus mode: the button leads out again.
+  await press("Focus mode").click();
+  await expect(press("Focus mode")).toHaveAttribute("aria-pressed", "true");
+  await press("Focus mode").click();
+  await expect(press("Focus mode")).toHaveAttribute("aria-pressed", "false");
+});

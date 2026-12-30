@@ -28,7 +28,7 @@ const line = (page, words) => page.locator(".mdt-paper .mdb-edit", { hasText: wo
 
 const view = (page) => page.locator(".mdt-view-bar");
 const pressView = (page, name) => view(page).getByRole("button", { name, exact: true }).click();
-const focusMode = async (page) => { await pressView(page, "View options"); await page.getByRole("switch", { name: "Focus mode" }).click(); };
+const focusMode = async (page) => { await pressView(page, "Focus mode"); };
 const toggleIn = async (page, name) => { await pressView(page, "View options"); await page.getByRole("dialog", { name: "View" }).getByRole("switch", { name }).click(); await page.keyboard.press("Escape"); };
 
 test("insert and turn into work at the caret", async ({ page }) => {
@@ -65,14 +65,21 @@ test("the view is in the bar below, the rest behind the three dots", async ({ pa
   await pressView(page, "Redo");
   await expect(line(page, "Some words")).toHaveText("Some words here more");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card").first()).toBeVisible();
-  await toggleIn(page, "Map");
+  await toggleIn(page, "Page overview");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card")).toHaveCount(0);
   await toggleIn(page, "Outline");
   await expect(page.locator(".mdt-outline")).toHaveCount(0);
   const size = () => line(page, "Some words").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const before = await size();
-  await pressView(page, "Increase text size");
-  expect(await size()).toBe(before + 1);
+  await page.keyboard.press("Control+=");
+  await expect.poll(size).toBe(before + 1);
+  await page.keyboard.press("Control+-");
+  await expect.poll(size).toBe(before);
+  await line(page, "Some words").hover();
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up("Control");
+  await expect.poll(size).toBe(before + 1);
   await pressView(page, `Text size, ${before + 1} pixels`);
   expect(await size()).toBe(before);
   const width = () => page.locator(".mdt-paper").evaluate((el) => el.offsetWidth);
@@ -126,7 +133,7 @@ test("selected words can become a heading, and Escape only closes the list", asy
 test("the dock stands at the left and covers neither the outline nor the page, and every menu fits a low window", async ({ page }) => {
   await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
   await press(page, "Done");
-  const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); expect(Math.abs(box.y + box.height / 2 - (page.viewportSize().height + 62) / 2)).toBeLessThan(3); return box.x + box.width; };
+  const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); expect(Math.abs(box.y + box.height / 2 - (page.viewportSize().height + 54) / 2)).toBeLessThan(3); return box.x + box.width; };
   await page.locator(".mdt-outline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect((await page.locator(".mdt-outline").boundingBox()).x).toBeGreaterThanOrEqual(await right());
   await toggleIn(page, "Outline");

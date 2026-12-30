@@ -33,6 +33,7 @@ import { fitPopover } from "./popoverFit.js";
 import { detectPastedCode, fenceCode, inlineCodeHtml } from "./pasteCode.js";
 import OutlineDivider from "./OutlineDivider.jsx";
 import NotebookViewBar from "./NotebookViewBar.jsx";
+import useZoomKeys from "../canvas/useZoomKeys.js";
 import { loadWidePage, saveWidePage } from "./pageWidth.js";
 import "@fontsource-variable/inter/wght.css"; // the letters of a page
 import "@fontsource-variable/inter/wght-italic.css";
@@ -754,6 +755,25 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const registry = useRef(new Map()).current;
   const rootRef = useRef(null);
   const mdtRootRef = useRef(null); // the .mdt-root element (theme variables the minimap paints with)
+  // Ctrl with + and - or with the wheel (a pinch on a touchpad is the same event) changes the text size.
+  useZoomKeys(active && !narrowPage, (way) => setFontSize(way === "reset" ? MD_FONT_DEFAULT : fontSize + (way === "in" ? 1 : -1)));
+  const wheelSizeRef = useRef(null);
+  wheelSizeRef.current = (way) => setFontSize(fontSize + way);
+  useEffect(() => {
+    const root = mdtRootRef.current;
+    if (!root || narrowPage) return undefined;
+    let turned = 0;
+    const onWheel = (event) => {
+      if (!(event.ctrlKey || event.metaKey) || event.target.closest?.(".excalidraw, .mdt-lightbox")) return;
+      event.preventDefault();
+      turned += event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+      if (Math.abs(turned) < 40) return;
+      wheelSizeRef.current(turned > 0 ? -1 : 1);
+      turned = 0;
+    };
+    root.addEventListener("wheel", onWheel, { passive: false });
+    return () => root.removeEventListener("wheel", onWheel);
+  }, [narrowPage]);
   const editorScrollRef = useRef(null); // the scrolling page area the minimap follows
   const timerRef = useRef(null);
   const undoRef = useRef([]);

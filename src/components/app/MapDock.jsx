@@ -23,7 +23,7 @@ function isTypingTarget(target) {
  *  - Esc, or the "Esc ×" badge, closes it from either state and unpins it.
  *  - Scrolling, panning or zooming the canvas auto-opens it ("peek") so the
  *    user never loses their place; it tucks away once the camera is still.
- *  - `corner` (computers): no button and nothing by itself. "Map" in the View panel, or M, keeps it in the corner.
+ *  - `corner` (computers): no button and nothing by itself. "Map" in the view bar, or M, keeps it in the corner.
  */
 export default function MapDock({
   apiRef,

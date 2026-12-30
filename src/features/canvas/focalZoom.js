@@ -7,6 +7,7 @@
 //
 // Focus priority: active selection / edit target > last clicked canvas point >
 // viewport centre. The focal point is stored per Excalidraw API instance.
+import { zoomKeyOf, zoomKeysTaken } from "./useZoomKeys.js";
 import { boundsOf } from "./pasteCentering.js";
 
 export const MIN_ZOOM = 0.1;
@@ -167,17 +168,12 @@ export function attachFocalZoom({ root, apiRef }) {
   };
   const onKeyDown = (event) => {
     const a = api();
-    if (!a || !(event.ctrlKey || event.metaKey) || event.altKey || isTextEntryTarget(event.target)) return;
-    const key = event.key;
-    const code = event.code;
-    const isIn = key === "=" || key === "+" || code === "Equal" || code === "NumpadAdd";
-    const isOut = key === "-" || key === "_" || code === "Minus" || code === "NumpadSubtract";
-    const isReset = key === "0" || code === "Digit0" || code === "Numpad0";
-    if (!isIn && !isOut && !isReset) return;
+    const way = zoomKeyOf(event);
+    if (!a || !way || zoomKeysTaken() || isTextEntryTarget(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
-    if (isReset) resetView(a, root);
-    else zoomStep(a, isIn ? "in" : "out", root);
+    if (way === "reset") resetView(a, root);
+    else zoomStep(a, way, root);
   };
 
   root.addEventListener("pointerdown", onPointerDown, true);

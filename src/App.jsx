@@ -2464,14 +2464,14 @@ function App() {
               active={!startupChooserOpen}
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
-              onToggleZen={toggleZenMode}
+              onToggleZen={toggleZenMode} isZen={isZenMode}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
             />
           )}
           </Suspense>
           <Suspense fallback={<div className="desktop-canvas-view" aria-busy="true" />}>
           {isNetworkTabActive && !designStudioOpen && (
-            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onToggleZen={toggleZenMode} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
+            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onToggleZen={toggleZenMode} isZen={isZenMode} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
           )}
           </Suspense>
           {canvasTabsReady && !isTodoTabActive && (

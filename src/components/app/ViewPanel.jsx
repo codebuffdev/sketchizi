@@ -35,8 +35,8 @@ function SnapSwitch({ api }) {
   }} />;
 }
 
-/** Inside "View" of every kind of tab (`of` names what is in it): theme, colour, background, and the switches that this kind has. */
-export default function ViewPanel({ close, patterns = null, map = null, onFocus = null, of = "drawing", children = null }) {
+/** Inside "View" of every kind of tab: theme, colour, background, and the switches that this kind has. */
+export default function ViewPanel({ patterns = null, children = null }) {
   const look = useAppearance() || {};
   const color = useBackgroundColor(look);
   return <>
@@ -47,9 +47,7 @@ export default function ViewPanel({ close, patterns = null, map = null, onFocus 
     {patterns && <Patterns {...patterns} />}
     <div className="ob-switches">
       {patterns && <SnapSwitch api={look.api} />}
-      {map && <SwitchRow name="Map" label="Map" note="A small overview in the corner" on={map.on} onChange={map.toggle} />}
       {children}
-      {onFocus && <SwitchRow name="Focus mode" label="Focus mode" note={`Hides everything but the ${of}`} on={false} onChange={() => { close(); onFocus(); }} />}
     </div>
   </>;
 }
