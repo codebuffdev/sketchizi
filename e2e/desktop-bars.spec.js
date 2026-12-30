@@ -35,15 +35,29 @@ test("a right-click on another tab opens it and the same menu", async ({ page })
   await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
-test("the dot is grey for a draft, green once saved, gold offline; only offline is also written on the right", async ({ page, context }) => {
+const drawBox = async (page, x) => {
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("r");
+  await page.mouse.move(x, 300); await page.mouse.down(); await page.mouse.move(x + 120, 380, { steps: 4 }); await page.mouse.up();
+};
+const dot = (page) => page.locator(".ob-save .ob-dot").evaluate((node) => getComputedStyle(node).backgroundColor);
+
+test("the dot is grey while empty, gold for a draft, green once saved, gold offline; only offline is also written on the right", async ({ page, context }) => {
   await open(page);
   const arrow = page.locator(".ob-save");
+  await expect(arrow).toHaveClass(/is-none/);
+  const grey = await dot(page);
+  await drawBox(page, 500);
   await expect(arrow).toHaveClass(/is-draft/);
+  await expect(arrow).toHaveAttribute("title", /^Draft in this browser\./);
+  expect(await dot(page)).not.toBe(grey);
   await expect(page.locator(".ob-offline")).toHaveCount(0);
   await arrow.click();
   await tabMenu(page).getByRole("button", { name: "Save in browser" }).click();
   await expect(arrow).toHaveClass(/is-ok/);
   await expect(arrow).toHaveAttribute("aria-label", /^Saved in this browser\./);
+  await drawBox(page, 700); // saved as it is drawn: it stays green
+  await expect(arrow).toHaveClass(/is-ok/);
   await context.setOffline(true);
   await expect(page.locator(".ob-offline")).toHaveText("Offline, still saved");
   await expect(arrow).toHaveClass(/is-off/);
@@ -148,4 +162,27 @@ test("one panel at a time, by click and by key; Escape and the same button close
   await slot("eraser").click();
   await expect.poll(openOnes).toEqual([]);
   await expect(slot("eraser")).toHaveClass(/is-active/);
+});
+
+test("in a browser that can only download files, the dot is green after saving and gold again after a change", async ({ page }) => {
+  await page.addInitScript(() => { delete window.showSaveFilePicker; delete Window.prototype.showSaveFilePicker; });
+  await open(page);
+  await drawBox(page, 500);
+  const arrow = page.locator(".ob-save");
+  await expect(arrow).toHaveClass(/is-draft/);
+  const save = async () => {
+    await arrow.click();
+    await tabMenu(page).getByRole("button", { name: "Save to file…" }).click();
+    const download = page.waitForEvent("download");
+    await page.locator(".file-name-dialog").getByRole("button", { name: "Save" }).click();
+    await download;
+  };
+  await save();
+  await expect(arrow).toHaveClass(/is-ok/);
+  await expect(arrow).toHaveAttribute("title", /^Saved as a download\./);
+  await drawBox(page, 700);
+  await expect(arrow).toHaveClass(/is-draft/);
+  await expect(arrow).toHaveAttribute("title", /^Changed since you saved it\./);
+  await save();
+  await expect(arrow).toHaveClass(/is-ok/);
 });

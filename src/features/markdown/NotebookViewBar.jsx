@@ -21,7 +21,7 @@ export default function NotebookViewBar({ source, onUndo, onRedo, fontSize, onFo
         <BarButton label="Focus mode" icon="focus" title={`Focus mode: hides everything but the page (${keysText("Alt+Z")})`} aria-pressed={false} onClick={onZen} />
         <i aria-hidden="true" />
       </>}
-      <BarPopover name="view" label="View options" panelLabel="View" panelClassName="ob-view-panel" button={<><BarIcon name="view" size={17} /><span>View</span></>}>
+      <BarPopover name="view" label="View options" title="View: how it looks" panelLabel="View" panelClassName="ob-view-panel" button={<BarIcon name="view" />}>
         {() => (
           <ViewPanel>
             {!source && <SwitchRow name="Page overview" label="Page overview" note="A small picture of the page at the right" on={minimapOpen} onChange={onMinimap} />}

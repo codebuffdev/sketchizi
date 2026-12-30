@@ -16,7 +16,7 @@ import { reconcileTaskState } from "./taskDependencyFlow.js";
 
 export const TASK_STORAGE_KEY = "sketchizi.taskManager.v1";
 const VERSION = 1;
-const TASK_VIEWS = ["list", "board", "week", "graph"];
+const TASK_VIEWS = ["list", "board", "graph"];
 const hasDayWords = (raw) => /"dueDate":\s*"(Today|Tomorrow)"/.test(raw || "");
 
 /**

@@ -101,7 +101,7 @@ test("a phone keeps the round timer, and it offers the break", async ({ page }) 
   await expect(page.locator(".tm-dial-time")).toHaveText(/^0[45]:/);
 });
 
-test("Board, Week and Graph say what waits, and start the timer like the List", async ({ page }) => {
+test("Board and Graph say what waits, and start the timer like the List", async ({ page }) => {
   await open(page, [{ id: "x", from: "a", to: "d" }]);
   const view = (name) => page.locator(".tm-seg").getByRole("tab", { name }).click();
   await view("Board");
@@ -112,9 +112,6 @@ test("Board, Week and Graph say what waits, and start the timer like the List", 
   await page.getByRole("button", { name: "Start focus timer for Test the form" }).click();
   await expect(pill(page)).toContainText("Test the form");
   await expect(page.getByRole("dialog", { name: "Task", exact: true })).toHaveCount(0);
-  await view("Week");
-  await page.getByRole("button", { name: "Pause timer for Test the form" }).click();
-  await expect(page.getByRole("button", { name: "Pause timer for Test the form" })).toHaveCount(0);
   await view("Graph");
   await expect(page.locator(".tm-node", { hasText: "Release notes" })).toContainText("Waits");
   await page.locator(".tm-node", { hasText: "Holiday photos" }).hover();

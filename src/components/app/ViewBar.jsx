@@ -48,7 +48,7 @@ export function FrameViewBar({ canEdit = true, onUndo, onRedo, percent, onResetZ
       {map && <BarButton label="Map" icon="map" title="Map: a small overview in the corner (M)" aria-pressed={Boolean(map.on)} onClick={map.toggle} />}
       {onFocus && <BarButton label="Focus mode" icon="focus" title={`Focus mode: hides everything but the drawing (${keysText("Alt+Z")})`} aria-pressed={focused} onClick={onFocus} />}
       <i aria-hidden="true" />
-      <BarPopover name="view" label="View options" panelLabel="View" panelClassName="ob-view-panel" onOpen={onBeforeOpen} button={<><BarIcon name="view" size={17} /><span>View</span></>}>
+      <BarPopover name="view" label="View options" title="View: how it looks" panelLabel="View" panelClassName="ob-view-panel" onOpen={onBeforeOpen} button={<BarIcon name="view" />}>
         {panel}
       </BarPopover>
     </div>

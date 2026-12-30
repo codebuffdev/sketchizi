@@ -3,7 +3,7 @@ import TaskDrawer from "../../../features/tasks/TaskDrawer.jsx";
 import { TaskThemeContext } from "../../../features/tasks/TaskParts.jsx";
 import { PRIORITIES, formatDue, localDateString, parseQuickAdd, settleDueDate, shiftDate } from "../../../features/tasks/taskModel.js";
 import { taskActions, useNow, useTaskStore } from "../../../features/tasks/useTaskStore.js";
-import { inDayOrder } from "../../../features/tasks/weekModel.js";
+import { inDayOrder } from "../../../features/tasks/dayModel.js";
 import { PhoneSegment } from "./phoneParts.jsx";
 
 /** The open tasks in groups: [name, tasks]. What is overdue stands with today. */
@@ -49,7 +49,7 @@ export default function PhoneTasks({ isDarkTheme, onOpenPlanner, onOpenTab }) {
       {left > 0 && <PhoneSegment label="Group tasks" value={by} options={[["day", "By day"], ["importance", "By importance"]]} onChange={setBy} />}
       {groups.map(([name, list]) => <section key={name} aria-label={name}><h2>{name}</h2><ul>{list.map(row)}</ul></section>)}
       {done.length > 0 && <section aria-label="Done"><h2>Done</h2><ul>{(allDone ? done : done.slice(0, 5)).map(row)}</ul>{done.length > 5 && <button type="button" className="ph-link" onClick={() => setAllDone(!allDone)}>{allDone ? "Show fewer" : `Show all ${done.length}`}</button>}</section>}
-      <button type="button" className="ph-link" onClick={onOpenPlanner}>Board, week and timer</button>
+      <button type="button" className="ph-link" onClick={onOpenPlanner}>Board, graph and timer</button>
     </div>
     <form className="ph-compose" onSubmit={add}>
       <input value={draft} maxLength={500} aria-label="New task" placeholder="Add a task, like: Ship p1 today" enterKeyHint="done" autoComplete="off" onChange={(event) => setDraft(event.target.value)} />

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
 import { BlockedPill, CanvasPill, CheckCircle, DueLabel } from "./TaskParts.jsx";
 import FocusButton from "./FocusButton.jsx";
-import { isLate } from "./weekModel.js";
+import { isLate } from "./dayModel.js";
 import {
   GRAPH_CARD_HEIGHT, GRAPH_CARD_WIDTH, NO_BLOCKERS, PRIORITIES, STATUSES, STATUS_LABELS, bezierPath, canConnect, formatBlockerNames, localDateString,
 } from "./taskModel.js";
@@ -101,14 +101,14 @@ export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, comp
 
 // ------------------------------------------------------------------ Board
 
-/** The small line under a title on the Board and in the Week. `day: false` where the place already says the day. */
-export function TaskFacts({ task, blockers, day = true }) {
+/** The small line under a title on the Board. */
+function TaskFacts({ task, blockers }) {
   const steps = task.subtasks.length;
-  if (!blockers.length && !(day && task.dueDate) && !task.timeSlot && !task.tag && !steps && !task.pomodorosCompleted) return null;
+  if (!blockers.length && !task.dueDate && !task.timeSlot && !task.tag && !steps && !task.pomodorosCompleted) return null;
   return (
     <div className="tm-card-meta">
       {blockers.length > 0 && <BlockedPill blockers={blockers} />}
-      <When task={task} today={day} />
+      <When task={task} />
       {steps > 0 && <span className="tm-card-steps">{task.subtasks.filter((s) => s.done).length} of {steps}</span>}
       {task.tag && <span className="tm-tag">#{task.tag}</span>}
       <Rounds count={task.pomodorosCompleted} />

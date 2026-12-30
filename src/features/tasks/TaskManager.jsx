@@ -3,8 +3,7 @@ import TaskDrawer from "./TaskDrawer.jsx";
 import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
-import { WeekView } from "./WeekView.jsx";
-import { boardColumns, groupByDay, planWeek, weekStart } from "./weekModel.js";
+import { boardColumns, groupByDay } from "./dayModel.js";
 import {
   CalendarClock, CalendarDays, Cloud, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
@@ -18,7 +17,6 @@ import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
 const VIEWS = [
   { id: "list", label: "List", Icon: ListIcon },
   { id: "board", label: "Board", Icon: Columns3 },
-  { id: "week", label: "Week", Icon: CalendarDays },
   { id: "graph", label: "Graph", Icon: Share2 },
 ];
 const RAIL_ICONS = { all: ListChecks, today: CalendarDays, priority: Flag, "blocked-time": Clock };
@@ -148,10 +146,6 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   useEffect(() => { taskActions.importLegacyTodos(legacyItems); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const now = useNow(true, 60000);   // a tab left open overnight moves on to the next day
-  const [weeksAhead, setWeeksAhead] = useState(0);
-  // An undated task leaves the Any day row once it is done, but not under the pointer that ticked it.
-  const [ticked, setTicked] = useState(() => new Set());
-  useEffect(() => { setTicked(new Set()); setWeeksAhead(0); }, [view]);
   const visible = useMemo(() => filterTasks(tasks, smartView, now), [tasks, smartView, now]);
   const { total, done, left, progress } = useMemo(() => summarize(tasks), [tasks]);
   const counts = useMemo(() => Object.fromEntries(SMART_VIEWS.map((v) => [v.id, tasks.filter((t) => t.status !== "DONE" && matchesSmartView(t, v.id, Date.now())).length])), [tasks]);
@@ -162,15 +156,13 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const leftToday = useMemo(() => groupByDay(tasks, now).filter(({ id }) => id === "late" || id === "today").reduce((sum, group) => sum + group.tasks.length, 0), [tasks, now]);
   const work = workToday(timer, now);
   const columns = useMemo(() => (view === "board" ? boardColumns(visible, blockerMap, now) : null), [view, visible, blockerMap, now]);
-  const week = useMemo(() => (view === "week" ? planWeek(visible, weekStart(now, weeksAhead), now, ticked) : null), [view, visible, now, weeksAhead, ticked]);
 
   // Keyboard navigation order mirrors what is on screen.
   const navIds = useMemo(() => {
     if (columns) return STATUSES.flatMap((s) => columns[s].map((t) => t.id));
-    if (week) return [...week.days.flatMap((day) => day.tasks), ...(week.isThisWeek ? week.left : []), ...week.anyDay].map((t) => t.id);
     if (view === "graph") return visible.filter((t) => showCompletedOnGraph || t.status !== "DONE").map((t) => t.id);
     return [...groups.flatMap((group) => group.tasks), ...(completedOpen ? visible.filter((t) => t.status === "DONE") : [])].map((t) => t.id);
-  }, [visible, view, week, groups, columns, completedOpen, showCompletedOnGraph]);
+  }, [visible, view, groups, columns, completedOpen, showCompletedOnGraph]);
 
   const stateRef = useRef({});
   stateRef.current = { navIds, focusId, drawerId, paletteOpen, mapOpen, preview };
@@ -323,18 +315,13 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
         </div>}
 
         {stripOpen && <TimeStrip tasks={tasks} focusTask={focusTask} onNotice={notice} />}
-        {view !== "week" && <QuickAdd onAdd={addTask} hint={oneBar ? "Add a task, like: Call Leo friday 14:00" : "Add a task…  try “Ship release p1 #infra today”"} />}
+        <QuickAdd onAdd={addTask} hint={oneBar ? "Add a task, like: Call Leo friday 14:00" : "Add a task…  try “Ship release p1 #infra today”"} />
 
         {view === "list" && (
           <ListView {...viewProps} groups={groups} onOpen={(id) => setDrawerId((open) => (open === id ? null : id))} expandedIds={expandedIds} completedOpen={completedOpen} onToggleCompleted={() => setCompletedOpen((o) => !o)}
             onToggleExpand={toggleExpand} emptyMessage={emptyMessage} />
         )}
         {columns && <BoardView {...viewProps} columns={columns} />}
-        {week && (
-          <WeekView plan={week} now={now} blockerMap={blockerMap} focusId={focusId} onFocus={setFocusId} onOpen={setDrawerId} onAdd={addTask}
-            onStep={(by) => setWeeksAhead((ahead) => ahead + by)} onThisWeek={() => setWeeksAhead(0)}
-            onTicked={(task) => { if (!task.dueDate) setTicked((ids) => new Set(ids).add(task.id)); }} />
-        )}
         {view === "graph" && (
           <div className="tm-graph-toolbar">
             <button type="button" className={`tm-chip tm-completed-chip ${showCompletedOnGraph ? "is-visible" : "is-hidden"}`} aria-pressed={showCompletedOnGraph}

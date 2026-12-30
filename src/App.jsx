@@ -2314,6 +2314,7 @@ function App() {
         currentDocumentDirty={documentDirty}
         onRenameDocument={renameActiveDocument}
         currentDocumentFileBacked={Boolean(currentFile?.handle)}
+        currentDocumentDownloaded={Boolean(currentFile && !currentFile.handle)} // this browser cannot write to files: saving downloads one
         onSaveNow={retryLocalSave}
         onSaveInBrowser={() => saveInBrowser()}
         currentDocumentInBrowser={Boolean(canvasTabs.find((tab) => tab.id === activeCanvasId)?.browserFileId)}

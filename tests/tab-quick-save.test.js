@@ -28,8 +28,8 @@ test("the open tab says whether it is saved and opens the one menu, before its Ã
   const arrow = tabs.indexOf("className={`ob-save is-${activeMenu.tone}");
   assert.ok(arrow > 0 && arrow < tabs.indexOf('className="canvas-tab-close"'));
   assert.match(tabs, /aria-label=\{`\$\{activeMenu\.state\}\. Canvas options`\} title=\{`\$\{activeMenu\.state\}\. Save, rename and more`\}/, "the state is in words too, not only a colour");
-  assert.match(header, /const saveTone = saveNote\[1\] === "bad" \? "bad" : offline \? "off" : saveNote\[1\] === "ok" && saveNote\[0\] !== "Draft in this browser" \? "ok" : "draft";/);
-  for (const [tone, colour] of [["ok", "ok"], ["off", "gold"]]) assert.ok(panelCss.includes(`.ob-save.is-${tone} .ob-dot { background: var(--ob-${colour}); }`));
+  assert.match(header, /const saveTone = saveNote\[1\] === "bad" \? "bad" : offline \? "off" : saveNote\[1\] === "ok" && saveNote\[0\] !== "Draft in this browser" \? "ok" : saveNote\[1\] \|\| saveNote\[0\] === "Savingâ€¦" \? "draft" : "none";/);
+  for (const [tone, colour] of [["ok", "ok"], ["off", "gold"], ["draft", "gold"]]) assert.ok(panelCss.includes(`.ob-save.is-${tone} .ob-dot { background: var(--ob-${colour}); }`));
 });
 
 test("the save text on the right is gone; only being offline is said there", () => {

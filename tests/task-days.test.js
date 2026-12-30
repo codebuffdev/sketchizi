@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createTask, formatDue, isDueToday, parseQuickAdd, shiftDate } from "../src/features/tasks/taskModel.js";
 import { TASK_STORAGE_KEY, createTaskStore } from "../src/features/tasks/taskStore.js";
-import { boardColumns, inDayOrder, isLate, planWeek, weekStart } from "../src/features/tasks/weekModel.js";
+import { boardColumns, groupByDay, inDayOrder, isLate } from "../src/features/tasks/dayModel.js";
 
 const at = (...parts) => new Date(...parts).getTime();
 const WEDNESDAY = at(2026, 11, 30, 10);
@@ -12,12 +12,7 @@ const memory = (data) => {
 };
 const storeAt = (time, data) => { const clock = { time }; const storage = memory(data); return { clock, storage, store: createTaskStore({ storage, now: () => clock.time }) }; };
 
-test("a week starts on Monday, also from a Sunday, over New Year and when the clocks change", () => {
-  assert.equal(weekStart(WEDNESDAY), "2026-12-28");
-  assert.equal(weekStart(at(2027, 0, 3, 23, 59)), "2026-12-28", "Sunday belongs to the week before it");
-  assert.equal(weekStart(at(2027, 0, 4, 0, 0)), "2027-01-04");
-  assert.equal(weekStart(WEDNESDAY, 1), "2027-01-04");
-  assert.equal(weekStart(WEDNESDAY, -1), "2026-12-21");
+test("a day some days on and back again is the same day, over New Year and when the clocks change", () => {
   for (let day = 0; day < 400; day += 1) assert.equal(shiftDate(shiftDate("2026-01-01", day), -day), "2026-01-01");
 });
 
@@ -42,7 +37,7 @@ test("tasks saved with the words get the date once, and keep everything else", (
   assert.deepEqual(storage.saved().tasks.map((task) => task.dueDate), ["2026-12-30", "2026-12-31", "2026-01-02", ""]);
   assert.equal(storage.saved().tasks[0].notes, "n");
   assert.equal(storage.saved().edges.length, 1);
-  assert.equal(store.getState().prefs.view, "week");
+  assert.equal(store.getState().prefs.view, "list", "the Week is gone; whoever left it open gets the List");
   clock.time = at(2027, 0, 5);
   store.actions.rehydrate();
   assert.equal(store.getState().tasks[0].dueDate, "2026-12-30", "opening it later does not move it");
@@ -61,21 +56,16 @@ test("a time at the start or the end is the time; elsewhere, or not a time, it i
   for (const timeSlot of ["24:00", "9:30", "noon", 9]) assert.equal(createTask({ title: "a", timeSlot }).timeSlot, null);
 });
 
-test("each task is on its day; the main one first, then by time", () => {
+test("the List goes late, today, next days, any day; the main one first, then by time; what is done is left out", () => {
   const tasks = [
     createTask({ id: "late", title: "late", dueDate: "2026-12-20" }), createTask({ id: "past", title: "past", dueDate: "2026-12-20", status: "DONE" }),
     createTask({ id: "plain", title: "plain", dueDate: "2026-12-30" }), createTask({ id: "noon", title: "noon", dueDate: "2026-12-30", timeSlot: "12:00" }),
-    createTask({ id: "nine", title: "nine", dueDate: "2026-12-30", timeSlot: "09:00", status: "DONE" }), createTask({ id: "main", title: "main", dueDate: "2026-12-30", priority: 0 }),
-    createTask({ id: "sunday", title: "sunday", dueDate: "2027-01-03" }), createTask({ id: "next", title: "next", dueDate: "2027-01-04" }),
-    createTask({ id: "loose", title: "loose" }), createTask({ id: "loosedone", title: "x", status: "DONE" }), createTask({ id: "ticked", title: "y", status: "DONE" }),
+    createTask({ id: "nine", title: "nine", dueDate: "2026-12-30", timeSlot: "09:00" }), createTask({ id: "main", title: "main", dueDate: "2026-12-30", priority: 0 }),
+    createTask({ id: "next", title: "next", dueDate: "2027-01-04" }), createTask({ id: "sunday", title: "sunday", dueDate: "2027-01-03" }),
+    createTask({ id: "loose", title: "loose" }), createTask({ id: "loosedone", title: "x", status: "DONE" }),
   ];
-  const plan = planWeek(tasks, weekStart(WEDNESDAY), WEDNESDAY, new Set(["ticked"]));
-  assert.deepEqual(plan.days.map((day) => day.tasks.map((task) => task.id).join()), ["", "", "main,nine,noon,plain", "", "", "", "sunday"]);
-  assert.deepEqual(plan.days.map((day) => day.isToday), [false, false, true, false, false, false, false]);
-  assert.deepEqual(plan.anyDay.map((task) => task.id), ["loose", "ticked"]);
-  assert.deepEqual(plan.left.map((task) => task.id), ["late"]);
-  assert.equal(plan.isThisWeek, true);
-  assert.equal(planWeek(tasks, weekStart(WEDNESDAY, 1), WEDNESDAY).isThisWeek, false);
+  assert.deepEqual(groupByDay(tasks, WEDNESDAY).map((group) => [group.id, group.tasks.map((task) => task.id).join()]),
+    [["late", "late"], ["today", "main,nine,noon,plain"], ["next", "sunday,next"], ["any", "loose"]]);
   assert.deepEqual(tasks.filter((task) => isLate(task, WEDNESDAY)).map((task) => task.id), ["late"]);
   assert.deepEqual(inDayOrder([]), []);
 });

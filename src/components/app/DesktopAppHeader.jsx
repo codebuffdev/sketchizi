@@ -68,7 +68,7 @@ function ViewCommandIcon({ name }) {
     minus: <path d="M5 12h14" />,
     reset: <><path d="M4 11a8 8 0 1 1 2.3 5.7" /><path d="M4 4v7h7" /></>,
     fit: <><path d="M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5" /><path d="M8 8h8v8H8z" /></>,
-    map: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m9 4 0 16M15 4v16" /></>,
+    map: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
     theme: <><path d="M20 15.5A8 8 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" /></>,
     grid: <><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></>,
     snap: <><path d="M5 5h5v5H5zM14 14h5v5h-5z" /><path d="M10 7h4v4M7 10v4h4" /></>,
@@ -264,6 +264,7 @@ export default function DesktopAppHeader({
   onSaveNow,
   onSaveInBrowser,
   currentDocumentInBrowser = false,
+  currentDocumentDownloaded = false,
   onSaveToFile,
   onSaveAs,
   onSaveToCloud,
@@ -800,13 +801,15 @@ export default function DesktopAppHeader({
         : saveState === "error" ? ["Save issue", "bad"]
           : currentDocumentFileBacked ? (currentDocumentDirty ? ["File not saved", "wait"] : ["Saved to file", "ok"])
             : currentDocumentInBrowser || activeIsTodoTab ? ["Saved in this browser", "ok"]
-              : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft in this browser", "ok"];
+              : currentDocumentDownloaded ? (currentDocumentDirty ? ["Changed since you saved it", "wait"] : ["Saved as a download", "ok"])
+                : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft in this browser", "ok"];
   const saveSentence = isCloudDocument ? `${documentStatusLabel}. ${cloudNeedsChoice ? "It was changed somewhere else too." : "Open it on any device."}`
     : currentDocumentFileBacked ? (currentDocumentDirty ? "The file on this computer is older than what you see." : "The file on this computer is up to date.")
       : currentDocumentInBrowser || activeIsTodoTab ? "Every change is kept in this browser."
-        : "Every change is kept in this browser as a draft. Save it to find it under Files.";
-  // The dot in the open tab: saved, offline, or a draft (also while it is being saved). A failed save gets a warning sign instead.
-  const saveTone = saveNote[1] === "bad" ? "bad" : offline ? "off" : saveNote[1] === "ok" && saveNote[0] !== "Draft in this browser" ? "ok" : "draft";
+        : currentDocumentDownloaded ? (currentDocumentDirty ? "The file you downloaded is older than what you see." : "The file you downloaded is up to date.")
+          : "Every change is kept in this browser as a draft. Save it to find it under Files.";
+  // The dot in the open tab: green when saved, gold when not yet (a draft, changes, offline), grey when there is nothing to say. A failed save gets a warning sign instead.
+  const saveTone = saveNote[1] === "bad" ? "bad" : offline ? "off" : saveNote[1] === "ok" && saveNote[0] !== "Draft in this browser" ? "ok" : saveNote[1] || saveNote[0] === "Saving…" ? "draft" : "none";
   // On a cloud file a refused save asks what to do before anything else.
   const savePlaces = [
     !activeIsTodoTab && { id: "browser", icon: "browser", label: browserCopy ? "This browser, as a copy" : "This browser", note: currentDocumentInBrowser ? "It is under Files, This browser" : "Stays after you close the tab",

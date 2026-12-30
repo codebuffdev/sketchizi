@@ -18,7 +18,7 @@ const PATHS = {
   minus: "M6 12h12",
   plus: "M12 5v14M5 12h14",
   fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
-  map: "M9 4 3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13",
+  map: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
   view: "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
   focus: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M9.5 12a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0",
   layers: "M12 3 3 8l9 5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5",
@@ -46,7 +46,7 @@ export function BarIcon({ name, size = 18 }) {
 }
 
 /** A button of the bars with a small panel. Outside clicks and Escape close it; `children` gets the function that closes it. A new `openOn` opens it. */
-export function BarPopover({ name, label, className = "", panelClassName = "", panelLabel, button, onOpen, openOn = null, children }) {
+export function BarPopover({ name, label, className = "", panelClassName = "", panelLabel, title, button, onOpen, openOn = null, children }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   useOnePanel(name, open, () => setOpen(false));
@@ -61,7 +61,7 @@ export function BarPopover({ name, label, className = "", panelClassName = "", p
   }, [open]);
   return (
     <div className={`ob-pop ${className}`} ref={rootRef}>
-      <button type="button" className={`ob-button ob-${name}${open ? " is-open" : ""}`} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>{button}</button>
+      <button type="button" className={`ob-button ob-${name}${open ? " is-open" : ""}`} aria-label={label} title={title} aria-haspopup="dialog" aria-expanded={open} onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}>{button}</button>
       {open && <div className={`ob-panel ${panelClassName}`} role="dialog" aria-label={panelLabel || label}>{children(() => setOpen(false))}</div>}
     </div>
   );

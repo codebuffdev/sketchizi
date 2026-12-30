@@ -12,7 +12,7 @@ export async function newOnPhone(page, mode) {
   if (mode === "todo") { // Tasks is a page of Home; the planner opens from there
     if (!await home.count()) await page.getByRole("button", { name: "Home", exact: true }).click();
     await page.getByRole("navigation", { name: "Sketchizi" }).getByRole("button", { name: "Tasks" }).click();
-    await page.getByRole("button", { name: "Board, week and timer" }).click();
+    await page.getByRole("button", { name: "Board, graph and timer" }).click();
   } else if (await home.count()) await home.locator(`.ph-kinds [data-canvas="${KINDS[mode]}"]`).click();
   else {
     await bar.locator(".ph-name").click();

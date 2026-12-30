@@ -4,7 +4,7 @@ import { TASK_STORAGE_KEY, createTaskStore } from "../src/features/tasks/taskSto
 import { createTask, formatDay, parseQuickAdd } from "../src/features/tasks/taskModel.js";
 import { breakMinutes, timerDisplayMs, workToday } from "../src/features/tasks/taskTimer.js";
 import { timerWords } from "../src/features/tasks/timerWords.js";
-import { groupByDay } from "../src/features/tasks/weekModel.js";
+import { groupByDay } from "../src/features/tasks/dayModel.js";
 
 const MIN = 60000;
 const NOON = new Date(2026, 11, 30, 12).getTime(); // a Wednesday
