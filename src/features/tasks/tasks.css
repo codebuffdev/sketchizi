@@ -424,10 +424,11 @@ textarea.tm-input { height: auto; padding: 8px 10px; resize: vertical; line-heig
 .tm-zen-hint { font-size: 12.5px; color: var(--tm-muted); }
 
 /* ---- toast ---- */
-.tm-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 100140; width: max-content; max-width: min(92vw, 460px); padding: 9px 16px; border-radius: 999px; background: var(--tm-ink); color: var(--tm-canvas); font-size: 12.5px; font-weight: 600; box-shadow: var(--tm-shadow); animation: tm-toast-in .18s ease-out; }
-.tm-toast { display: inline-flex; align-items: center; gap: 12px; }
-.tm-toast-action { flex: none; font: inherit; font-weight: 800; color: inherit; padding: 3px 10px; border-radius: 999px; cursor: pointer; background: color-mix(in srgb, currentColor 18%, transparent); }
-.tm-toast-action:hover { background: color-mix(in srgb, currentColor 30%, transparent); }
+.tm-toast { position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 100140; display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: max-content; max-width: min(92vw, 560px); min-height: 42px; padding: 5px 14px; border: 1px solid var(--tm-line-strong); border-radius: 10px; background: var(--tm-card); color: var(--tm-ink); font: 500 14px/1.4 Inter, "Segoe UI", system-ui, sans-serif; animation: tm-toast-in .18s ease-out; }
+.tm-toast:has(.tm-toast-action) { padding-right: 5px; }
+.tm-toast > span { min-width: 0; overflow-wrap: anywhere; }
+.tm-toast-action { flex: none; height: 30px; padding: 0 11px; border-radius: 7px; color: var(--tm-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.tm-toast-action:hover { background: var(--tm-hover); }
 @keyframes tm-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---- host tab badge ---- */
@@ -660,7 +661,7 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 @media (max-width: 767.98px) {
   .tm-row-focus { padding: 0 6px; }
   .tm-row-focus span { display: none; }
-  .tm-toast { bottom: 150px; border-radius: 16px; } /* clear of the field and the buttons at the foot */
+  .tm-toast { bottom: 150px; } /* clear of the field and the buttons at the foot */
 }
 @media (min-width: 1180px) {
   /* The panel takes the free room beside the page; only where there is too little does the page give way. */

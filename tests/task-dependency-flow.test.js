@@ -24,7 +24,7 @@ test("linking task1 -> task2 stops task2's running timer and says why", () => {
   act.connect(a.id, b.id);
   assert.equal(s().timer.taskId, null, "timer is cleared");
   assert.equal(s().timer.running, false);
-  assert.equal(s().notice.message, "Paused task2 — now blocked by task1");
+  assert.equal(s().notice.message, "Paused task2: it now waits for task1");
   assert.equal(s().tasks.find((t) => t.id === b.id).focusMinutes, 3, "time already worked is kept");
   assert.equal(isBlocked(b.id, s().tasks, s().edges), true);
 });
@@ -46,7 +46,7 @@ test("linking from an already-DONE upstream does not block or stop anything", ()
   act.connect(a.id, b.id);
   assert.equal(s().timer.taskId, b.id);
   assert.equal(s().timer.running, true);
-  assert.equal(s().notice.message, "Dependency added");
+  assert.equal(s().notice.message, "Link added");
 });
 
 test("a blocked task cannot start its timer from any entry point, and the toast names the blocker", () => {
@@ -113,14 +113,14 @@ test("checking off task1 unlocks task2 everywhere; unchecking re-blocks it", () 
   act.toggleDone(a.id);                       // back to incomplete
   assert.equal(selectBlockerMap(s()).has(b.id), true);
   assert.equal(s().timer.taskId, null, "re-blocking also takes task2 off the clock");
-  assert.match(s().notice.message, /^Paused task2 — now blocked by task1$/);
+  assert.match(s().notice.message, /^Paused task2: it now waits for task1$/);
 });
 
 test("completing task1 with no timer involved raises an 'unlocked' toast with a Start action", () => {
   const { act, a, b, s } = setup();
   act.toggleDone(a.id);
-  assert.equal(s().notice.message, "task2 unlocked");
-  assert.deepEqual(s().notice.action, { label: "Start task2 →", taskId: b.id });
+  assert.equal(s().notice.message, "task2 can start now");
+  assert.deepEqual(s().notice.action, { label: "Start", taskId: b.id });
   assert.equal(s().timer.taskId, null, "nothing is loaded when task1 was not the active task");
 });
 
@@ -133,8 +133,8 @@ test("task1 active when completed: task2 is queued (paused) with a one-click Sta
   assert.equal(s().timer.running, false, "queued, not auto-started");
   assert.equal(s().timer.elapsedMs, 0);
   assert.equal(s().tasks.find((t) => t.id === a.id).focusMinutes, 5);
-  assert.equal(s().notice.message, "task1 done — task2 is ready");
-  assert.equal(s().notice.action.label, "Start task2 →");
+  assert.equal(s().notice.message, "task1 done, task2 is next");
+  assert.equal(s().notice.action.label, "Start");
   act.startTimer(s().notice.action.taskId);   // what the toast button does
   assert.equal(s().timer.running, true);
   assert.equal(s().timer.taskId, b.id);
@@ -147,7 +147,7 @@ test("auto-start next task: task2 starts running by itself", () => {
   act.toggleDone(a.id);
   assert.equal(s().timer.taskId, b.id);
   assert.equal(s().timer.running, true);
-  assert.equal(s().notice.message, "task1 done — started task2");
+  assert.equal(s().notice.message, "task1 done, started task2");
   assert.equal(s().notice.action, null);
 });
 
@@ -228,15 +228,33 @@ test("removing the wire unlocks task2 immediately and says so", () => {
   const r = act.removeEdge(s().edges[0].id);
   assert.deepEqual(r.unlocked, [b.id]);
   assert.equal(isBlocked(b.id, s().tasks, s().edges), false);
-  assert.equal(s().notice.message, "Dependency removed — task2 unlocked");
+  assert.equal(s().notice.message, "Link removed");
+  assert.equal(s().notice.action.label, "Undo");
   assert.equal(act.startTimer(b.id).ok, true);
+});
+
+test("Undo puts a removed link back as it was, unless it would now close a circle; a running timer is never offered away", () => {
+  const { act, a, b, s } = setup();
+  const [edge] = s().edges;
+  act.removeEdge(edge.id);
+  act.restoreEdge(s().notice.action.edge);
+  assert.deepEqual(s().edges, [edge]);
+  act.removeEdge(edge.id);
+  act.connect(b.id, a.id);
+  act.restoreEdge(edge);
+  assert.deepEqual(s().edges.map((e) => e.from), [b.id]);
+  const other = act.addTask({ title: "other" });
+  act.startTimer(other.id);
+  act.toggleDone(b.id);
+  assert.equal(s().notice.message, "task1 can start now");
+  assert.equal(s().notice.action, null);
 });
 
 test("deleting the upstream task unlocks the downstream one", () => {
   const { act, a, b, s } = setup();
   act.deleteTask(a.id);
   assert.equal(isBlocked(b.id, s().tasks, s().edges), false);
-  assert.match(s().notice.message, /^Task deleted — task2 unlocked$/);
+  assert.match(s().notice.message, /^Task deleted\. task2 can start now$/);
 });
 
 // ---------------------------------------------------------------- 4. one shared definition

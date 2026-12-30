@@ -93,14 +93,15 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
   /** Transient toast shared by every view and the floating dial. Never persisted. */
   const notify = (message, action = null) => commit({ ...state, notice: { id: ++noticeSeq, message, action } });
   /** A mutation that can change who is blocked: reconciles the timer/unlocks and raises the right toast. */
-  const mutate = (fn, { lead = null } = {}) => {
+  const mutate = (fn, { lead = null, undo = null } = {}) => {
     const prev = state;
     const raw = fn(prev);
     if (raw === prev) return { unlocked: [], notice: null };
     const result = reconcileTaskState(prev, raw, now(), { autoStartNext: raw.prefs.autoStartNext });
     let message = result.notice?.message ?? lead;
-    if (lead && result.notice?.kind === "unlocked") message = `${lead} — ${result.notice.message}`;
-    const next = message ? { ...result.state, notice: { id: ++noticeSeq, message, action: result.notice?.action || null } } : result.state;
+    if (lead && result.notice?.kind === "unlocked") message = `${lead}. ${result.notice.message}`;
+    if (undo) message = lead;
+    const next = message ? { ...result.state, notice: { id: ++noticeSeq, message, action: undo || result.notice?.action || null } } : result.state;
     commit(next);
     return result;
   };
@@ -203,14 +204,19 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     connect(from, to) {
       const check = canConnect(state.tasks, state.edges, from, to);
       if (!check.ok) { notify(check.reason); return check; }
-      mutate((s) => ({ ...s, edges: addEdgeTo(s.edges, from, to) }), { lead: "Dependency added" });
+      mutate((s) => ({ ...s, edges: addEdgeTo(s.edges, from, to) }), { lead: "Link added" });
       return check;
     },
     /** Blocked state is derived, so dropping the wire unlocks the downstream task immediately. */
     removeEdge(edgeId) {
-      if (!state.edges.some((e) => e.id === edgeId)) return { ok: false, unlocked: [] };
-      const result = mutate((s) => ({ ...s, edges: s.edges.filter((e) => e.id !== edgeId) }), { lead: "Dependency removed" });
+      const edge = state.edges.find((e) => e.id === edgeId);
+      if (!edge) return { ok: false, unlocked: [] };
+      const result = mutate((s) => ({ ...s, edges: s.edges.filter((e) => e.id !== edgeId) }), { lead: "Link removed", undo: { label: "Undo", edge } });
       return { ok: true, unlocked: result.unlocked };
+    },
+    /** The Undo of removeEdge. Nothing happens if a task is gone or the link would now close a circle. */
+    restoreEdge(edge) {
+      if (canConnect(state.tasks, state.edges, edge.from, edge.to).ok) mutate((s) => ({ ...s, edges: [...s.edges, edge] }));
     },
 
     /** Refused while the task is blocked; the toast names the upstream task. */

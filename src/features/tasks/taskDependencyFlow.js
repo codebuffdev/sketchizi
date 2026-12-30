@@ -10,7 +10,7 @@ import { isResting, queueTimerFor, releaseTimerFor } from "./taskTimer.js";
  *  2. Tasks that were blocked and no longer are ("unlocked") are reported so the UI can say so.
  *  3. If the task that held the timer was just completed and that unlocked a downstream task, the
  *     downstream task is loaded into the timer: running when `autoStartNext`, otherwise paused with a
- *     one-click "Start …" action.
+ *     one-click "Start" action.
  *
  * Returns `{ state, notice, unlocked }`. `notice` is `{ kind, message, action? }` or null; `unlocked`
  * lists the ids that just became startable.
@@ -26,7 +26,7 @@ export function reconcileTaskState(prev, next, now, { autoStartNext = false } = 
     if (blockers.length) {
       const title = state.tasks.find((t) => t.id === timedId)?.title || "task";
       state = releaseTimerFor(state, timedId, now);
-      notice = { kind: "stopped", message: `Paused ${shortTitle(title)} — now blocked by ${formatBlockerNames(blockers)}` };
+      notice = { kind: "stopped", message: `Paused ${shortTitle(title)}: it now waits for ${formatBlockerNames(blockers)}` };
     }
   }
 
@@ -52,8 +52,8 @@ export function reconcileTaskState(prev, next, now, { autoStartNext = false } = 
     if (state.timer.taskId === nextTask.id) {
       const name = shortTitle(nextTask.title);
       notice = starts
-        ? { kind: "advanced", message: `${shortTitle(completedTimed.title)} done — started ${name}` }
-        : { kind: "advanced", message: `${shortTitle(completedTimed.title)} done — ${name} is ready`, action: { label: `Start ${name} →`, taskId: nextTask.id } };
+        ? { kind: "advanced", message: `${shortTitle(completedTimed.title)} done, started ${name}` }
+        : { kind: "advanced", message: `${shortTitle(completedTimed.title)} done, ${name} is next`, action: { label: "Start", taskId: nextTask.id } };
       return { state, notice, unlocked };
     }
   }
@@ -62,8 +62,8 @@ export function reconcileTaskState(prev, next, now, { autoStartNext = false } = 
   const name = shortTitle(first.title);
   notice = {
     kind: "unlocked",
-    message: unlockedTasks.length === 1 ? `${name} unlocked` : `${name} and ${unlockedTasks.length - 1} more unlocked`,
-    action: { label: `Start ${name} →`, taskId: first.id },
+    message: unlockedTasks.length === 1 ? `${name} can start now` : `${name} and ${unlockedTasks.length - 1} more can start now`,
+    action: state.timer.running ? null : { label: "Start", taskId: first.id }, // a running timer is not taken away
   };
   return { state, notice, unlocked };
 }

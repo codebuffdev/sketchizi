@@ -105,6 +105,25 @@ test("the open task covers neither the view switch nor, in the Graph, its own ca
   }
 });
 
+test("removing a link says so in one line, and Undo brings it back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, [{ id: "ab", from: "a", to: "b" }]);
+  await page.getByRole("tab", { name: "Graph" }).click();
+  const lines = page.locator(".tm-wire-hit");
+  await expect(lines.first()).toBeAttached();
+  const count = await lines.count();
+  await lines.first().dispatchEvent("click");
+  const note = page.locator(".tm-toast");
+  await expect(note).toContainText("Link removed");
+  await expect(lines).toHaveCount(count - 1);
+  expect((await note.boundingBox()).height).toBeLessThanOrEqual(44);
+  const hint = await page.locator(".tm-graph-hint").boundingBox();
+  await expect.poll(async () => { const box = await note.boundingBox(); return box.y + box.height; }).toBeLessThanOrEqual(hint.y); // once it has slid in
+  await note.getByRole("button", { name: "Undo" }).click();
+  await expect(lines).toHaveCount(count);
+  await expect(note).toHaveCount(0);
+});
+
 test("a phone keeps the round timer, and it offers the break", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
