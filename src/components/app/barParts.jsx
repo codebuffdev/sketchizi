@@ -1,3 +1,4 @@
+import { ICON_LIBRARY_MARK } from "../../features/icon-library/iconLibraryMark.js";
 import useOnePanel from "../../features/navigation/onePanel.js";
 import { useEffect, useRef, useState } from "react";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
@@ -30,7 +31,7 @@ const PATHS = {
   pin: "M9 4h6l-1 6 3 3H7l3-3zM12 13v7",
   backup: "M12 4v11M7 10.5l5 5 5-5M5 20h14",
   templates: "M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z",
-  library: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14a3 3 0 1 0 .01 0",
+  library: ICON_LIBRARY_MARK,
   code: "M8 7 3 12l5 5M16 7l5 5-5 5",
   keys: "M3 7h18v11H3zM7 11h.01M11 11h.01M15 11h.01M8 14.5h8",
   help: "M9 9a3 3 0 1 1 4 2.8c-.8.4-1 .9-1 1.7M12 17h.01M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0",

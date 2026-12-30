@@ -15,7 +15,7 @@ test("Tool menu only contains tools not already on the dock and uses labeled SVG
   assert.match(menu, /function ToolIcon\(/);
   assert.match(menu, /<ToolIcon name=\{tool\} \/>/);
   assert.match(menu, /\["image", "Insert image", "9"\]/);
-  assert.match(menu, /\["frame", "Frame tool", "F"\]/);
+  assert.match(menu, /\["frame", "Frame tool", "Alt+Shift+F"\]/);
   assert.match(menu, /\["embeddable", "Web Embed", ""\]/);
   assert.match(menu, /\["laser", "Laser pointer", "K"\]/);
   assert.match(menu, /\["lasso", "Lasso selection", ""\]/);

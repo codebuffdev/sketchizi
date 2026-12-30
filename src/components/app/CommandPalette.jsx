@@ -1,3 +1,4 @@
+import { ICON_LIBRARY_MARK } from "../../features/icon-library/iconLibraryMark.js";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { createPortal } from "react-dom";
@@ -21,7 +22,8 @@ const TILES = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM17 14a3 3 0 1 0 .01 0";
 const ICONS = [
   [/^templates\.open|^studios\.system-design|^insert\./, BOXES],
   [/^studios\./, "M5 6c0-1.7 3-3 7-3s7 1.3 7 3-3 3-7 3-7-1.3-7-3v12c0 1.7 3 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3 3 7 3s7-1.3 7-3"],
-  [/^templates\.|icon-library|^notes\./, TILES],
+  [/icon-library/, ICON_LIBRARY_MARK],
+  [/^templates\.|^notes\./, TILES],
   [/^tools\./, "M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"],
   [/^export\.|save/, "M12 4v11M7 10.5l5 5 5-5M5 20h14"],
   [/zoom-in|files\.new/, "M12 5v14M5 12h14"], [/zoom-out/, "M6 12h12"],

@@ -73,7 +73,11 @@
   position: relative; display: grid; flex: 0 0 auto; place-items: center; width: var(--dd-btn); height: var(--dd-btn); border-radius: 8px; transition: background-color .12s;
 }
 /* On a short window the buttons shrink first (48px: padding, divider and the fold button), then the list scrolls. */
-.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button { height: clamp(var(--dd-min, 32px), calc((var(--dd-max) - 48px) / var(--dd-count, 11) - 2px), var(--dd-btn)); }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button { height: clamp(var(--dd-min, 32px), calc((var(--dd-max) - 48px - var(--dd-word, 0px)) / var(--dd-count, 11) - 2px), var(--dd-btn)); }
+/* The icon library has its name below the drawing. */
+.sketchizi-tool-sidebar:not(.is-row):has([data-slot="icons"]) { --dd-word: 12px; }
+.app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button[data-slot="icons"] { grid-auto-flow: row; align-content: center; gap: 2px; padding-bottom: var(--dd-word, 0px); box-sizing: content-box; }
+.sketchizi-tool-sidebar-word { position: absolute; bottom: 5px; font-size: 12px; font-weight: 500; line-height: 1; }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-active[hidden] { display: none; }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button:hover:not(:disabled, .is-open) { background: var(--dd-hover); }
 .app .sketchizi-tool-sidebar .sketchizi-tool-sidebar-button.is-open { background: var(--dd-tint); }

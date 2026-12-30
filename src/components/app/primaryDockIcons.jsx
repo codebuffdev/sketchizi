@@ -1,3 +1,4 @@
+import { ICON_LIBRARY_MARK } from "../../features/icon-library/iconLibraryMark.js";
 import React, { memo } from "react";
 import { HIGHLIGHTER_DEFAULTS } from "./primaryDockModel.js";
 import { STAMP_KINDS, stampSvg } from "../../features/canvas/stamps.js";
@@ -7,7 +8,7 @@ import { STAMP_KINDS, stampSvg } from "../../features/canvas/stamps.js";
  * Stroke is applied by <DockIcon/>: 1.75px, currentColor, round caps/joins.
  */
 export const DOCK_ICONS = {
-  icons: <><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z" /><circle cx="17" cy="17" r="3" /></>,
+  icons: <path d={ICON_LIBRARY_MARK} />,
   select: <><path d="m5 3 14 11-6 .8-2.6 5.2L5 3Z" /><path d="m12 15 3.5 4" /></>,
   lasso: <><path d="M12 4c5 0 8 2.2 8 5s-3 5-8 5-8-2.2-8-5 3-5 8-5Z" strokeDasharray="2.6 2.2" /><path d="M7 13.2c-.7 2.7-.2 4.8 1.6 5.5 1.5.6 3.2-.6 3.2-2.1 0-1.2-1.5-1.8-2.3-.8-.7.8-.2 2.3 1.4 3.2" /></>,
   hand: <path d="M8 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v6c0 4-2.5 6-6 6h-2c-2 0-3.5-1-4.5-2.5L4 14a1.7 1.7 0 0 1 2.5-2.2L8 13" />,

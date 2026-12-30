@@ -596,9 +596,10 @@ export default function PrimaryDock({
               {slot.more && !isRow && onOpenIcons && (
                 <button type="button" ref={(node) => { slotButtonRefs.current.icons = node; }} className={`sketchizi-tool-sidebar-button${iconsOpen && !iconsPinned && !openSlotId ? " is-open" : ""}`} data-slot="icons"
                   aria-label={iconsOpen ? "Close icon library" : "Open icon library"} aria-expanded={iconsOpen} disabled={!canEdit}
-                  onClick={onOpenIcons} onPointerEnter={(event) => showTooltip("icons", "Icon library", event)} onPointerLeave={hideTooltip}
+                  onClick={() => { hideTooltip(); onOpenIcons(); }} onPointerEnter={(event) => showTooltip("icons", "Icon library: clouds, databases, logos. Press /", event)} onPointerLeave={hideTooltip}
                   onKeyDown={(event) => { const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]; if (step) { event.preventDefault(); focusSlotByOffset("icons", step); } }}>
-                  <DockIcon name="icons" size={20} />
+                  <DockIcon name="icons" size={22} />
+                  <span className="sketchizi-tool-sidebar-word" aria-hidden="true">Icons</span>
                 </button>
               )}
               <button
