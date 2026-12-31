@@ -594,8 +594,11 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 
 /* ------------------------------------------------------------ floating format toolbar */
 .mdt-float { position: fixed; z-index: 55; display: flex; gap: 2px; padding: 3px; transform: translateX(-50%);
-  border: 1px solid var(--mdt-border-strong); border-radius: 10px; background: var(--mdt-surface); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
+  border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-surface); box-shadow: 0 8px 24px var(--ob-shade, rgba(0, 0, 0, 0.2)); }
 .mdt-float .mdt-btn { width: 30px; height: 28px; }
+.mdt-float .mdt-btn svg { flex: none; }
+.mdt-float .mdt-btn-color { gap: 4px; width: auto; padding: 0 7px; }
+.mdt-float .mdt-font-aa { font: 600 13px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: 0; }
 @media print { .mdt-float, .mdt-find, .mdb-handle { display: none; } }
 
 /* ------------------------------------------------------------ find & replace */
@@ -625,7 +628,7 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* colours in the floating toolbar */
 .mdt-float-colorwrap { position: relative; display: flex; }
 .mdt-float-colors { position: absolute; z-index: 5; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 280px; padding: 8px 10px 10px;
-  border: 1px solid var(--mdt-border-strong); border-radius: 12px; background: var(--mdt-surface); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4); }
+  border: 1px solid var(--mdt-border); border-radius: 10px; background: var(--mdt-surface); box-shadow: 0 8px 24px var(--ob-shade, rgba(0, 0, 0, 0.2)); }
 .mdt-float-colors.is-below { bottom: auto; top: calc(100% + 10px); }
 .mdt-float-colors { overflow-x: hidden; scrollbar-width: thin; scrollbar-color: var(--mdt-border-strong) transparent; }
 .mdt-float-colors.is-fitted { width: 280px; max-width: 280px; box-sizing: border-box; }
@@ -773,9 +776,9 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 .mdt-dock .mdt-float-swatches .mdt-swatch { justify-content: center; width: 26px; min-height: 26px; padding: 0; }
 .mdt-dock .mdt-bar-meta:empty { display: none; }
 .mdt-dock .mdt-bar-meta:not(:empty) { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); padding: 7px 12px; border: 1px solid var(--mdt-border-strong); border-radius: 9px; background: var(--mdt-surface); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); font-size: 12.5px; }
-.mdt-float .mdt-float-turn { width: auto; padding: 0 8px; white-space: nowrap; }
+.mdt-float .mdt-float-turn { width: auto; padding: 0 8px; font-size: 13px; white-space: nowrap; }
 .mdt-float .mdt-float-turns { left: 0; transform: none; }
-.mdt-float .mdt-sep { align-self: center; margin: 0 4px; }
+.mdt-float .mdt-sep { align-self: center; height: 16px; margin: 0 4px; background: var(--mdt-border); }
 @media (pointer: coarse) { .mdt-dock .mdt-menu button { min-height: 38px; } }
 
 /* ---- the view bar (NotebookViewBar.jsx), at the bottom left like the one of the canvas ---- */

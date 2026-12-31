@@ -2377,7 +2377,7 @@ function MarkdownTab({ live: room = null, tabId = "", onOpenLink = null, backlin
       {floatBar && mode === "edit" && !imageDialog && (
         <div
           className="mdt-float" role="toolbar" aria-label="Format selection" onMouseDown={keepSelection}
-          style={{ left: Math.max(180, Math.min(floatBar.x, window.innerWidth - 180)), ...(floatBar.top < 120 ? { top: floatBar.bottom + 8 } : { top: floatBar.top - 8, transform: "translate(-50%, -100%)" }) }}
+          style={{ left: Math.round(Math.max(220, Math.min(floatBar.x, window.innerWidth - 220))), ...(floatBar.top < 120 ? { top: floatBar.bottom + 8 } : { top: floatBar.top - 8, transform: "translate(-50%, -100%)" }) }}
         >
           <div className="mdt-float-colorwrap" data-mdt-menu>
             <button type="button" className={`mdt-btn mdt-btn-text mdt-float-turn ${floatTurn ? "is-on" : ""}`} onClick={() => { setFloatColor(false); setFloatFont(false); setFloatTurn((v) => !v); }} aria-haspopup="menu" aria-expanded={floatTurn} title="Turn into…">

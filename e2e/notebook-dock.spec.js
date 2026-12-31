@@ -130,6 +130,19 @@ test("selected words can become a heading, and Escape only closes the list", asy
   expect(await text(page)).toBe("## Some words here");
 });
 
+test("every sign in the bar above selected words has its full size", async ({ page }) => {
+  await open(page, "Some words here");
+  await press(page, "Done");
+  await line(page, "Some words").dblclick({ position: { x: 20, y: 12 } });
+  const signs = await page.locator(".mdt-float").evaluate((bar) => [...bar.querySelectorAll("button")].map((button) => {
+    const box = button.getBoundingClientRect(), svgs = [...button.querySelectorAll("svg")];
+    return { name: button.title, whole: svgs.every((svg) => svg.getBoundingClientRect().width === Number(svg.getAttribute("width"))),
+      inside: [...button.children].every((child) => child.getBoundingClientRect().left >= box.left && child.getBoundingClientRect().right <= box.right) };
+  }));
+  expect(signs.length).toBe(9);
+  expect(signs.filter((sign) => !sign.whole || !sign.inside)).toEqual([]);
+});
+
 test("the dock stands at the left and covers neither the outline nor the page, and every menu fits a low window", async ({ page }) => {
   await open(page, Array.from({ length: 30 }, (_, i) => `## Heading ${i}\n\nwords ${i}`).join("\n\n"));
   await press(page, "Done");
