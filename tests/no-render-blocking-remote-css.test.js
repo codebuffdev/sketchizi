@@ -25,7 +25,10 @@ test("index.html has no render-blocking remote stylesheet", () => {
 
 test("fonts the remote imports used to supply are bundled locally", () => {
   const main = fs.readFileSync("src/main.jsx", "utf8");
-  for (const weight of ["kalam/300", "kalam/400", "kalam/700", "jetbrains-mono/400", "jetbrains-mono/500", "jetbrains-mono/700"]) {
+  for (const weight of ["kalam/300", "kalam/700", "jetbrains-mono/400", "jetbrains-mono/500", "jetbrains-mono/700"]) {
     assert.match(main, new RegExp(`import "@fontsource/${weight}\\.css";`));
   }
+  assert.match(main, /import "\.\/assets\/fonts\/kalam\/kalam\.css";/); // Kalam 400
+  const kalam = fs.readFileSync("src/assets/fonts/kalam/kalam.css", "utf8");
+  for (const [, file] of kalam.matchAll(/url\("([^"]+)"\)/g)) assert.ok(fs.existsSync(file.startsWith("@") ? `node_modules/${file}` : `src/assets/fonts/kalam/${file}`), file);
 });

@@ -10,7 +10,7 @@
 //
 // The pure parts (range parsing, face selection, CSS) are exported for Node tests; embedSvgFonts needs a browser.
 
-import kalamLatin from "@fontsource/kalam/files/kalam-latin-400-normal.woff2?url";
+import kalamLatin from "../../assets/fonts/kalam/kalam-latin-400-lists.woff2?url";
 import kalamLatinExt from "@fontsource/kalam/files/kalam-latin-ext-400-normal.woff2?url";
 import kalamDevanagari from "@fontsource/kalam/files/kalam-devanagari-400-normal.woff2?url";
 import monoLatin from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2?url";

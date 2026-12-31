@@ -107,6 +107,6 @@ test("Kalam is exposed as a custom text font and its web font is loaded", async 
   assert.match(await readFile(path.join(root, "src/features/canvas/richText/textDockModel.js"), "utf8"), /fontFamily: 4, label: "Kalam"/);
   assert.match(dock, /document\.fonts\?\.load\('16px "Kalam"'/);
   const main = await readFile(path.join(root, "src/main.jsx"), "utf8");
-  assert.match(main, /import "@fontsource\/kalam\/400\.css";/);
+  assert.match(main, /import "\.\/assets\/fonts\/kalam\/kalam\.css";/);
   assert.doesNotMatch(styles, /@import\s+url\("https?:/);
 });

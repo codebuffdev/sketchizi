@@ -25,7 +25,7 @@ import ReactDOM from "react-dom/client";
 import "@excalidraw/excalidraw/index.css";
 // Kalam (the default text font), JetBrains Mono and Zed Mono ship with the app, so text never waits on Google Fonts.
 import "@fontsource/kalam/300.css";
-import "@fontsource/kalam/400.css";
+import "./assets/fonts/kalam/kalam.css"; // 400, with even list numbers
 import "@fontsource/kalam/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
