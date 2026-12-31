@@ -478,3 +478,6 @@
   .nl-root .nl-palette .nl-icon { width: 21px; height: 21px; }
   .nl-root .nl-start-art { height: 118px; }
 }
+
+/* Someone who may only look, in a shared session. */
+.nl-root.is-locked :is(.nl-palette, .nl-chosen) { display: none; }

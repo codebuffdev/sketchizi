@@ -731,6 +731,8 @@ function App() {
   const isRoomTabActive = !roomTabId || roomTabId === activeCanvasId;
   const [sessionSlot, setSessionSlot] = useState(null);
   const isCollaborating = Boolean(collaborationRoom && collaborationStatus !== "disconnected");
+  // What the open page, board or network needs to be shared; null when it is not the room's tab.
+  const pageLive = useMemo(() => (collaborationRoom && roomTabId && roomTabId === activeCanvasId ? { ...collaboration.pageLink, locked: collaborationPermission === "viewer" } : null), [activeCanvasId, collaboration.pageLink, collaborationPermission, collaborationRoom, roomTabId]);
   const openRoomTab = useCallback(() => { if (roomTabId) selectWorkspaceTab(roomTabId); }, [roomTabId, selectWorkspaceTab]);
   const sessionFollow = useFollow({ apiRef, participants: isCollaborating ? collaborationParticipants : NO_PEOPLE, cursorStore, isRoomOpen: Boolean(roomTabId) && activeWorkspaceTabId === roomTabId, openRoom: openRoomTab, updateView });
   const collaborationCanEdit = !isRoomTabActive || !collaborationRoom || (collaborationStatus === "connected" && collaborationHostRecovery?.state !== "recovering" && (collaborationPermission === "host" || collaborationPermission === "editor"));
@@ -2477,13 +2479,14 @@ function App() {
               isDarkTheme={isDarkTheme}
               storageLabel={activeStorageMode === "custom_postgres" ? "Postgres" : activeStorageMode === "cloud" ? "Cloud" : "This device"}
               onToggleZen={toggleZenMode} isZen={isZenMode}
+              live={pageLive}
               onChange={(board) => updateThinkingBoard(activeThinkingTab.id, board)}
             />
           )}
           </Suspense>
           <Suspense fallback={<div className="desktop-canvas-view" aria-busy="true" />}>
           {isNetworkTabActive && !designStudioOpen && (
-            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onToggleZen={toggleZenMode} isZen={isZenMode} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
+            <NetworkTab key={activeNetworkTab.id} tabId={activeNetworkTab.id} name={activeNetworkTab.name} lab={activeNetworkTab.networkLab} live={pageLive} incoming={incomingContent?.tabId === activeNetworkTab.id ? incomingContent : null} active={!startupChooserOpen} isDarkTheme={isDarkTheme} showToast={showToast} onToggleZen={toggleZenMode} isZen={isZenMode} onChange={(networkLab) => updateNetworkLab(activeNetworkTab.id, networkLab)} />
           )}
           </Suspense>
           {canvasTabsReady && !isTodoTabActive && (
@@ -2518,6 +2521,7 @@ function App() {
               backlinks={markdownBacklinks}
               linkStatus={linkStatusFor}
               doc={activeMarkdownTab.markdownDoc}
+              live={pageLive}
               active={!startupChooserOpen && !isDrawingInPage}
               behind={isDrawingInPage}
               isDarkTheme={isDarkTheme}

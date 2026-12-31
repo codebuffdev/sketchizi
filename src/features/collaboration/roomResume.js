@@ -8,7 +8,7 @@ const GUEST_WINDOW_MS = 10 * 60_000;
  * session (host) or asking for the name again (guest).
  */
 export function rememberRoom(room, storage = globalThis.sessionStorage, now = Date.now()) {
-  try { storage.setItem(KEY, JSON.stringify({ ...room, at: now })); } catch { /* private mode: nothing to resume, as before */ }
+  try { storage.setItem(KEY, JSON.stringify({ ...room, at: now })); return true; } catch { return false; /* private mode, or too much: nothing to resume, as before */ }
 }
 
 export function forgetRoom(storage = globalThis.sessionStorage) {

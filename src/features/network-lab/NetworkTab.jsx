@@ -28,6 +28,7 @@ import { Choice } from "./NetworkFields.jsx";
 import NetIcon from "./NetworkIcons.jsx";
 import NetworkSettings, { CableSettings, ProblemList } from "./NetworkSettings.jsx";
 import NetworkTerminal from "./NetworkTerminal.jsx";
+import { usePageLink } from "../collaboration/usePageLink.js";
 import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
 import useZoomKeys from "../canvas/useZoomKeys.js";
 import { FrameViewBar } from "../../components/app/ViewBar.jsx";
@@ -59,7 +60,7 @@ const isTyping = (target) => target instanceof Element && Boolean(target.closest
 const takeKeys = (stage) => { const at = document.activeElement; if (at instanceof HTMLElement && (isTyping(at) || !stage?.contains(at))) at.blur(); };
 const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, active = true, isDarkTheme, onChange, showToast, onToggleZen = null, isZen = false }) {
+export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming = null, live = null, active = true, isDarkTheme, onChange, showToast, onToggleZen = null, isZen = false }) {
   const oneBar = useOneBar();
   const [dockRef, raised] = useRaisedDock(oneBar);
   const [lab, setLabState] = useState(() => readLab(stored));
@@ -95,6 +96,8 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   const saveTimer = useRef(0), dirty = useRef(false), flightId = useRef(0), backTimer = useRef(0);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const liveRef = useRef(live);
+  liveRef.current = live;
 
   /* ---- saving: this component owns the live copy, the tab gets it a moment later ---- */
   const flush = useCallback(() => {
@@ -106,6 +109,8 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   useEffect(() => flush, [flush]);
   useFlushOnLeave(flush);
   const setLab = useCallback((next) => {
+    if (liveRef.current?.locked) return;
+    liveRef.current?.push(next);
     labRef.current = next;
     setLabState(next);
     dirty.current = true;
@@ -113,7 +118,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     saveTimer.current = window.setTimeout(flush, SAVE_MS);
   }, [flush]);
   const commit = useCallback((next) => {
-    if (!next || next === labRef.current) return;
+    if (!next || next === labRef.current || liveRef.current?.locked) return;
     history.current = { past: [...history.current.past, labRef.current].slice(-HISTORY), future: [] };
     setLab(next);
     setResult(null); // what a ping said about the network before
@@ -128,6 +133,19 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     setSelected((ids) => ids.filter((id) => hasItem(next, id)));
     setCableId((id) => (next.links.some((link) => link.id === id) ? id : null));
   }, [incoming, commit]);
+  // What someone else in the room did. It goes into the steps of Undo as well, so that Undo takes back only one's own work.
+  usePageLink(live, stageRef, (change) => {
+    const changed = change(labRef.current), { past, future } = history.current;
+    if (changed === labRef.current) return;
+    const next = readLab(changed);
+    history.current = { past: past.map(change), future: future.map(change) };
+    labRef.current = next; setLabState(next);
+    dirty.current = true;
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(flush, SAVE_MS);
+    setSelected((ids) => (ids.every((id) => hasItem(next, id)) ? ids : ids.filter((id) => hasItem(next, id))));
+    setCableId((id) => (next.links.some((link) => link.id === id) ? id : null));
+  });
   const travel = (from, to) => {
     const next = history.current[from].at(-1);
     if (!next) return;
@@ -725,7 +743,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
   ];
 
   return (
-    <div ref={stageRef} className={`nl-root ${isDarkTheme ? "is-dark" : "is-light"}${raised ? " is-raised" : ""}${cable || holding ? " is-cabling" : ""}${drawing ? " is-drawing" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
+    <div ref={stageRef} className={`nl-root ${live?.locked ? "is-locked " : ""}${isDarkTheme ? "is-dark" : "is-light"}${raised ? " is-raised" : ""}${cable || holding ? " is-cabling" : ""}${drawing ? " is-drawing" : ""}${pinging ? " is-pinging" : ""}${shownPanel ? " has-panel" : ""}${shownPanel === "machine" && shownPart === "terminal" ? " has-terminal" : ""}${tour ? " is-touring" : ""}`} onPointerMove={holding ? (event) => { const spot = toWorld(event); setPulled((now) => (now?.held ? { ...now, ...spot } : now)); } : undefined}>
       <div className="nl-world-area" onPointerDown={onStageDown} onDoubleClick={(event) => { if (!event.target.closest(".nl-device, .nl-cable-hit, .nl-zone, .nl-memo")) fit(); }} style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px ${GRID * view.zoom * (view.zoom < 0.5 ? 2 : 1)}px` }}>
         <div className="nl-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
           {marks.filter((mark) => mark.kind === "area").map(drawMark)}

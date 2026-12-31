@@ -878,7 +878,7 @@ export default function DesktopAppHeader({
         onHome={() => onPhoneHome?.("home")} onChoose={onPhoneCreate} onBeforeOpen={onBeforeOpenPanel} aiOpen={aiAskOpen} onAi={() => { onBeforeOpenPanel?.(); onToggleAiAsk?.(); }}
         details={{ status: saveSentence, places: savePlaces, onRename: activeIsTodoTab ? null : (next) => onRenameDocument?.(next), pin: savePin,
           onHistory: historyProps ? () => openHistoryRef.current?.() : null, onSlides: canShowSlides && !activeIsTodoTab ? showSlides : null, onBackup: onDownloadRecoveryBackup }}
-        share={{ session: collaborationActive ? liveSession : null, starting: collaborationCreationState === "creating", signedOut: isAuthenticated === false, onStart: startCollaboration,
+        share={{ session: collaborationActive ? liveSession : null, starting: collaborationCreationState === "creating", signedOut: isAuthenticated === false, tasksOnly: activeIsTodoTab, onStart: startCollaboration,
           onExport: activeIsTodoTab ? null : onOpenExportStudio, onPicture: () => downloadPicture(canvasApi, activeCanvasTabName, () => onOpenExportStudio?.()),
           onNotion: () => window.dispatchEvent(new CustomEvent(NOTION_PUBLISH_EVENT)), onFile: onDownloadCanvas }}
         more={{ canvas: drawing ? { gridEnabled, gridStyle, onGridStyleChange, onToggleGrid } : null, map: drawing && onToggleMinimap ? { on: minimapOpen, toggle: onToggleMinimap } : null, onFocus: onToggleZen,
@@ -1296,7 +1296,7 @@ export default function DesktopAppHeader({
         {oneBar && (
           <ShareMenu
             onOpen={() => { setOpenMenu(null); onBeforeOpenPanel?.(); }}
-            session={collaborationActive ? liveSession : null} starting={collaborationCreationState === "creating"} signedOut={isAuthenticated === false} onStart={startCollaboration}
+            session={collaborationActive ? liveSession : null} starting={collaborationCreationState === "creating"} signedOut={isAuthenticated === false} tasksOnly={activeIsTodoTab} onStart={startCollaboration}
             canPublish={!activeIsTodoTab} onExport={activeIsTodoTab ? null : onOpenExportStudio} exportShortcut="Ctrl Shift E"
             download={!activeIsTodoTab && <CanvasTabDownload icon={<BarIcon name="files" />} label="Download as a Sketchizi file" name={activeCanvasTabName} api={canvasApi} onDownload={onDownloadCanvas} />}
           />

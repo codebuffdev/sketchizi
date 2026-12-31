@@ -16,6 +16,7 @@ import MindMapLayer, { MM_KEYS } from "./mindmap/MindMapLayer.tsx";
 import CardBodyEditor from "./CardBodyEditor.jsx";
 import { withoutEmptyItems } from "./cardBody.js";
 import TopActionBar, { DockButton } from "./TopActionBar.jsx";
+import { usePageLink } from "../collaboration/usePageLink.js";
 import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
 import useZoomKeys from "../canvas/useZoomKeys.js";
 import { FrameViewBar } from "../../components/app/ViewBar.jsx";
@@ -273,7 +274,7 @@ function EmptyStart({ active, onTopic, onFramework, onMore, onBlank }) {
 // Main component
 
 export default function ThinkingBoard({
-  board: storedBoard, incoming = null, active = true, isDarkTheme = true, storageLabel = "This device",
+  board: storedBoard, incoming = null, live = null, active = true, isDarkTheme = true, storageLabel = "This device",
   onChange, onToggleZen = null, isZen = false,
 }) {
   const oneBar = useOneBar();
@@ -344,7 +345,7 @@ export default function ThinkingBoard({
   const dirtyRef = useRef(false);
   const noticeTimer = useRef(0);
   const propsRef = useRef({});
-  propsRef.current = { onChange };
+  propsRef.current = { onChange, live };
 
   const setSelected = useCallback((ids) => {
     selectedRef.current = ids; setSelectedState(ids);
@@ -370,6 +371,8 @@ export default function ThinkingBoard({
   useFlushOnLeave(flushSave);
 
   const setBoard = useCallback((next) => {
+    if (propsRef.current.live?.locked) return;
+    propsRef.current.live?.push(next);
     boardRef.current = next;
     setBoardState(next);
     dirtyRef.current = true;
@@ -380,7 +383,7 @@ export default function ThinkingBoard({
   const commit = useCallback((updater) => {
     const current = boardRef.current;
     const next = typeof updater === "function" ? updater(current) : updater;
-    if (!next || next === current) return current;
+    if (!next || next === current || propsRef.current.live?.locked) return current;
     if (!gestureRef.current) {
       historyRef.current = pushHistory(historyRef.current, current);
       setHistoryTick((n) => n + 1);
@@ -396,6 +399,21 @@ export default function ThinkingBoard({
     arrivedRef.current = incoming.nonce;
     commit(normalizeBoard(incoming.thinkingBoard));
   }, [incoming, commit]);
+
+  // What someone else in the room did. It goes into the steps of Undo as well, so that Undo takes back only one's own work.
+  const rootRef = useRef(null);
+  usePageLink(live, rootRef, (change) => {
+    const next = change(boardRef.current), { past, future } = historyRef.current;
+    if (next === boardRef.current) return;
+    if (gestureRef.current) gestureRef.current = gestureRef.current === boardRef.current ? next : change(gestureRef.current);
+    historyRef.current = { past: past.map(change), future: future.map(change) };
+    boardRef.current = next; setBoardState(next);
+    dirtyRef.current = true; scheduleSave();
+    const ids = new Set([...next.cards, ...(next.texts || []), ...(next.strokes || [])].map((item) => item.id));
+    if (selectedRef.current.some((id) => !ids.has(id))) setSelected(selectedRef.current.filter((id) => ids.has(id)));
+    setSelectedEdge((id) => (next.edges.some((edge) => edge.id === id) ? id : null));
+    setMmSel((id) => (id && !next.mindMaps?.some((map) => map.nodes.some((node) => node.id === id)) ? null : id));
+  });
 
   const beginGesture = useCallback(() => { if (!gestureRef.current) gestureRef.current = boardRef.current; }, []);
   const endGesture = useCallback(() => {
@@ -1282,7 +1300,7 @@ export default function ThinkingBoard({
   const sketchHint = { pen: "Drawing · P switches to the highlighter · Esc to finish", highlighter: "Highlighting · P switches to the pen · Esc to finish", eraser: "Erasing ink · Esc to finish", text: "Click to place text", sticky: "Click to drop a sticky" }[tool];
 
   return (
-    <div className={`tb-root${raised ? " is-raised" : ""} ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Brainstorming">
+    <div ref={rootRef} className={`tb-root${live?.locked ? " is-locked" : ""}${raised ? " is-raised" : ""} ${isDarkTheme ? "is-dark" : "is-light"}`} data-testid="thinking-board" aria-label="Brainstorming">
       {/* stage */}
       <div
         ref={stageRef}

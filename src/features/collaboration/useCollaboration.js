@@ -20,6 +20,9 @@ import {
 import { createCursorStore } from "./cursorStore.js";
 import { forgetRoom, rememberRoom, roomToResume } from "./roomResume.js";
 import { mergeRoomElements, restoreRoomElements } from "./roomScene.js";
+import { isPagePart, roomKind, systemDesignMark } from "./pageParts.js";
+import { createPageLink } from "./pageLink.js";
+import { flushOpenEditors } from "../../hooks/useFlushOnLeave.js";
 
 const filesById = (files) => Object.fromEntries((files || []).filter((file) => file?.id).map((file) => [file.id, file]));
 
@@ -121,6 +124,15 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
   const awayElementsRef = useRef(new Map());
   const awayFilesRef = useRef(new Map());
 
+  // A room of a page, a board or a network instead of a drawing (see pageRoom.js); null for a drawing.
+  const pageRef = useRef(null);
+  const [pageLink] = useState(() => createPageLink({
+    pageRef,
+    read: () => tabsRef.current?.readPage(roomTabIdRef.current, pageRef.current?.kind),
+    write: (content) => tabsRef.current?.writePage(roomTabIdRef.current, pageRef.current?.kind, content),
+    send: () => { const { elements, files } = pageRef.current.scene(); collaborationRef.current?.broadcastLocalChange(elements, files, null, { scene: true }); },
+  }));
+
   const mergeCollaborativeElements = useCallback((remoteElements) => {
     const api = apiRef.current;
     if (!api || !Array.isArray(remoteElements)) return;
@@ -155,7 +167,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     if (!api) return;
     const diagnosticsEnabled = syncDiagnosticsEnabled();
     const startedAt = diagnosticsEnabled ? syncDiagnosticNow() : 0;
-    const incomingElements = Array.isArray(elements) ? elements : [];
+    let incomingElements = Array.isArray(elements) ? elements : [];
     const incomingFiles = Array.isArray(files) ? files : files && typeof files === "object" ? Object.values(files) : [];
     if (diagnosticsEnabled) recordSyncDiagnostic("client.remoteState.received", {
       kind,
@@ -165,10 +177,28 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     });
     try {
       const joining = kind !== "update";
+      const marked = roomKind(incomingElements);
+      if (joining && !pageRef.current && !roomTabIdRef.current && pagesRef.current?.PAGE_KINDS.includes(marked)) pageRef.current = new pagesRef.current.PageRoom(marked);
+      const page = pageRef.current;
+      if (page) {
+        if (joining && !roomTabIdRef.current) {
+          page.receiveFiles(filesById(incomingFiles));
+          page.receive(incomingElements);
+          setRoomTabId(tabsRef.current?.openPage({ name: collaborationSessionInfoRef.current.name, page }));
+          collaborationRef.current?.noteRemoteScene(incomingElements, filesById(incomingFiles));
+          return;
+        }
+        const scene = pageLink.receive(incomingElements, filesById(incomingFiles), joining);
+        if (joining) collaborationRef.current?.syncAfterJoin(incomingElements, filesById(incomingFiles), scene);
+        else collaborationRef.current?.syncAfterRemoteChange(incomingElements, filesById(incomingFiles), scene);
+        return;
+      }
+      incomingElements = incomingElements.filter((element) => !isPagePart(element));
+      elements = Array.isArray(elements) ? incomingElements : elements;
       if (joining && !roomTabIdRef.current) {
         // A guest: the room gets a tab of its own, and whatever was open stays as it is.
         const restored = restoreRoomElements(incomingElements);
-        setRoomTabId(tabsRef.current?.open({ name: collaborationSessionInfoRef.current.name, elements: restored, files: filesById(incomingFiles) }));
+        setRoomTabId(tabsRef.current?.open({ name: collaborationSessionInfoRef.current.name, type: marked, elements: restored, files: filesById(incomingFiles) }));
         collaborationRef.current?.noteRemoteScene(incomingElements, filesById(incomingFiles));
         return;
       }
@@ -214,7 +244,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         incomingFileCount: incomingFiles.length,
       });
     }
-  }, [apiRef, isRoomOnScreen, mergeCollaborativeElements, setRoomTabId]);
+  }, [apiRef, isRoomOnScreen, mergeCollaborativeElements, pageLink, setRoomTabId]);
 
   /** The editor now shows this tab's own content (empty id: no editor). Called for every tab. */
   const noteTabShown = useCallback((tabId) => {
@@ -231,14 +261,26 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
 
   /** The room's drawing, wherever it is right now. A guest who has not joined yet has none, and nothing of theirs is sent. */
   const readRoomScene = useCallback(() => {
+    if (pageRef.current) { pageLink.flush(); return pageRef.current.scene(); }
     const api = apiRef.current;
-    if (isRoomOnScreen()) return { elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(), files: api.getFiles?.() || {} };
-    return tabsRef.current?.read(roomTabIdRef.current) || { elements: [], files: {} };
-  }, [apiRef, isRoomOnScreen]);
+    const scene = isRoomOnScreen() ? { elements: api.getSceneElementsIncludingDeleted?.() || api.getSceneElements(), files: api.getFiles?.() || {} }
+      : tabsRef.current?.read(roomTabIdRef.current) || { elements: [], files: {} };
+    return tabsRef.current?.isSystemDesign(roomTabIdRef.current) ? { ...scene, elements: [...scene.elements, systemDesignMark()] } : scene;
+  }, [apiRef, isRoomOnScreen, pageLink]);
 
-  const connectCollaboration = useCallback((roomId, sessionName = "", participantName = "", hostAuthorizationToken = "", { tabId = "" } = {}) => {
+  const pagesRef = useRef(null); // the code for pages, there once a session was started or joined
+
+  const connectCollaboration = useCallback(async (roomId, sessionName = "", participantName = "", hostAuthorizationToken = "", { tabId = "", page: pageBefore = null } = {}) => {
     const api = apiRef.current;
     if (!api || !roomId) return;
+    try { pagesRef.current ||= await import("./pageRoom.js"); } catch {
+      // Offline, or a new version came out meanwhile.
+      const message = "Part of Sketchizi did not load. Check your connection, reload the page and try again.";
+      if (collaborationCreationAttemptRef.current) failCollaborationCreation(message);
+      else { setCollaborationJoinState("failed"); setCollaborationError(message); }
+      return;
+    }
+    if (hostAuthorizationToken && !tabId && !collaborationCreationAttemptRef.current) return; // given up meanwhile
     const normalizedParticipantName = saveCollaborationDisplayName(participantName || collaborationDisplayName);
     if (!normalizedParticipantName) return;
     const isJoineeAttempt = !hostAuthorizationToken && !sessionName;
@@ -264,7 +306,12 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     collaborationRef.current?.close();
     awayElementsRef.current.clear();
     awayFilesRef.current.clear();
-    setRoomTabId(tabId || (hostAuthorizationToken ? tabsRef.current?.ensureCanvas(sessionName) : ""));
+    setRoomTabId(tabId || (hostAuthorizationToken ? tabsRef.current?.ensureTab(sessionName) : ""));
+    if (!tabId) flushOpenEditors(); // what was typed just now is part of the page too
+    const kind = roomTabIdRef.current ? tabsRef.current?.pageKind(roomTabIdRef.current) : "";
+    pageRef.current = !kind ? null : new pagesRef.current.PageRoom(kind, tabId ? { elements: pageBefore }
+      : { content: tabsRef.current.readPage(roomTabIdRef.current, kind), view: tabsRef.current.readPage(roomTabIdRef.current, kind)?.viewport });
+    pageLink.reset();
     setChatMessages([]);
     setChatError("");
     setCollaborationHostRecovery(null);
@@ -281,7 +328,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       hostAuthorizationTokenProvider: hostAuthorizationToken ? () => fetchHostAuthorization(roomId) : null,
       api,
       getScene: readRoomScene,
-      isSharing: isRoomOnScreen,
+      isSharing: () => !pageRef.current && isRoomOnScreen(),
       onState: applyCollaborationState,
       onCursor: (participantId, cursor, view) => cursorStoreRef.current.set(participantId, cursor, view),
       onPresence: (participants) => {
@@ -391,38 +438,43 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         setCollaborationOpen(false);
         if (window.location.pathname.startsWith("/collab/")) window.history.replaceState({}, "", "/");
         // The drawing stays in its tab and is theirs from here on, so there is nothing to confirm or to unlock.
-        if (wasInRoom) showToast(`${message} You keep the drawing.`, "info"); else showToast(message, "error");
+        if (wasInRoom) showToast(`${message} You keep ${pageRef.current ? "the page" : "the drawing"}.`, "info"); else showToast(message, "error");
       },
     });
     collaborationRef.current = client;
     if (isJoineeAttempt) setCollaborationMode("join");
     client.connect();
-  }, [apiRef, applyCollaborationState, collaborationDisplayName, clearCollaborationCreationTimeout, clearCollaborationJoinTimeout, failCollaborationCreation, isRoomOnScreen, readRoomScene, setRoomTabId, showToast]);
+  }, [apiRef, applyCollaborationState, collaborationDisplayName, clearCollaborationCreationTimeout, clearCollaborationJoinTimeout, failCollaborationCreation, isRoomOnScreen, pageLink, readRoomScene, setRoomTabId, showToast]);
 
   // A refresh goes back into the room (see roomResume.js). Written when the page goes away, so it is only good for a refresh.
   const sessionRef = useRef(null);
   useEffect(() => {
     const remember = () => {
-      if (sessionRef.current && roomTabIdRef.current) rememberRoom({ ...sessionRef.current, tabId: roomTabIdRef.current });
+      if (!sessionRef.current || !roomTabIdRef.current) return;
+      const room = { ...sessionRef.current, tabId: roomTabIdRef.current };
+      if (!pageRef.current) { rememberRoom(room); return; }
+      pageLink.flush();
+      // Without its versions the page would be taken from the room as it is there.
+      if (!rememberRoom({ ...room, page: [...pageRef.current.parts.values()] })) rememberRoom(room);
     };
     window.addEventListener("pagehide", remember);
     return () => window.removeEventListener("pagehide", remember);
-  }, []);
+  }, [pageLink]);
 
   const resumeCollaboration = useCallback(async () => {
     const room = roomToResume({ addressRoomId: collaborationRoomId || "" });
     forgetRoom();
     if (!room || !tabsRef.current?.has(room.tabId)) return false;
     if (room.role !== "host") {
-      connectCollaboration(room.roomId, "", room.name, "", { tabId: room.tabId });
+      connectCollaboration(room.roomId, "", room.name, "", { tabId: room.tabId, page: room.page });
       return true;
     }
     try {
       const { token, name } = await fetchHostAuthorization(room.roomId);
-      connectCollaboration(room.roomId, room.sessionName, name, token, { tabId: room.tabId });
+      connectCollaboration(room.roomId, room.sessionName, name, token, { tabId: room.tabId, page: room.page });
       return true;
     } catch {
-      showToast("Could not go back into the shared session. Start a new one to share this canvas again.", "error");
+      showToast("Could not go back into the shared session. Start a new one to share this tab again.", "error");
       return false;
     }
   }, [collaborationRoomId, connectCollaboration, showToast]);
@@ -575,7 +627,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     setCollaborationAuthorship({});
     setCollaborationOpen(false);
     if (window.location.pathname.startsWith("/collab/")) window.history.replaceState({}, "", "/");
-    showToast(isHost ? "Session ended. The drawing stays here." : "You left the session. The drawing stays here.");
+    showToast(`${isHost ? "Session ended." : "You left the session."} ${pageRef.current ? "The page" : "The drawing"} stays here.`);
     return true;
   }, [collaborationRole, showToast]);
 
@@ -657,6 +709,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     roomTabId,
     roomTabIdRef,
     roomTabsRef: tabsRef,
+    pageLink,
     noteTabShown,
     resumeCollaboration,
     offerJoin,

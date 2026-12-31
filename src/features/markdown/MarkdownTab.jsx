@@ -1,5 +1,7 @@
 import { createElement, memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { usePageLink } from "../collaboration/usePageLink.js";
+import { blocksForText, movedCaret } from "./roomBlocks.js";
+import { flushSync, createPortal } from "react-dom";
 import { EXPORT_EVENT } from "../navigation/exportStudioShortcut.js";
 import { useFlushOnLeave } from "../../hooks/useFlushOnLeave.js";
 import {
@@ -673,7 +675,7 @@ const isNativeField = (el) => el instanceof Element && (el.tagName === "INPUT" |
 /** Where focus should land when entering a block from above (start) or below (end). Tables are focused cell by cell. */
 const entryKey = (b, atEnd) => (b.type === "table" ? `${b.id}:${atEnd ? b.rows.length - 1 : -1}:0` : b.id);
 
-function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, behind = false, isDarkTheme = true, storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
+function MarkdownTab({ live: room = null, tabId = "", onOpenLink = null, backlinks = null, linkStatus = null, doc: docProp, active = true, behind = false, isDarkTheme = true, storageMode = "local", onChange, isZen = false, onToggleZen = null, aiOpen = false, onToggleAi = null, externalUpdate = null, topBanner = null, onOpenNotionLink = null, onOpenExternalLink = null }) {
   // Embedded pictures are long data: URLs; the Source view shows short tokens for them (see markdownImages.js).
   const imgStore = useRef(new Map()).current;
   const [init] = useState(() => {
@@ -778,6 +780,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const timerRef = useRef(null);
   const undoRef = useRef([]);
   const redoRef = useRef([]);
+  const leftAsRef = useRef(new WeakMap()); // a step of undo -> the page as that step left it
+  const sharedRef = useRef(false); // someone else wrote in this page too
   const lastTypeRef = useRef(0);
   const pendingFocus = useRef(null);
   const activeIdRef = useRef(null);
@@ -794,6 +798,8 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const live = useRef({}).current; // window-level handlers, re-pointed every render so they never go stale
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const roomRef = useRef(room);
+  roomRef.current = room;
   slashRef.current = slash;
   imageDialogRef.current = imageDialog;
   const theme = isDarkTheme ? "dark" : "light";
@@ -801,8 +807,10 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const flushSave = useCallback(() => {
     if (timerRef.current) { window.clearTimeout(timerRef.current); timerRef.current = null; onChangeRef.current?.(docRef.current); }
   }, []);
-  const queueSave = useCallback((text) => {
+  const queueSave = useCallback((text, { fromRoom = false } = {}) => {
+    if (roomRef.current?.locked && !fromRoom) return;
     docRef.current = withMarkdownText(docRef.current, text);
+    if (roomRef.current && !fromRoom) roomRef.current.push(docRef.current);
     if (timerRef.current) window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => { timerRef.current = null; onChangeRef.current?.(docRef.current); }, SAVE_DEBOUNCE_MS);
   }, []);
@@ -814,6 +822,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
 
   /** Every change goes through here: history, state, pending caret, debounced save. */
   const apply = useCallback((next, { record = "struct", focus } = {}) => {
+    if (roomRef.current?.locked) return;
     const list = ensureBlocks(next);
     if (record) {
       const typing = record === "type";
@@ -825,11 +834,59 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
       }
       lastTypeRef.current = typing ? now : 0;
     }
+    const step = undoRef.current.at(-1);
+    if (step) leftAsRef.current.set(step, list);
     blocksRef.current = list;
     setBlocks(list);
     if (focus) pendingFocus.current = focus;
     queueSave(blocksToMarkdown(list));
   }, [queueSave]);
+
+  // A shared page (see pageRoom.js): what others write goes in around the caret. In the middle of a composed letter it waits.
+  const composingRef = useRef(false);
+  usePageLink(room, mdtRootRef, (change, { atOnce }) => {
+    if (composingRef.current) return;
+    const text = change(docRef.current).text;
+    if (text !== docRef.current.text) {
+      sharedRef.current = true;
+      const focused = document.activeElement;
+      const key = focused && [...registry].find(([, el]) => el === focused)?.[0];
+      const isSource = modeRef.current === "source" && focused?.tagName === "TEXTAREA";
+      const place = !key && !isSource ? null : { el: focused, before: focused.value ?? focused.textContent, at: focused.value === undefined ? caretOffset(focused) : focused.selectionStart };
+      const before = blocksRef.current, list = ensureBlocks(blocksForText(before, text));
+      // The last step of Undo may still be going on: it takes in what the others wrote, so that it holds only one's own.
+      const step = undoRef.current.at(-1);
+      if (step && leftAsRef.current.get(step) === before) {
+        const kept = ensureBlocks(blocksForText(step, room.mergeTexts(blocksToMarkdown(before), blocksToMarkdown(step), blocksToMarkdown(list))));
+        undoRef.current[undoRef.current.length - 1] = kept;
+        leftAsRef.current.set(kept, list);
+      }
+      blocksRef.current = list;
+      roomCaretRef.current = place;
+      const draw = () => { setBlocks(list); if (modeRef.current === "source") setSourceText(collapseDataImages(text, imgStore)); };
+      // Before the next key: a letter typed on the old line would be read as the whole line, without what just came.
+      if (atOnce) flushSync(draw); else draw();
+      queueSave(modeRef.current === "source" ? text : blocksToMarkdown(list), { fromRoom: true });
+    }
+    room.shown(docRef.current);
+  });
+  const roomCaretRef = useRef(null);
+  useLayoutEffect(() => {
+    const place = roomCaretRef.current;
+    if (!place) return;
+    roomCaretRef.current = null;
+    const after = place.el.value ?? place.el.textContent;
+    if (after !== place.before && place.el.isConnected) setCaret(place.el, movedCaret(place.at, place.before, after));
+  });
+  useEffect(() => {
+    const root = mdtRootRef.current;
+    if (!root || !room) return undefined;
+    const start = () => { composingRef.current = true; };
+    const end = () => { composingRef.current = false; window.setTimeout(() => roomRef.current?.pull(), 0); };
+    root.addEventListener("compositionstart", start);
+    root.addEventListener("compositionend", end);
+    return () => { root.removeEventListener("compositionstart", start); root.removeEventListener("compositionend", end); };
+  }, [room]);
 
   // Text that arrives from outside the editor (a live Notion page that changed in Notion). `apply` receives the
   // editor's latest text, including typing not saved yet, and returns the text to show (or null to keep it).
@@ -864,10 +921,17 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   }, [registry]);
 
   const timeTravel = useCallback((from, to) => {
-    const target = from.current.pop();
+    let target = from.current.pop();
     if (!target) return;
     const left = blocksRef.current;
+    if (roomRef.current?.locked) { from.current.push(target); return; }
     to.current.push(left);
+    // In a shared page others wrote meanwhile: only the person's own step is taken back, on top of what is there now.
+    const leftAs = leftAsRef.current.get(target);
+    if (sharedRef.current && leftAs && leftAs !== left && roomRef.current) {
+      target = ensureBlocks(blocksForText(left, roomRef.current.mergeTexts(blocksToMarkdown(leftAs), blocksToMarkdown(left), blocksToMarkdown(target))));
+    }
+    leftAsRef.current.set(left, target);
     blocksRef.current = target;
     lastTypeRef.current = 0;
     setBlocks(target);
@@ -2203,7 +2267,7 @@ function MarkdownTab({ tabId = "", onOpenLink = null, backlinks = null, linkStat
   const keepSelection = (e) => e.preventDefault();
 
   return (
-    <div ref={mdtRootRef} spellCheck={!ownSpelling} inert={inertAttr(behind)} className={`mdt-root ${narrowPage ? "" : "has-dock "}${widePage ? "is-wide " : ""}${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
+    <div ref={mdtRootRef} spellCheck={!ownSpelling} inert={inertAttr(behind)} className={`mdt-root ${room?.locked ? "is-locked " : ""}${narrowPage ? "" : "has-dock "}${widePage ? "is-wide " : ""}${isDarkTheme ? "is-dark" : "is-light"}${showMinimap && mode === "edit" ? " has-minimap" : ""}${behind ? " is-behind" : ""}`} data-typing-font={typingFont || undefined} style={fontSize === MD_FONT_DEFAULT ? undefined : { "--mdt-fs": `${fontSize}px` }} data-testid="markdown-tab" aria-label="Markdown page">
       {topBanner}
       <div className="mdt-body">
         {showOutline && (

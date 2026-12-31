@@ -49,14 +49,14 @@ function NameSheet({ name, status, places, onRename, pin, onHistory, onSlides, o
   );
 }
 
-function ShareSheet({ session, starting, signedOut, onStart, onExport, onPicture, onNotion, onFile, onClose }) {
+function ShareSheet({ session, starting, signedOut, tasksOnly = false, onStart, onExport, onPicture, onNotion, onFile, onClose }) {
   const [copied, setCopied] = useState("");
   const away = (action) => () => { onClose(); action(); };
   const copy = async () => { try { await navigator.clipboard.writeText(session.link); setCopied("Copied"); } catch { setCopied("Copy it by hand"); } };
   return (
     <PhoneSheet title={session ? "You are live" : "Share"} label="Share" onClose={onClose}>
       {session ? <>
-        <p className="ph-lead">{session.isHost ? "Anyone with this link can join. They ask you when they want to draw." : "You joined someone else’s session."}</p>
+        <p className="ph-lead">{session.isHost ? "Anyone with this link can join. They ask you when they want to edit." : "You joined someone else’s session."}</p>
         {session.isHost && <>
           <div className="ph-compose is-inline"><input readOnly value={session.link} aria-label="Link to this session" onFocus={(event) => event.currentTarget.select()} /><button type="button" className="is-gold" onClick={copy}><span role="status">{copied || "Copy"}</span></button></div>
           <div className="ph-three">
@@ -65,8 +65,8 @@ function ShareSheet({ session, starting, signedOut, onStart, onExport, onPicture
           </div>
         </>}
         <button type="button" className="ph-plain is-danger is-wide" onClick={away(() => window.dispatchEvent(new CustomEvent(END_SESSION_EVENT)))}>{session.isHost ? "End the session" : "Leave the session"}</button>
-      </> : <>
-        <p className="ph-lead">{signedOut ? "Sign in first, then send a link. Others see each change as it happens." : "Draw together, live. Others see each change as it happens."}</p>
+      </> : tasksOnly ? <p className="ph-lead">Your tasks are only yours. Open a canvas, notebook, board or network to share it live.</p> : <>
+        <p className="ph-lead">{signedOut ? "Sign in first, then send a link. Others see each change as it happens." : "Work together, live. Others see each change as it happens."}</p>
         <button type="button" className="ph-gold" disabled={starting} aria-label={starting ? "Creating collaboration" : "Collab"} onClick={away(() => onStart?.())}>{starting ? "Starting…" : "Start a live session"}</button>
       </>}
       {onExport && <>

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { showOpenedDrawing } from "../canvas/showElements.js";
 import { isContentTab } from "../workspace/tabContent.js";
+import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
+import { contentOfTab, patchOfTab } from "./pageParts.js";
 
 const SAVE_BACKGROUND_TAB_MS = 1000;
 
@@ -19,30 +21,44 @@ export function useRoomTab({ collaboration, apiRef, apiReady, activeCanvasId, ac
   roomTabsRef.current = useMemo(() => {
     const find = (id) => canvasTabsRef.current.find((tab) => tab.id === id) || null;
     const patch = (id, change) => canvasTabsRef.current.map((tab) => (tab.id === id ? { ...tab, ...change(tab) } : tab));
-    const write = (id, { elements, files }) => {
-      // Straight into the list, without a render for every change someone else makes; the save follows in one go.
-      canvasTabsRef.current = patch(id, (tab) => ({ dirty: true, snapshot: { ...tab.snapshot, elements, files } }));
+    // Straight into the list, without a render for every change someone else makes; the save follows in one go.
+    const writeTab = (id, change) => {
+      canvasTabsRef.current = patch(id, change);
       if (saveTimerRef.current) return;
       saveTimerRef.current = window.setTimeout(() => {
         saveTimerRef.current = null;
         persistCanvasTabs(canvasTabsRef.current);
       }, SAVE_BACKGROUND_TAB_MS);
     };
+    const write = (id, { elements, files }) => writeTab(id, (tab) => ({ dirty: true, snapshot: { ...tab.snapshot, elements, files } }));
     return {
       activeId: () => activeCanvasIdRef.current,
       has: (id) => Boolean(find(id)),
       read: (id) => { const tab = find(id); return tab ? { elements: tab.snapshot?.elements || [], files: tab.snapshot?.files || {} } : null; },
       write,
-      /** The tab to share: the open one, or a new canvas when the open one is a page, a board or a network. */
-      ensureCanvas: (name) => {
+      /** The tab to share: the open one. */
+      ensureTab: (name) => {
         const active = find(activeCanvasIdRef.current);
-        return active && !isContentTab(active) ? active.id : createCanvasTab({ name, gridSetup: false });
+        return active ? active.id : createCanvasTab({ name, gridSetup: false });
+      },
+      isSystemDesign: (id) => getWorkspaceTabMode(find(id)) === "system-design",
+      /** "markdown", "thinking" or "network"; "" when the tab is a drawing. */
+      pageKind: (id) => { const tab = find(id); return tab && isContentTab(tab) ? getWorkspaceTabMode(tab) : ""; },
+      readPage: (id, kind) => contentOfTab(find(id), kind),
+      writePage: (id, kind, content) => writeTab(id, () => ({ dirty: true, ...patchOfTab(kind, content) })),
+      openPage: ({ name, page }) => {
+        const id = createCanvasTab({ name, type: page.kind, gridSetup: false, activate: false, markdownText: "" });
+        const content = page.all(contentOfTab(find(id), page.kind));
+        writeTab(id, () => patchOfTab(page.kind, page.view ? { ...content, viewport: page.view } : content));
+        persistCanvasTabs(canvasTabsRef.current);
+        switchCanvasTab(id);
+        return id;
       },
       /** A tab for a room this person just joined. */
-      open: ({ name, elements, files }) => {
+      open: ({ name, type, elements, files }) => {
         const api = apiRef.current;
         const active = find(activeCanvasIdRef.current);
-        if (api && active && isUntouched(active, api.getSceneElements())) {
+        if (api && active && type !== "system-design" && isUntouched(active, api.getSceneElements())) {
           persistCanvasTabs(patch(active.id, () => ({ name, gridSetupPending: false })));
           if (Object.keys(files).length) api.addFiles?.(Object.values(files));
           collaborationRemoteUpdateRef.current = true;
@@ -50,7 +66,7 @@ export function useRoomTab({ collaboration, apiRef, apiReady, activeCanvasId, ac
           showOpenedDrawing(api, elements);
           return active.id;
         }
-        const id = createCanvasTab({ name, gridSetup: false, activate: false });
+        const id = createCanvasTab({ name, ...(type === "system-design" ? { type } : {}), gridSetup: false, activate: false });
         write(id, { elements, files });
         switchCanvasTab(id);
         return id;
