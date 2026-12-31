@@ -23,7 +23,7 @@
  */
 import { CLOUD_TAB_MODE_KEY } from "../workspace/cloudTabMode.js";
 import { documentWithoutPages } from "../workspace/pagesToFrames.js";
-import { contentSignatures, mergeOwnContent, sameContent } from "./contentMerge.js";
+import { contentSignatures, mergeOwnContent, sameContent, sign } from "./contentMerge.js";
 
 const signature = (element) => `${element?.version ?? 0}:${element?.versionNonce ?? 0}`;
 const isLive = (element) => Boolean(element) && typeof element.id === "string" && !element.isDeleted;
@@ -59,6 +59,9 @@ function pickWinner(local, remote) {
   return Number(local.versionNonce ?? 0) <= Number(remote.versionNonce ?? 0) ? "local" : "remote";
 }
 
+/** Opening a file gives its arrows a new version without changing them: nothing is lost then. */
+const looksSame = (a, b) => sign({ ...a, version: 0, versionNonce: 0, updated: 0 }) === sign({ ...b, version: 0, versionNonce: 0, updated: 0 });
+
 export function mergeElements({ local = [], remote = [], baseSigs = null } = {}) {
   const localById = new Map();
   const remoteById = new Map();
@@ -78,6 +81,7 @@ export function mergeElements({ local = [], remote = [], baseSigs = null } = {})
     bothKept: 0, // places in a text where the lines of both sides were kept
   };
   const contestedIds = [];
+  const lost = new Map(); // id -> the version that was not chosen, where both sides changed the same element
   const chosen = new Map();
   const ids = [...new Set([...localOrder, ...remoteOrder])];
 
@@ -105,7 +109,10 @@ export function mergeElements({ local = [], remote = [], baseSigs = null } = {})
     if (inBase && ls === baseSig) { stats.remoteEdited += 1; chosen.set(id, r); continue; }
     if (inBase && rs === baseSig) { stats.localEdited += 1; chosen.set(id, l); continue; }
     stats.contested += 1; contestedIds.push(id);
-    if (pickWinner(l, r) === "local") { stats.localEdited += 1; chosen.set(id, l); } else { stats.remoteEdited += 1; chosen.set(id, r); }
+    const localWins = pickWinner(l, r) === "local";
+    if (localWins) stats.localEdited += 1; else stats.remoteEdited += 1;
+    chosen.set(id, localWins ? l : r);
+    if (!looksSame(l, r)) lost.set(id, localWins ? r : l);
   }
 
   let merged = [...chosen.values()];
@@ -118,7 +125,7 @@ export function mergeElements({ local = [], remote = [], baseSigs = null } = {})
     merged = merged.sort((a, b) => rank.get(a.id) - rank.get(b.id));
   }
   stats.changedByRemote = stats.remoteAdded + stats.remoteEdited + stats.remoteDeleted;
-  return { elements: merged, stats, contestedIds };
+  return { elements: merged, stats, contestedIds, lost };
 }
 
 const referencedFileIds = (elements) => new Set(
@@ -138,13 +145,14 @@ export function mergeFiles({ elements, localFiles = {}, remoteFiles = {} }) {
 
 /**
  * @param {{ local: object, remote: object, baseSigs?: object|null }} input documents shaped like cloud documents
- * @returns {{ document: object, stats: object, contestedIds: string[] }}
+ * @returns {{ document: object, losing: object|null, stats: object, contestedIds: string[] }}
+ *   `losing`: the same document with the versions that were not chosen, to keep as a copy. Null when nothing was lost.
  */
 export function mergeScenes({ local, remote, baseSigs = null }) {
   // The remote copy was read without pages; an edit that waited offline can still hold them.
   const localDoc = documentWithoutPages(local) || {};
   const remoteDoc = remote || {};
-  const { elements, stats, contestedIds } = mergeElements({ local: localDoc.elements, remote: remoteDoc.elements, baseSigs });
+  const { elements, stats, contestedIds, lost } = mergeElements({ local: localDoc.elements, remote: remoteDoc.elements, baseSigs });
   const files = mergeFiles({ elements, localFiles: localDoc.files, remoteFiles: remoteDoc.files });
   const document = {
     ...remoteDoc,
@@ -156,10 +164,18 @@ export function mergeScenes({ local, remote, baseSigs = null }) {
     extensions: { ...(remoteDoc.extensions || {}), ...(localDoc.extensions || {}) },
     format: remoteDoc.format || localDoc.format || "excalidraw",
   };
-  const own = mergeOwnContent({ local: localDoc.extensions, remote: remoteDoc.extensions, baseSigs, stats, contestedIds });
+  const lostContent = []; // where both sides changed the same thing in a tab's own content, this side's is chosen
+  const own = mergeOwnContent({ local: localDoc.extensions, remote: remoteDoc.extensions, baseSigs, stats, contestedIds, lost: lostContent });
   if (own) document.extensions[CLOUD_TAB_MODE_KEY] = own;
+  stats.lost = lost.size + lostContent.length;
+  let losing = null;
+  if (stats.lost) {
+    const versions = elements.map((element) => lost.get(element.id) || element);
+    losing = { ...document, elements: versions, files: mergeFiles({ elements: versions, localFiles: localDoc.files, remoteFiles: remoteDoc.files }) };
+    if (lostContent.length) losing.extensions = { ...document.extensions, [CLOUD_TAB_MODE_KEY]: remoteDoc.extensions[CLOUD_TAB_MODE_KEY] };
+  }
   stats.changedByRemote = stats.remoteAdded + stats.remoteEdited + stats.remoteDeleted;
-  return { document, stats, contestedIds };
+  return { document, losing, stats, contestedIds };
 }
 
 /** One-line description for toasts / the sync panel. */
@@ -174,5 +190,6 @@ export function describeMerge(stats) {
   if (removed) parts.push(`${removed} removed`);
   const base = parts.length ? `Merged changes from another session (${parts.join(", ")}).` : "Merged with the latest saved version.";
   if (stats.bothKept) return `${base} Lines changed in both places are both kept.`;
-  return stats.contested ? `${base} ${stats.contested} item${stats.contested === 1 ? " was" : "s were"} edited in both places; the newest edit was kept.` : base;
+  if (stats.lost) return `${base} ${stats.lost} item${stats.lost === 1 ? " was" : "s were"} edited in both places; the other version is kept in a conflicted copy.`;
+  return base;
 }

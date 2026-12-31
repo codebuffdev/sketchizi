@@ -565,7 +565,8 @@ function App() {
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [nativeMenuOpen, closeNativeMenu]);
 
-  const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady });
+  const cloudFileLoading = Boolean(cloudDiagramId) && cloudSaveState.state === "loading"; // the tab is read-only until its file is here
+  const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady, fileLoading: cloudFileLoading });
   const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, updateView, setTyping, roomTabId, roomTabIdRef } = collaboration;
 
   // Filled by useWorkspaceTabs: lets Recent files focus/create editor tabs.
@@ -2457,6 +2458,7 @@ function App() {
             onToolActivated={() => closePanel("properties")}
             canEdit={collaborationCanEdit}
             viewModeEnabled={collaborationPermission === "viewer" && isRoomTabActive}
+            fileLoading={cloudFileLoading}
             gridStyle={gridStyle}
             canvasAppearance={canvasAppearance}
              onGridVisibilityChange={setGridEnabled}

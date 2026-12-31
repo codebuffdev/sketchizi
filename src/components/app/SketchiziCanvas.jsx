@@ -77,6 +77,7 @@ export default function SketchiziCanvas({
   gridEnabled = false, gridStyle = "focus", canvasAppearance = "clean", onGridVisibilityChange,
   nativeMenuOpen = false,
   hudSuppressed = false,
+  fileLoading = false, // the tab's cloud file is on its way: what is drawn now would be replaced by it
   scrollbarHidden = false,
   storageMode = "local",
   onToolStyleChange = null,
@@ -1215,7 +1216,7 @@ export default function SketchiziCanvas({
         onExcalidrawAPI={registerExcalidrawAPI}
         onInitialize={canvasIsLoaded}
         theme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)}
-        viewModeEnabled={viewModeEnabled || hudSuppressed}
+        viewModeEnabled={viewModeEnabled || hudSuppressed || fileLoading}
         aiEnabled={true}
         onChange={handleSceneChange}
         onDuplicate={withoutNoteDates}

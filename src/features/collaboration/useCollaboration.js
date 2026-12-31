@@ -28,7 +28,7 @@ const filesById = (files) => Object.fromEntries((files || []).filter((file) => f
 
 const LOST_AFTER_MS = 6000; // a refresh is over by then
 
-export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady }) {
+export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady, fileLoading = false }) {
   const collaborationRef = useRef(null);
   const collaborationRemoteUpdateRef = useRef(false);
   const cursorStoreRef = useRef(null);
@@ -496,10 +496,10 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
   useEffect(() => {
     const api = apiRef.current;
     if (!api) return;
-    const readOnly = Boolean(collaborationRoom && collaborationPermission === "viewer" && shownTabId === roomTabId);
+    const readOnly = fileLoading || Boolean(collaborationRoom && collaborationPermission === "viewer" && shownTabId === roomTabId);
     if (api.getAppState().viewModeEnabled === readOnly) return;
     api.updateScene({ appState: { ...api.getAppState(), viewModeEnabled: readOnly }, captureUpdate: CaptureUpdateAction.NEVER });
-  }, [apiRef, apiReady, collaborationPermission, collaborationRoom, roomTabId, shownTabId]);
+  }, [apiRef, apiReady, collaborationPermission, collaborationRoom, fileLoading, roomTabId, shownTabId]);
 
   const requestEditAccess = useCallback(() => collaborationRef.current?.requestEditAccess(), []);
   const decideEditRequest = useCallback((participantId, decision) => {

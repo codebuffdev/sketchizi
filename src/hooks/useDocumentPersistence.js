@@ -75,6 +75,9 @@ export function useDocumentPersistence({
   const waitingCloudSaveRef = useRef(null);
   const unsafeCloudEditRef = useRef(null);
   const cloudLoadStartedRef = useRef(false);
+  // The file that is on its way for a tab: { tabId, answer }. The editor is a new one after every change of tab, and the
+  // load goes on through that; it ends only when the file is in its tab, cannot be had, or the tab is closed.
+  const cloudLoadRef = useRef(null);
   const cloudHydrationPendingTabIdRef = useRef("");
 
   // Id of the canvas tab whose cloud document is still being restored. onChange is ignored only for that tab.
@@ -341,7 +344,7 @@ export function useDocumentPersistence({
             const scene = open ? sceneOf(open) : document;
             const local = open ? { ...document, elements: scene.elements.filter((element) => element && !element.isDeleted), files: { ...document.files, ...scene.files }, extensions: withTabModeExtension(document.extensions, open) } : document;
             const outcome = mergeScenes({ local, remote: remoteDocument, baseSigs: baseTracker.sigsFor(session.diagramId) });
-            if (outcome.contestedIds.length) getOfflineLayer().queueConflictCopy({ projectId: session.projectId, name: session.name, format: document.format, document: local }).catch(() => {});
+            if (outcome.losing) getOfflineLayer().queueConflictCopy({ projectId: session.projectId, name: session.name, format: document.format, document: outcome.losing }).catch(() => {});
             document = { ...document, elements: outcome.document.elements, files: outcome.document.files, extensions: outcome.document.extensions };
             unsafeEdit.document = document;
             merged = outcome.stats;
@@ -569,9 +572,9 @@ export function useDocumentPersistence({
               remote: remoteDocument,
               baseSigs: offlineLayer.baseTracker.sigsFor(session.diagramId),
             });
-            if (result.contestedIds.length) {
-              // The same elements were edited in both places: the losing version is kept as a separate diagram.
-              offlineLayer.queueConflictCopy({ projectId: session.projectId, name: session.name, format: document.format, document }).catch(() => {});
+            if (result.losing) {
+              // The same elements were edited in both places: the version that was not chosen is kept as a separate diagram.
+              offlineLayer.queueConflictCopy({ projectId: session.projectId, name: session.name, format: document.format, document: result.losing }).catch(() => {});
             }
             const restored = restoreElements(result.document.elements, null, { repairBindings: true });
             const hydrated = hydrateFilesSync(liveApi, restored, result.document.files || {});
@@ -716,7 +719,7 @@ export function useDocumentPersistence({
   }, [cloudProjectId, saveCloudDiagramNow]);
 
   useEffect(() => {
-    if (!cloudDiagramId || !apiReady || !sketchReady || !canvasTabsReady || cloudLoadStartedRef.current || cloudSessionRef.current.active) return undefined;
+    if (!cloudDiagramId || !apiReady || !sketchReady || !canvasTabsReady || cloudLoadStartedRef.current || (cloudSessionRef.current.active && !cloudLoadRef.current)) return undefined;
     let cancelled = false;
     let settled = false;
     let applied = false;
@@ -725,16 +728,23 @@ export function useDocumentPersistence({
     // the user has switched to (or opened) another tab.
     const targetTabId = cloudRestoringTabIdRef.current || activeCanvasIdRef.current;
     cloudLoadStartedRef.current = true;
-    cloudSceneReadyRef.current = false;
-    setCloudSaveState({ state: "loading", error: "" });
+    if (activeCanvasIdRef.current === targetTabId) { // else the open tab has a state of its own
+      cloudSceneReadyRef.current = false;
+      setCloudSaveState({ state: "loading", error: "" });
+    }
+    if (cloudLoadRef.current?.tabId !== targetTabId) cloudLoadRef.current = { tabId: targetTabId, answer: workspaceClient.getDiagram(cloudDiagramId) };
+    cloudLoadRef.current.answer.catch(() => {}); // said below, by whichever editor is there then
+    // An editor that is still starting puts its own first drawing over anything set before.
+    const editorStarted = () => new Promise((resolve) => { const api = apiRef.current; if (api?.onEvent) api.onEvent("editor:initialize", resolve); else resolve(); });
     const updateTargetTab = (patch) => {
       const nextTabs = canvasTabsRef.current.map((tab) => (tab.id === targetTabId ? patch(tab) : tab));
       canvasTabsRef.current = nextTabs;
       setCanvasTabs(nextTabs);
       return saveCanvasTabs(nextTabs).catch(() => {});
     };
-    workspaceClient.getDiagram(cloudDiagramId).then((result) => {
-      if (cancelled) return;
+    cloudLoadRef.current.answer.then(async (result) => {
+      await editorStarted();
+      if (cancelled || !apiRef.current) return;
       const { diagram, document, session, tab: loadedTab } = readCloudFile(result, { diagramId: cloudDiagramId, projectId: cloudProjectId });
       const { name: loadedCloudName, snapshot: loadedSnapshot } = loadedTab;
       const { elements, format } = loadedSnapshot;
@@ -746,6 +756,7 @@ export function useDocumentPersistence({
       });
       if (disposition === "drop") {
         settled = true;
+        cloudLoadRef.current = null;
         cloudRestoringTabIdRef.current = "";
         forgetCloudLink();
         return;
@@ -756,6 +767,7 @@ export function useDocumentPersistence({
         // snapshot the next time the cloud tab is activated.
         updateTargetTab((tab) => ({ ...tab, ...loadedTab })).then(forgetCloudLink);
         settled = true;
+        cloudLoadRef.current = null;
         cloudRestoringTabIdRef.current = "";
         return;
       }
@@ -791,6 +803,7 @@ export function useDocumentPersistence({
       setCurrentFileRef.current?.(null);
       setSavedSketch({ elements, appState: document.appState || {}, files: document.files || {}, metadata: document.metadata || {}, extensions: document.extensions || {}, format });
       applied = true;
+      cloudLoadRef.current = null;
       updateTargetTab((tab) => ({ ...tab, ...loadedTab, snapshot: { ...loadedSnapshot, cloudSession: { ...cloudSessionRef.current } } })).then(forgetCloudLink);
       // Same as for a tab: a saved view is kept.
       if (!hasSavedView(sanitizeCloudAppState(document.appState || {}))) showOpenedDrawing(api, elements);
@@ -810,6 +823,7 @@ export function useDocumentPersistence({
     }).catch((error) => {
       if (cancelled) return;
       settled = true;
+      cloudLoadRef.current = null;
       const message = error.message || "Could not load this cloud diagram.";
       // The link stays for another try after a reload, until the person moves on to another tab.
       if (isDeadCloudLink(error)) forgetCloudLink();

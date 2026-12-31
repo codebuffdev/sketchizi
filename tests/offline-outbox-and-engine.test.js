@@ -7,7 +7,7 @@ import { elementSignatures } from "../src/features/offline/sceneMerge.js";
 import { createBaseTracker } from "../src/features/offline/diagramCache.js";
 
 const SCOPE = "cloud#user-1";
-const el = (id, version, versionNonce = 1) => ({ id, version, versionNonce });
+const el = (id, version, versionNonce = 1, extra = {}) => ({ id, version, versionNonce, ...extra });
 const doc = (...elements) => ({ elements, files: {}, appState: {}, metadata: {}, extensions: {}, format: "excalidraw" });
 
 function setup({ api, online = true, clock = { t: 1_000 }, lock } = {}) {
@@ -130,11 +130,11 @@ test("a conflict is merged three-way against the server copy and resent on the n
 test("when both sides edited the same element the losing version is kept as a conflicted copy", async () => {
   const api = {
     saveDiagram: async (id, rev) => { if (rev === 1) throw httpError(409); return { revision: rev + 1 }; },
-    getDiagram: async () => ({ id: "d1", revision: 3, document: doc(el("a", 3)) }),
+    getDiagram: async () => ({ id: "d1", revision: 3, document: doc(el("a", 3, 1, { x: 30 })) }),
     createDiagram: async (body) => ({ id: "new1", ...body }),
   };
   const { outbox, engine, events } = setup({ api });
-  await outbox.recordSave({ scope: SCOPE, diagramId: "d1", projectId: "p1", name: "Plan", baseRevision: 1, baseSigs: elementSignatures([el("a", 1)]), document: doc(el("a", 2)) });
+  await outbox.recordSave({ scope: SCOPE, diagramId: "d1", projectId: "p1", name: "Plan", baseRevision: 1, baseSigs: elementSignatures([el("a", 1)]), document: doc(el("a", 2, 1, { x: 20 })) });
   await engine.flush({ reason: "online" });
   const queued = await outbox.list({ scope: SCOPE, kind: "create" });
   assert.equal(queued.length, 1);
@@ -143,6 +143,22 @@ test("when both sides edited the same element the losing version is kept as a co
   await engine.flush({ reason: "again" });
   assert.equal((await outbox.list({ scope: SCOPE })).length, 0);
   assert.ok(events.some((e) => e.type === "created" && e.reason === "conflict-copy"));
+});
+
+test("the other device's version is the copy when this one is kept, also when the save itself fails, and under a free name", async () => {
+  let online = false;
+  const created = [], api = {
+    saveDiagram: async (id, rev) => { if (rev === 1) throw httpError(409); if (!online) throw httpError(503); return { revision: rev + 1 }; },
+    getDiagram: async () => ({ id: "d1", revision: 3, document: doc(el("a", 2, 1, { x: 30 })) }),
+    createDiagram: async (body) => { if (body.name === "Plan (conflicted copy)") throw Object.assign(httpError(409), { code: "duplicate_diagram_name" }); created.push(body); return { id: "new1" }; },
+  };
+  const { outbox, engine } = setup({ api });
+  await outbox.recordSave({ scope: SCOPE, diagramId: "d1", projectId: "p1", name: "Plan", baseRevision: 1, baseSigs: elementSignatures([el("a", 1)]), document: doc(el("a", 9, 1, { x: 20 })) });
+  await engine.flush({ reason: "online" });
+  online = true;
+  await engine.flush({ reason: "again", force: true });
+  assert.deepEqual(created.map((file) => [file.name, file.document.elements[0].x]), [["Plan (conflicted copy) 2", 30]]);
+  assert.equal((await outbox.list({ scope: SCOPE })).length, 0);
 });
 
 test("a conflict whose server copy equals ours is our own earlier request: acknowledged, not merged", async () => {

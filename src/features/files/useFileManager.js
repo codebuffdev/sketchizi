@@ -13,11 +13,12 @@ import { logger } from "../../logging/logger";
 import {
   chooseFallbackSaveName, downloadDrawing, ensureExtension, getFileSystemSupport,
   listDrawingFiles, normalizeFsError, parseDrawing, pickDirectoryToOpen, pickDirectoryViaInput,
-  pickDrawingToOpen, pickDrawingToSave, pickDrawingViaInput, readDrawingFromHandle,
+  pickDrawingToOpen, pickDrawingToSave, pickDrawingViaInput, readDrawingFromHandle, readFileStamp,
   serializeDrawing, writeDrawingToHandle, ensureHandlePermission, getDrawingFormat,
 } from "../../fileSystem";
 import { resolveCloudTabMode, tabPatchForMode, withTabModeExtension } from "../workspace/cloudTabMode.js";
 import { contentOf, isContentTab } from "../workspace/tabContent.js";
+import { askOverwriteChangedFile } from "./browserFileMatch.js";
 import { flushOpenEditors } from "../../hooks/useFlushOnLeave.js";
 
 function getLiveSceneSignature(elements, ownContent = "") {
@@ -123,7 +124,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       if (file?.id) localStorage.setItem("sketchizi-current-file-id", file.id);
       else localStorage.removeItem("sketchizi-current-file-id");
       if (file) {
-        localStorage.setItem("sketchizi-current-file-meta", JSON.stringify({ name: file.name || "Untitled drawing", handleBacked: Boolean(file.handle), fallback: Boolean(file.fallback) }));
+        localStorage.setItem("sketchizi-current-file-meta", JSON.stringify({ name: file.name || "Untitled drawing", handleBacked: Boolean(file.handle), fallback: Boolean(file.fallback), stamp: file.stamp }));
         if (typeof currentFileSceneSignatureRef.current === "string") {
           localStorage.setItem("sketchizi-current-file-scene-signature", currentFileSceneSignatureRef.current);
         }
@@ -144,14 +145,14 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     return null;
   };
 
-  const registerFile = async (handle, name, baselineSignature = undefined, lastOpenedAt = undefined) => {
+  const registerFile = async (handle, name, baselineSignature = undefined, lastOpenedAt = undefined, stamp = undefined) => {
     const id = (await findRecentIdForHandle(handle))
       || `file-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const handleStored = await saveFileHandle(id, handle);
     // A FileSystemFileHandle's name is the authoritative filename returned by
     // the picker. The suggestedName is only a default shown before selection.
     const actualName = handle?.name || name || "Untitled drawing";
-    const file = { id, name: actualName, handle };
+    const file = { id, name: actualName, handle, stamp: stamp ?? await readFileStamp(handle).catch(() => undefined) };
     setCurrentFile(file, baselineSignature);
     // Only list it in Recent files if the handle really was persisted;
     // otherwise the entry could never be reopened.
@@ -218,10 +219,11 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   };
 
   // A file made in another kind of tab opens in a tab of its own, as what it was. So does any file while a tab without a
-  // drawing is open: it would land behind the page, where nobody sees it. Otherwise it replaces the drawing, after asking.
+  // drawing is open: it would land behind the page, where nobody sees it. And so does any file while a cloud file is open:
+  // that tab saves itself, so the file would overwrite it on the server. Otherwise it replaces the drawing, after asking.
   const placeFile = async (name, text, newTab = false) => {
     const drawing = parseDrawing(text), mode = resolveCloudTabMode(drawing), tabs = recentFileTabsRef?.current;
-    if (tabs?.create && (newTab || mode || isContentTab(activeTab()))) return tabs.create(name, tabPatchForMode(mode, drawing));
+    if (tabs?.create && (newTab || mode || isContentTab(activeTab()) || tabs.holdsCloudFile?.())) return tabs.create(name, tabPatchForMode(mode, drawing));
     return confirmCanvasReplacement(`open “${name}”`);
   };
 
@@ -317,9 +319,9 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   const pickDrawingFromDisk = async () => {
     try {
       const handle = getFileSystemSupport().open ? await pickDrawingToOpen() : null;
-      const { name, text } = handle ? await readDrawingFromHandle(handle) : await pickDrawingViaInput();
+      const { name, text, stamp } = handle ? await readDrawingFromHandle(handle) : await pickDrawingViaInput();
       parseDrawing(text); // validates
-      return { handle, name, text };
+      return { handle, name, text, stamp };
     } catch (error) {
       handleFileError(error, "Unable to open drawing");
       return null;
@@ -332,12 +334,12 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     if (!apiRef.current) return false;
     const file = picked || await pickDrawingFromDisk();
     if (!file) return false;
-    const { handle, name, text } = file;
+    const { handle, name, text, stamp } = file;
     try {
       if (!(await placeFile(name, text, newTab))) return false;
       if (handle) {
         const loadedSignature = loadDrawingIntoCanvas(text);
-        await registerFile(handle, name, loadedSignature, Date.now());
+        await registerFile(handle, name, loadedSignature, Date.now(), stamp);
         logger.info("Document opened", { category: "file", fileName: name, source: "browser-file-input" });
         showToast(`Opened ${name}`);
       } else {
@@ -389,10 +391,10 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       }
       const fileHandle = fileEntry?.handle || fileEntry;
       if (!(await ensureHandlePermission(fileHandle, "read"))) { showToast("File permission was denied", "error"); return; }
-      const { name, text } = await readDrawingFromHandle(fileHandle);
+      const { name, text, stamp } = await readDrawingFromHandle(fileHandle);
       if (!(await placeFile(name, text))) return;
       const loadedSignature = loadDrawingIntoCanvas(text);
-      await registerFile(fileHandle, name, loadedSignature, Date.now());
+      await registerFile(fileHandle, name, loadedSignature, Date.now(), stamp);
       logger.info("Document opened", { category: "file", fileName: name, source: "folder-handle" });
       showToast(`Opened ${name}`);
     } catch (error) { handleFileError(error, "Unable to open drawing"); }
@@ -507,8 +509,15 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   };
 
   // SAVE CURRENT DRAWING: overwrite the associated file, or behave like Save to...
-  const saveCurrentDrawing = async () => {
+  /** The open file, with its handle. A tab that was restored has lost it (tabs are kept as JSON), so it comes from its own store. */
+  const currentFileWithHandle = async () => {
     const file = currentFileRef.current;
+    if (file?.handle && !file.handle.getFile) file.handle = await loadFileHandle(file.id);
+    return file;
+  };
+
+  const saveCurrentDrawing = async () => {
+    const file = await currentFileWithHandle();
     if (!file?.handle) {
       // Never saved (or no handle in this browser): Save to... flow.
       return saveDrawingAs();
@@ -521,14 +530,19 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         showToast("File permission was denied", "error");
         return;
       }
+      // Another program, a synced folder or another tab may have written to it meanwhile.
+      if (file.stamp && file.stamp !== await readFileStamp(file.handle)) {
+        const answer = await askOverwriteChangedFile(file.name);
+        if (answer === "both") return await saveDrawingAs();
+        if (answer !== "replace") return;
+      }
+      if (currentFileRef.current !== file) return; // another tab came to the front meanwhile: its drawing is not this file's
       const saveSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
       await writeDrawingToHandle(file.handle, currentSceneText(file.name));
+      const stamp = await readFileStamp(file.handle).catch(() => undefined);
       const actualName = file.handle?.name || file.name || "Untitled drawing";
-      currentFileSceneSignatureRef.current = saveSignature;
-      try { localStorage.setItem("sketchizi-current-file-scene-signature", saveSignature); } catch {}
-      const currentSignature = signatureOf(apiRef.current?.getSceneElementsIncludingDeleted?.() || apiRef.current?.getSceneElements?.() || []);
-      updateDocumentDirty(currentSignature !== saveSignature);
-      if (file.name !== actualName) setCurrentFile({ ...file, name: actualName }, saveSignature);
+      file.stamp = stamp;
+      if (currentFileRef.current === file) setCurrentFile({ ...file, name: actualName }, saveSignature);
       rememberRecentFile({ id: file.id, name: actualName, handle: file.handle, savedAt: Date.now(), kind: "file" });
       if (currentFolderRef.current?.handle) refreshCurrentFolderFiles().catch(() => {});
       logger.info("Document saved", { category: "file", fileName: actualName, operation: "save" });
@@ -553,7 +567,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     if (name.length > 120) throw new Error("Canvas names must be 120 characters or fewer.");
     if (/[\\/]/.test(name)) throw new Error("Canvas names cannot contain path separators.");
 
-    const file = currentFileRef.current;
+    const file = await currentFileWithHandle();
     const api = apiRef.current;
     const baseline = currentFileSceneSignatureRef.current
       || signatureOf(api?.getSceneElementsIncludingDeleted?.() || api?.getSceneElements?.() || []);
@@ -570,7 +584,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         const targetName = /\.[^./\\]+$/.test(name) ? name : `${name}${existingExtension}`;
         await file.handle.move(targetName);
         const actualName = file.handle.name || targetName;
-        const renamedFile = { ...file, name: actualName, handle: file.handle };
+        const renamedFile = { ...file, name: actualName, handle: file.handle, stamp: await readFileStamp(file.handle).catch(() => undefined) };
         setCurrentFile(renamedFile, baseline);
         await saveFileHandle(file.id, file.handle);
         rememberRecentFile({
@@ -639,11 +653,11 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
           showToast("File permission was denied. Select this recent file again to retry access.", "error");
           return;
         }
-        const { name, text } = await readDrawingFromHandle(handle);
+        const { name, text, stamp } = await readDrawingFromHandle(handle);
         if (!(await placeInCanvas(name, text))) return;
         const loadedSignature = loadDrawingIntoCanvas(text);
         const actualName = handle?.name || name;
-        setCurrentFile({ id, name: actualName, handle, recentId: id }, loadedSignature);
+        setCurrentFile({ id, name: actualName, handle, recentId: id, stamp }, loadedSignature);
         rememberRecentFile({ id, name: actualName, handle, savedAt: Date.now(), lastOpenedAt: Date.now(), availability: "available", kind: "file" });
         logger.info("Recent document opened", { category: "file", fileName: name, source: "recent-file" });
         showToast(`Opened ${name}`);
@@ -721,7 +735,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       loadFileHandle(fileId).then((handle) => {
         if (cancelled || currentFileRef.current) return;
         if (handle) {
-          currentFileRef.current = { id: fileId, name: handle.name || savedFileMeta?.name || "Untitled drawing", handle };
+          currentFileRef.current = { id: fileId, name: handle.name || savedFileMeta?.name || "Untitled drawing", handle, stamp: savedFileMeta?.stamp };
         } else if (savedFileMeta?.name) {
           currentFileRef.current = { id: null, name: savedFileMeta.name, handle: null, fallback: Boolean(savedFileMeta.fallback) };
           try {
@@ -762,7 +776,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   // they use the file-handle based implementation above.
 
   // Keep stable entry points for the DOM-injected menu and global listeners.
-  fileActionsRef.current = { openDrawingFromDisk, pickDrawingFromDisk, openFolderFromDisk, openRecentFolder, openDrawingFromCurrentFolder, renameCurrentDocument, loadDrawingFromText: (text, name) => { const signature = loadDrawingIntoCanvas(text); setCurrentFile({ id: `github-${Date.now()}`, name, handle: null, fallback: true }, signature); return signature; }, saveDrawingAs, saveCurrentDrawing, createNewFile, closeCurrentFolder, openRecentFile, removeRecentFile: forgetRecentFile, updateRecentFileStatus, clearRecentFiles, removeRecentFolder: forgetRecentFolder, clearRecentFolders, updateRecentFolderStatus, markRecentFolderOpened, refreshCurrentFolderFiles, getCurrentFolder: () => currentFolderRef.current, clearFileAssociation: () => setCurrentFile(null), startCollaboration };
+  fileActionsRef.current = { opensInNewTab: () => Boolean(recentFileTabsRef?.current?.holdsCloudFile?.()), openDrawingFromDisk, pickDrawingFromDisk, openFolderFromDisk, openRecentFolder, openDrawingFromCurrentFolder, renameCurrentDocument, loadDrawingFromText: (text, name) => { const signature = loadDrawingIntoCanvas(text); setCurrentFile({ id: `github-${Date.now()}`, name, handle: null, fallback: true }, signature); return signature; }, saveDrawingAs, saveCurrentDrawing, createNewFile, closeCurrentFolder, openRecentFile, removeRecentFile: forgetRecentFile, updateRecentFileStatus, clearRecentFiles, removeRecentFolder: forgetRecentFolder, clearRecentFolders, updateRecentFolderStatus, markRecentFolderOpened, refreshCurrentFolderFiles, getCurrentFolder: () => currentFolderRef.current, clearFileAssociation: () => setCurrentFile(null), startCollaboration };
   return {
     recentFiles, setRecentFiles, recentFolders, setRecentFolders,
     currentFolder, currentFolderRef, currentFolderFiles, setCurrentFolder, setCurrentFolderFiles, refreshCurrentFolderFiles,

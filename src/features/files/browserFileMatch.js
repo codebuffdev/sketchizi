@@ -31,3 +31,7 @@ let host = null;
 export const registerFileQuestion = (show) => { host = show; return () => { if (host === show) host = null; }; };
 /** "replace", "both", or "" when the person changed their mind. */
 export const askReplaceFile = (name) => (host ? host(name) : Promise.resolve("both"));
+/** The same question for a file on this computer that something else wrote to since it was opened. */
+export const askOverwriteChangedFile = (name) => (host ? host(name, {
+  text: "It was changed outside Sketchizi since you opened it. Replacing it loses those changes.", replace: "Replace it", both: "Save as another file",
+}) : Promise.resolve("both"));

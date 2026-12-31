@@ -338,7 +338,10 @@ export function useWorkspaceTabs({
     setCloudDetached(cloudDetachedRef.current);
     cloudSceneReadyRef.current = Boolean(snapshot.cloudSession?.active);
     cloudSessionRef.current = snapshot.cloudSession || { active: false, diagramId: "", projectId: "", revision: null, name: "" };
-    setCloudSaveState(snapshot.cloudSaveState || { state: "inactive", error: "" });
+    // A tab whose file is still on its way says so, whatever it was kept with; one whose load has ended does not.
+    const loading = Boolean(cloudRestoringTabIdRef.current) && cloudRestoringTabIdRef.current === tab.id;
+    setCloudSaveState(loading ? { state: "loading", error: "" }
+      : snapshot.cloudSaveState && snapshot.cloudSaveState.state !== "loading" ? snapshot.cloudSaveState : { state: "inactive", error: "" });
     setCloudDocumentName(snapshot.cloudDocumentName || snapshot.cloudSession?.name || "Cloud diagram");
     const hydrated = hydrateFilesSync(api, elements, snapshot.files || {});
     api.updateScene({
@@ -598,6 +601,9 @@ export function useWorkspaceTabs({
         return true;
       },
       active: () => canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null,
+      // Also while it is still loading.
+      holdsCloudFile: () => Boolean(cloudSessionRef.current.active && !cloudDetachedRef.current)
+        || Boolean(cloudRestoringTabIdRef.current && cloudRestoringTabIdRef.current === activeCanvasIdRef.current),
       create: (name, { type = "canvas", mode: _mode, ...extra } = {}) => {
         if (!apiRef.current) return false;
         const label = String(name || "").replace(/\.(excalidraw|sketchizi)(\.json)?$|\.json$/i, "").trim();

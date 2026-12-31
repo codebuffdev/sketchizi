@@ -23,7 +23,7 @@ function hash(value) {
 const stable = (value) => (Array.isArray(value) ? `[${value.map(stable).join()}]`
   : value && typeof value === "object" ? `{${Object.keys(value).filter((key) => value[key] !== undefined).sort().map((key) => `${JSON.stringify(key)}:${stable(value[key])}`).join()}}`
     : JSON.stringify(value) ?? "null");
-const sign = (value) => hash(stable(value));
+export const sign = (value) => hash(stable(value));
 const isItems = (value) => Array.isArray(value) && value.every((item) => item && typeof item === "object" && typeof item.id === "string");
 const fieldsOf = (item) => Object.keys(item).filter((key) => key !== "id" && item[key] !== undefined).sort();
 const signItem = (item) => fieldsOf(item).map((key) => `${key}=${sign(item[key])}`).join("|");
@@ -113,7 +113,7 @@ function mergeItem(local, remote, baseSignature) {
   return { item, contested, fromRemote };
 }
 
-function mergeItems(name, local, remote, base, stats, contestedIds) {
+function mergeItems(name, local, remote, base, stats, contestedIds, lost) {
   const mine = new Map(local.map((item) => [item.id, item])), theirs = new Map(remote.map((item) => [item.id, item])), out = [];
   for (const id of new Set([...mine.keys(), ...theirs.keys()])) {
     const l = mine.get(id), r = theirs.get(id), was = base?.[`~${name}:${id}`];
@@ -121,7 +121,7 @@ function mergeItems(name, local, remote, base, stats, contestedIds) {
       const { item, contested, fromRemote } = mergeItem(l, r, was);
       out.push(item);
       if (fromRemote) stats.remoteEdited += 1;
-      if (contested) { stats.contested += 1; contestedIds.push(id); }
+      if (contested) { stats.contested += 1; contestedIds.push(id); lost.push(id); }
     } else if (was === undefined) { stats[l ? "localAdded" : "remoteAdded"] += 1; out.push(l || r); }
     else if (signItem(l || r) === was) stats[l ? "remoteDeleted" : "localDeleted"] += 1;
     else { stats.contested += 1; contestedIds.push(id); out.push(l || r); } // an edit beats a deletion
@@ -147,9 +147,9 @@ function dropLoose(content) {
 
 /**
  * Merges the content of two versions of one document. Null when one of them has none, or it is another kind of tab.
- * Returns the merged `extensions` entry; `stats` and `contestedIds` are added to.
+ * Returns the merged `extensions` entry; `stats`, `contestedIds` and `lost` (what the other side wrote and this side won) are added to.
  */
-export function mergeOwnContent({ local, remote, baseSigs, stats, contestedIds }) {
+export function mergeOwnContent({ local, remote, baseSigs, stats, contestedIds, lost = [] }) {
   const mine = ownContent(local), theirs = ownContent(remote);
   if (!mine || !theirs || mine.mode !== theirs.mode) return null;
   const base = baseSigs && Object.keys(baseSigs).some((key) => key.startsWith("~")) ? baseSigs : null;
@@ -160,8 +160,8 @@ export function mergeOwnContent({ local, remote, baseSigs, stats, contestedIds }
     if (mine.mode === MARKDOWN_TAB_MODE && key === "text") {
       const { text, contested } = mergeText(String(l ?? ""), String(r ?? ""), was, stats);
       content.text = text;
-      if (contested) { stats.contested += 1; contestedIds.push("text"); }
-    } else if ((isItems(l) || l === undefined) && (isItems(r) || r === undefined)) content[key] = mergeItems(key, l || [], r || [], base, stats, contestedIds);
+      if (contested) { stats.contested += 1; contestedIds.push("text"); lost.push("text"); }
+    } else if ((isItems(l) || l === undefined) && (isItems(r) || r === undefined)) content[key] = mergeItems(key, l || [], r || [], base, stats, contestedIds, lost);
     else if (sign(l) !== sign(r) && was !== undefined && sign(l) === was) { stats.remoteEdited += 1; content[key] = r; }
   }
   return { ...remote[CLOUD_TAB_MODE_KEY], ...local[CLOUD_TAB_MODE_KEY], [FIELD[mine.mode]]: dropLoose(content) };

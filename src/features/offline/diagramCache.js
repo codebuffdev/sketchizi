@@ -144,9 +144,9 @@ async function applyPending({ response, pending, id, fromCache, outbox, baseTrac
   // The server moved while edits were waiting: merge now, and queue the merged result on top of the new revision.
   const merged = merge({ local: pending.document, remote: remote.document, baseSigs: pending.baseSigs });
   await outbox.rebase(pending.key, { baseRevision: remoteRevision, baseSigs: documentSignatures(remote.document), document: merged.document, expectSeq: pending.seq });
-  if (merged.contestedIds.length && pending.projectId) {
-    // Both sides edited the same elements: keep the losing version as a separate diagram instead of dropping it.
-    await outbox.recordCreate({ scope: pending.scope, clientId: newClientId(), projectId: pending.projectId, name: `${pending.name || remote.name} (conflicted copy)`, format: pending.format, document: pending.document, reason: "conflict-copy" });
+  if (merged.losing && pending.projectId) {
+    // Both sides edited the same elements: keep the version that was not chosen as a separate diagram instead of dropping it.
+    await outbox.recordCreate({ scope: pending.scope, clientId: newClientId(), projectId: pending.projectId, name: `${pending.name || remote.name} (conflicted copy)`, format: pending.format, document: merged.losing, reason: "conflict-copy" });
   }
   baseTracker.note(id, remoteRevision, remote.document);
   return { ...base, document: merged.document, revision: remoteRevision, offline: { ...mark, merged: true, mergeStats: merged.stats } };

@@ -98,7 +98,25 @@ test("fractional indices decide the stacking order when every element has one", 
 test("sameScene ignores order and describeMerge is readable", () => {
   assert.equal(sameScene([el("a", 1), el("b", 2)], [el("b", 2), el("a", 1)]), true);
   assert.equal(sameScene([el("a", 1)], [el("a", 2)]), false);
-  const text = describeMerge({ remoteAdded: 2, remoteEdited: 1, remoteDeleted: 0, contested: 1 });
+  const text = describeMerge({ remoteAdded: 2, remoteEdited: 1, remoteDeleted: 0, contested: 1, lost: 1 });
   assert.match(text, /2 added, 1 edited/);
-  assert.match(text, /edited in both places/);
+  assert.match(text, /edited in both places; the other version is kept in a conflicted copy/);
+  assert.doesNotMatch(describeMerge({ remoteAdded: 0, remoteEdited: 1, remoteDeleted: 0, contested: 1, lost: 0 }), /copy/, "nothing was lost");
+});
+
+test("`losing` holds the versions that were not chosen, whichever side they come from", () => {
+  const at = (id, version, x) => el(id, version, 1, { x }), baseSigs = elementSignatures([at("a", 1, 0), at("b", 1, 0), at("c", 1, 0)]);
+  const { document, losing, stats } = mergeScenes({
+    local: { elements: [at("a", 5, 10), at("b", 2, 10), at("c", 1, 0), at("mine", 1, 0)] },
+    remote: { elements: [at("a", 2, 99), at("b", 5, 99), at("c", 2, 7)] }, baseSigs,
+  });
+  const places = (doc) => Object.fromEntries(doc.elements.map((element) => [element.id, element.x]));
+  assert.deepEqual(places(document), { a: 10, b: 99, c: 7, mine: 0 });
+  assert.deepEqual(places(losing), { a: 99, b: 10, c: 7, mine: 0 });
+  assert.equal(stats.lost, 2);
+});
+
+test("a new version number alone, and an edit kept over a deletion, lose nothing: no copy", () => {
+  const baseSigs = elementSignatures([el("a", 1), el("b", 1)]);
+  assert.equal(mergeScenes({ local: { elements: [el("a", 3), el("b", 2)] }, remote: { elements: [el("a", 2)] }, baseSigs }).losing, null);
 });

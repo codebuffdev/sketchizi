@@ -89,7 +89,6 @@ export function createSyncEngine({
     let doc = entry.document;
     let baseSigs = entry.baseSigs;
     let mergedStats = null;
-    const contested = [];
     for (let round = 0; round <= MAX_MERGE_ROUNDS; round += 1) {
       try {
         const result = await api.saveDiagram(entry.diagramId, revision, doc);
@@ -98,7 +97,6 @@ export function createSyncEngine({
         await outbox.ack(entry.key, entry.seq, { revision: newRevision, baseSigs: sigs });
         baseTracker?.note(entry.diagramId, newRevision, doc);
         emit({ type: "synced", diagramId: entry.diagramId, revision: newRevision, document: mergedStats ? doc : null, merged: Boolean(mergedStats), mergeStats: mergedStats, message: mergedStats ? describeMerge(mergedStats) : "" });
-        if (contested.length) await queueConflictCopy(entry);
         return { outcome: "done" };
       } catch (error) {
         if (!isConflict(error) || round === MAX_MERGE_ROUNDS) throw error;
@@ -112,7 +110,6 @@ export function createSyncEngine({
           return { outcome: "done" };
         }
         const result = merge({ local: doc, remote: remote.document, baseSigs });
-        contested.push(...result.contestedIds);
         mergedStats = result.stats;
         doc = result.document;
         revision = remoteRevision;
@@ -121,27 +118,35 @@ export function createSyncEngine({
         const rebased = await outbox.rebase(entry.key, { baseRevision: revision, baseSigs, document: doc, expectSeq: entry.seq });
         if (!rebased) return { outcome: "skipped", reason: "changed while syncing" }; // a newer edit landed; the next round handles it
         entry = { ...entry, seq: rebased.seq };
+        // Now, not after the save: the waiting edit is already the merged one, so a later try would find nothing to keep.
+        if (result.losing) await queueConflictCopy(entry, result.losing);
       }
     }
     return { outcome: "failed", reason: "The diagram kept changing while syncing." };
   }
 
-  /** A contested element means both sides edited it; the loser is preserved as a separate diagram instead of vanishing. */
-  async function queueConflictCopy(entry) {
-    const original = entry.localBeforeMerge;
-    if (!original || !entry.projectId) return;
+  /** Both sides edited the same thing: the version that was not chosen is kept as a separate diagram instead of vanishing. */
+  async function queueConflictCopy(entry, losing) {
+    if (!entry.projectId) return;
     await outbox.recordCreate({
       scope: entry.scope, clientId: makeId(), projectId: entry.projectId,
-      name: `${entry.name || "Diagram"} (conflicted copy)`, format: entry.format, document: original, reason: "conflict-copy",
+      name: `${entry.name || "Diagram"} (conflicted copy)`, format: entry.format, document: losing, reason: "conflict-copy",
     });
   }
 
   async function sendCreate(entry) {
-    const result = await api.createDiagram({
-      projectId: entry.projectId, name: entry.name, format: entry.format, document: entry.document, clientId: entry.clientId,
-    });
+    let result = null, name = entry.name;
+    for (let number = 2; !result; number += 1) {
+      try {
+        result = await api.createDiagram({ projectId: entry.projectId, name, format: entry.format, document: entry.document, clientId: entry.clientId }) || {};
+      } catch (error) {
+        // An earlier conflicted copy has the name: this one holds other work, so it gets a number.
+        if (error?.code !== "duplicate_diagram_name" || entry.reason !== "conflict-copy" || number > 20) throw error;
+        name = `${entry.name} ${number}`;
+      }
+    }
     await outbox.ack(entry.key, entry.seq);
-    emit({ type: "created", clientId: entry.clientId, diagramId: result?.diagram?.id || result?.id || "", name: entry.name, reason: entry.reason });
+    emit({ type: "created", clientId: entry.clientId, diagramId: result?.diagram?.id || result?.id || "", name, reason: entry.reason });
     return { outcome: "done" };
   }
 
@@ -171,8 +176,7 @@ export function createSyncEngine({
     if (entry.nextAttemptAt > now() && !force) return { outcome: "skipped", reason: "backoff" };
     try {
       if (entry.kind === "save") {
-        // Remember the pre-merge scene so a contested merge can keep the losing side as a copy.
-        return await sendSave({ ...entry, localBeforeMerge: entry.document });
+        return await sendSave(entry);
       }
       if (entry.kind === "create") return await sendCreate(entry);
       if (entry.kind === "meta") return await sendMeta(entry);

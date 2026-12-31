@@ -210,9 +210,19 @@ export async function ensureHandlePermission(handle, mode = "readwrite") {
 export async function readDrawingFromHandle(handle) {
   try {
     const file = await handle.getFile();
-    return { name: file.name, text: await file.text() };
+    return { name: file.name, text: await file.text(), stamp: stampOf(file) };
   } catch (error) {
     throw normalizeFsError(error, "Unable to open drawing");
+  }
+}
+
+const stampOf = (file) => `${file.lastModified}:${file.size}`;
+/** What the file on disk is now, to notice later that something else wrote to it. */
+export async function readFileStamp(handle) {
+  try {
+    return stampOf(await handle.getFile());
+  } catch (error) {
+    throw normalizeFsError(error, "Unable to read the file");
   }
 }
 
