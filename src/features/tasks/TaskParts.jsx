@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Check, ChevronDown, CircleDot, Flame, Infinity as InfinityIcon, Lock } from "./icons.jsx";
-import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, PRIORITIES, clampPomodoroMinutes, formatDay } from "./taskModel.js";
+import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, PRIORITIES, clampPomodoroMinutes, formatDay, tagKey } from "./taskModel.js";
+import { useTags } from "./useTaskStore.js";
 
 /** Lets portaled overlays pick up the light/dark theme of the Task Manager that opened them. */
 export const TaskThemeContext = createContext(false);
@@ -14,6 +15,16 @@ export function PortalLayer({ children }) {
   const dark = useContext(TaskThemeContext);
   if (typeof document === "undefined") return null;
   return createPortal(<div className={`tm-theme tm-portal${dark ? " is-dark" : ""}`}>{children}</div>, document.body);
+}
+
+/** "#work" with the colour of its group. With `onPick` it is a button that shows only that group. */
+export function Tag({ tag, onPick }) {
+  const tags = useTags();
+  if (!tag) return null;
+  const key = tagKey(tag), entry = tags.find((item) => item.key === key);
+  const look = <><i className={`tm-tag-dot is-c${entry?.color ?? 0}`} aria-hidden="true" />#{entry?.tag ?? tag}</>;
+  if (!onPick) return <span className="tm-tag">{look}</span>;
+  return <button type="button" className="tm-tag" title={`Show only #${entry?.tag ?? tag}`} onClick={(event) => { event.stopPropagation(); onPick(key); }}>{look}</button>;
 }
 
 /** One distinct colour AND symbol per level, so priority never relies on colour alone. */

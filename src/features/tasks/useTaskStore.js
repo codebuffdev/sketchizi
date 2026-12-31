@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { NO_BLOCKERS } from "./taskModel.js";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { focusTotals } from "./focusLog.js";
+import { NO_BLOCKERS, tagsOf } from "./taskModel.js";
 import { selectBlockerMap, taskStore } from "./taskStore.js";
 
 /** Select a stable slice (primitive, or an array/object kept by reference in the store). */
@@ -13,6 +14,19 @@ export const taskActions = taskStore.actions;
 export const useBlockerMap = () => useTaskStore(selectBlockerMap);
 /** Upstream tasks still gating `taskId`; a stable empty array when it is free to start. */
 export const useBlockers = (taskId) => useTaskStore((s) => selectBlockerMap(s).get(taskId) || NO_BLOCKERS);
+
+let tagCache = { tasks: null, tags: [] };
+/** The tags in use (see tagsOf). The same array until the tasks change. */
+export const useTags = () => useTaskStore(({ tasks }) => {
+  if (tagCache.tasks !== tasks) tagCache = { tasks, tags: tagsOf(tasks) };
+  return tagCache.tags;
+});
+
+/** Minutes of focus: `{ today, week, all }`. */
+export function useFocusTotals(now) {
+  const tasks = useTaskStore((s) => s.tasks), past = useTaskStore((s) => s.past), meta = useTaskStore((s) => s.meta);
+  return useMemo(() => focusTotals({ tasks, past, meta }, now), [tasks, past, meta, now]);
+}
 
 /** Re-renders on an interval while `enabled`; idle consumers cost nothing. */
 export function useNow(enabled = true, intervalMs = 250) {

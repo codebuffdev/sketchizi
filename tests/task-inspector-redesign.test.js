@@ -46,14 +46,14 @@ test("nextWeekDate is seven calendar days out", () => {
   assert.notEqual(nextWeekDate(base), localDateString(base));
 });
 
-test("Inspector contract: borderless title, 3-col strip, no native selects, no number box, jump chip, link menu", () => {
+test("Inspector contract: borderless title, 2-by-2 strip, no native selects, no number box, jump chip, link menu", () => {
   const drawer = src("TaskDrawer.jsx");
   const css = src("tasks.css");
   assert.doesNotMatch(drawer, /<select/, "no native OS select");
   assert.doesNotMatch(drawer, /PomodoroDurationPicker|tm-stats|<dl/, "no custom-minutes box or 3-stat grid");
   assert.match(drawer, /tm-title-input/);
   assert.match(css, /\.tm-title-input\s*\{[^}]*border:\s*0[^}]*background:\s*transparent/);
-  assert.match(css, /\.tm-props\s*\{[^}]*repeat\(3,/);
+  assert.match(css, /\.tm-props\s*\{[^}]*repeat\(2,/);
   assert.equal((drawer.match(/<PropPopover/g) || []).length, 3, "Status, Priority, Due");
   assert.match(drawer, /onOpenTask\?\.\(b\.id\)/, "blocker chip jumps to the blocker");
   assert.match(drawer, /eligibleBlockers\(/);

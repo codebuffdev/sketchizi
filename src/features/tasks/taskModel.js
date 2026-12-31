@@ -340,6 +340,35 @@ export function matchesSmartView(task, view, now = Date.now()) {
 }
 export const filterTasks = (tasks, view, now) => tasks.filter((t) => matchesSmartView(t, view, now));
 
+// --------------------------------------------------------------------- tags
+
+/** One word without "#": "#Side project" is "Side-project". */
+export const cleanTag = (text) => str(text, 200).trim().replace(/^#+\s*/, "").replace(/\s+/g, "-").slice(0, 40);
+/** "Work" and "work" are one group. */
+export const tagKey = (tag) => String(tag || "").toLowerCase();
+export const TAG_COLORS = 8;
+
+/**
+ * The tags in use, in the order they were first given: `[{ key, tag, color, open }]`. `color` is a number below
+ * TAG_COLORS that follows from the name, or the next free one when an earlier tag has it. `open` counts unfinished tasks.
+ */
+export function tagsOf(tasks) {
+  const tags = new Map(), taken = new Set();
+  for (const { tag, status } of tasks) {
+    if (!tag) continue;
+    const key = tagKey(tag);
+    let entry = tags.get(key);
+    if (!entry) {
+      let color = [...key].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) % 9973, 7) % TAG_COLORS;
+      if (taken.size < TAG_COLORS) while (taken.has(color)) color = (color + 1) % TAG_COLORS;
+      taken.add(color);
+      tags.set(key, entry = { key, tag, color, open: 0 });
+    }
+    if (status !== "DONE") entry.open += 1;
+  }
+  return [...tags.values()];
+}
+
 export function summarize(tasks) {
   const total = tasks.length;
   const done = tasks.filter((t) => t.status === "DONE").length;

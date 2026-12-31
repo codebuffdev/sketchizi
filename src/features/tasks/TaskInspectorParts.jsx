@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "./icons.jsx";
-import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, clampPomodoroMinutes } from "./taskModel.js";
-import { taskActions } from "./useTaskStore.js";
+import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, clampPomodoroMinutes, cleanTag, tagKey } from "./taskModel.js";
+import { Tag } from "./TaskParts.jsx";
+import { taskActions, useTags } from "./useTaskStore.js";
 
 /** Closes `open` popovers on an outside press. Capture phase so it also beats stopPropagation in the host. */
 function useAway(ref, open, close) {
@@ -61,6 +62,61 @@ export function PropPopover({ caption, value, options, onPick, trigger, align = 
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** The group of a task: one that is in use, or a new one typed in the field. Same look and keys as the other rows. */
+export function TagPicker({ tag, onPick }) {
+  const tags = useTags();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [active, setActive] = useState(0);
+  const root = useRef(null), trigger = useRef(null);
+  const uid = useId();
+  const close = () => setOpen(false);
+  useAway(root, open, close);
+
+  const typed = cleanTag(draft), key = tagKey(typed);
+  const options = [
+    ...tags.filter((item) => item.key.includes(key)).sort((a, b) => Number(b.key.startsWith(key)) - Number(a.key.startsWith(key))).map((item) => ({ id: item.key, value: item.tag, node: <Tag tag={item.tag} /> })),
+    ...(typed && !tags.some((item) => item.key === key) ? [{ id: "+", value: typed, node: <><Plus size={13} />New tag #{typed}</> }] : []),
+    ...(tag && !typed ? [{ id: "-", value: "", node: "No tag" }] : []),
+  ];
+  const at = Math.min(active, options.length - 1);
+  const start = () => { setDraft(""); setActive(Math.max(0, tags.findIndex((item) => item.key === tagKey(tag)))); setOpen((o) => !o); };
+  const done = () => { setOpen(false); trigger.current?.focus(); };
+  const pick = (option) => { if (option) onPick(option.value); done(); };
+  const onKeyDown = (event) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); done(); }
+    else if (event.key === "ArrowDown") { event.preventDefault(); setActive(Math.min(options.length - 1, at + 1)); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActive(Math.max(0, at - 1)); }
+    else if (event.key === "Enter") { event.preventDefault(); pick(options[at]); }
+    else if (event.key === "Tab") setOpen(false);
+  };
+  return (
+    <div className="tm-prop" ref={root}>
+      <span className="tm-prop-cap">Tag</span>
+      <button ref={trigger} type="button" className="tm-prop-trigger" aria-haspopup="listbox" aria-expanded={open} aria-label={`Tag: ${tag || "none"}. Change`} onClick={start}>
+        <span className="tm-prop-value">{tag ? <Tag tag={tag} /> : <span className="tm-prop-none">No tag</span>}</span>
+        <ChevronDown size={12} strokeWidth={2.4} className="tm-prop-caret" />
+      </button>
+      {open && (
+        <div className="tm-prop-menu tm-tag-menu is-left">
+          <input autoFocus value={draft} maxLength={41} placeholder={tags.length ? "Find or add a tag" : "Name of the tag"} aria-label="Find or add a tag" role="combobox" aria-expanded="true" aria-controls={`${uid}-tags`}
+            aria-activedescendant={options.length ? `${uid}-tag-${at}` : undefined} autoComplete="off" enterKeyHint="done" onChange={(event) => { setDraft(event.target.value); setActive(0); }} onKeyDown={onKeyDown} />
+          <ul role="listbox" id={`${uid}-tags`} aria-label="Tags">
+            {options.map((option, i) => (
+              <li key={option.id} id={`${uid}-tag-${i}`} role="option" aria-selected={option.id === tagKey(tag)} className={i === at ? "is-active" : ""}
+                onMouseEnter={() => setActive(i)} onMouseDown={(event) => event.preventDefault()} onClick={() => pick(option)}>
+                <span className="tm-prop-opt">{option.node}</span>
+                {option.id === tagKey(tag) && <Check size={13} strokeWidth={3} />}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

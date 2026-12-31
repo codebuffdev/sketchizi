@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import TaskDrawer from "../../../features/tasks/TaskDrawer.jsx";
 import { TaskThemeContext } from "../../../features/tasks/TaskParts.jsx";
-import { PRIORITIES, formatDue, localDateString, parseQuickAdd, settleDueDate, shiftDate } from "../../../features/tasks/taskModel.js";
-import { taskActions, useNow, useTaskStore } from "../../../features/tasks/useTaskStore.js";
+import { PRIORITIES, formatDue, localDateString, formatMinutes, parseQuickAdd, settleDueDate, shiftDate } from "../../../features/tasks/taskModel.js";
+import { taskActions, useFocusTotals, useNow, useTaskStore } from "../../../features/tasks/useTaskStore.js";
 import { inDayOrder } from "../../../features/tasks/dayModel.js";
 import { PhoneSegment } from "./phoneParts.jsx";
 
@@ -19,6 +19,7 @@ export function groupTasks(tasks, by, now = Date.now()) {
 export default function PhoneTasks({ isDarkTheme, onOpenPlanner, onOpenTab }) {
   const tasks = useTaskStore((state) => state.tasks), edges = useTaskStore((state) => state.edges);
   const now = useNow(true, 60000);
+  const focus = useFocusTotals(now);
   const [by, setBy] = useState("day");
   const [draft, setDraft] = useState("");
   const [openId, setOpenId] = useState(null);
@@ -46,6 +47,7 @@ export default function PhoneTasks({ isDarkTheme, onOpenPlanner, onOpenTab }) {
   return <>
     <div className="ph-page ph-tasks">
       <h1>{left ? `${left} ${left === 1 ? "thing" : "things"} to do` : tasks.length ? "Everything is done" : "Nothing to do yet"}</h1>
+      {focus.all > 0 && <p className="ph-focus-time">{formatMinutes(focus.today)} of focus today, {formatMinutes(focus.all)} in total</p>}
       {left > 0 && <PhoneSegment label="Group tasks" value={by} options={[["day", "By day"], ["importance", "By importance"]]} onChange={setBy} />}
       {groups.map(([name, list]) => <section key={name} aria-label={name}><h2>{name}</h2><ul>{list.map(row)}</ul></section>)}
       {done.length > 0 && <section aria-label="Done"><h2>Done</h2><ul>{(allDone ? done : done.slice(0, 5)).map(row)}</ul>{done.length > 5 && <button type="button" className="ph-link" onClick={() => setAllDone(!allDone)}>{allDone ? "Show fewer" : `Show all ${done.length}`}</button>}</section>}

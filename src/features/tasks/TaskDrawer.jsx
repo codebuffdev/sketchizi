@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Lock, Plus, RotateCcw, Trash2, X } from "./icons.jsx";
 import { CanvasPill, CheckCircle, PortalLayer, PriorityBadge } from "./TaskParts.jsx";
-import { LinkBlockerMenu, PropPopover, TimerLength } from "./TaskInspectorParts.jsx";
+import { LinkBlockerMenu, PropPopover, TagPicker, TimerLength } from "./TaskInspectorParts.jsx";
 import {
   MAX_TITLE_LENGTH, PRIORITIES, STATUSES, eligibleBlockers, formatBlockerNames, formatDue, formatMinutes, localDateString, nextWeekDate, shortTitle,
 } from "./taskModel.js";
@@ -133,6 +133,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
             <PropPopover caption="Priority" value={task.priority} onPick={(p) => taskActions.setPriority(task.id, p)} align="center"
               options={PRIORITIES.map((p) => ({ key: p.value, label: `${p.label} ${p.name}`, node: <PriorityBadge priority={p.value} plain /> }))}
               trigger={<PriorityBadge priority={task.priority} plain />} />
+            <TagPicker key={task.id} tag={task.tag} onPick={(tag) => taskActions.setTag(task.id, tag)} />
             <PropPopover caption="Day" value={dueKey} onPick={pickDue} align="right"
               options={DUE_OPTIONS} trigger={task.dueDate ? dueWord : <span className="tm-prop-none">Any day</span>} />
           </div>

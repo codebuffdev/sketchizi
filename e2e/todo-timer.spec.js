@@ -50,7 +50,46 @@ test("a Pomodoro, its break and back to work, from the top bar of any tab", asyn
   await pill(page).click();
   await panel(page).getByRole("button", { name: "Stop", exact: true }).click();
   await expect(pill(page)).toHaveCount(0);
-  await expect(page.locator(".tm-title")).toContainText("1 pomodoro, 25m");
+  await expect(page.locator(".tm-focus-time")).toHaveText("1 pomodoro25m today25m this week25m in total");
+  // The time stays when its task is deleted, also after a reload.
+  await page.getByRole("dialog", { name: "Task", exact: true }).getByRole("button", { name: "Delete task" }).click();
+  await page.getByRole("dialog", { name: "Task", exact: true }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(row(page, "Test the form")).toHaveCount(0);
+  await expect(page.locator(".tm-focus-time")).toContainText("25m in total");
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).past.map((item) => item.duration), KEY)).toEqual([25]);
+});
+
+test("a tag is given in the open task, has one colour everywhere, and one click shows only its group", async ({ page }) => {
+  await open(page);
+  const drawer = page.getByRole("dialog", { name: "Task", exact: true }), group = page.getByRole("group", { name: "Tags" });
+  await expect(group).toHaveCount(0);
+  await row(page, "Test the form").click();
+  await drawer.getByRole("button", { name: "Tag: none. Change" }).click();
+  await page.keyboard.type("Side project");
+  await page.keyboard.press("Enter");
+  await expect(drawer.getByRole("button", { name: "Tag: Side-project. Change" })).toBeFocused();
+  await expect(group.getByRole("button")).toHaveText(["#Side-project1"]);
+  await row(page, "Release notes").click();
+  await drawer.getByRole("button", { name: "Tag: none. Change" }).click();
+  await drawer.getByRole("option", { name: "#Side-project" }).click();
+  await drawer.getByRole("button", { name: "Close task" }).click();
+  await page.getByRole("textbox", { name: "New task" }).fill("Water the plants #home");
+  await page.keyboard.press("Enter");
+  await expect(group.getByRole("button")).toHaveText(["#Side-project2", "#home1"]);
+  const colour = (place) => place.locator(".tm-tag-dot").first().evaluate((dot) => getComputedStyle(dot).backgroundColor);
+  expect(await colour(row(page, "Release notes"))).toBe(await colour(group));
+  expect(await colour(row(page, "Water the plants"))).not.toBe(await colour(group));
+
+  await row(page, "Release notes").getByRole("button", { name: "#Side-project" }).click();   // the tag, not the task
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator(".tm-row-title")).toHaveText(["Test the form", "Release notes"]);
+  await page.getByRole("textbox", { name: "New task" }).fill("Fix the logo");
+  await page.keyboard.press("Enter");
+  await expect(row(page, "Fix the logo")).toContainText("#Side-project");
+  await page.getByRole("tab", { name: "Board" }).click();
+  await expect(page.locator(".tm-card")).toHaveCount(3);
+  await group.getByRole("button", { name: "#Side-project" }).click();
+  await expect(page.locator(".tm-card")).toHaveCount(7);
 });
 
 test("the list goes by day, late tasks move to today with Undo, and a typed day is understood", async ({ page }) => {

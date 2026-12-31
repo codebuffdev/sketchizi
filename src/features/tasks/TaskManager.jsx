@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import TaskDrawer from "./TaskDrawer.jsx";
-import { PriorityDropdown, TaskThemeContext } from "./TaskParts.jsx";
+import { PriorityDropdown, Tag, TaskThemeContext } from "./TaskParts.jsx";
 import { CanvasPreviewModal, CommandPalette, MapModal } from "./TaskOverlays.jsx";
 import { BoardView, GraphView, ListView } from "./TaskViews.jsx";
 import { layoutGraph } from "./graphLayout.js";
@@ -8,9 +8,9 @@ import { boardColumns, groupByDay } from "./dayModel.js";
 import {
   CalendarClock, CalendarDays, Cloud, Columns3, Eye, EyeOff, Filter, Flag, List as ListIcon, ListChecks, Clock, MapIcon, Plus, Search, Share2,
 } from "./icons.jsx";
-import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, formatDay, formatMinutes, matchesSmartView, parseQuickAdd, summarize } from "./taskModel.js";
+import { SMART_VIEWS, STATUSES, TIME_SLOTS, filterTasks, formatDay, formatMinutes, matchesSmartView, parseQuickAdd, summarize, tagKey } from "./taskModel.js";
 import { useOneBar } from "../hud/useOneBar.js";
-import { taskActions, useBlockerMap, useNow, useTaskStore } from "./useTaskStore.js";
+import { taskActions, useBlockerMap, useFocusTotals, useNow, useTags, useTaskStore } from "./useTaskStore.js";
 import { workToday } from "./taskTimer.js";
 import { taskCloud } from "./taskCloud.js";
 import { OPEN_TASK_EVENT, consumePendingTask } from "./taskNavigation.js";
@@ -88,6 +88,29 @@ function QuickAdd({ onAdd, hint }) {
   );
 }
 
+/** The groups in use. One click shows only that group, a second click everything again. */
+function TagRow({ tags, active, onPick }) {
+  const shown = tags.filter((item) => item.open || item.key === active);
+  return shown.length > 0 && (
+    <div className="tm-tag-row" role="group" aria-label="Tags">
+      {shown.map((item) => (
+        <button key={item.key} type="button" aria-pressed={item.key === active} onClick={() => onPick(item.key)}><Tag tag={item.tag} /><em>{item.open}</em></button>
+      ))}
+    </div>
+  );
+}
+
+/** The time worked with the timer. */
+function FocusTime({ count, totals: { today, week, all } }) {
+  const parts = [[today, "today"], [week, "this week"], [all, "in total"]].filter(([minutes]) => minutes > 0);
+  return all > 0 && (
+    <p className="tm-focus-time" title="Time worked with the timer. The week starts on Monday">
+      {count > 0 && <span className="is-count">{count} {count === 1 ? "pomodoro" : "pomodoros"}</span>}
+      {parts.map(([minutes, word]) => <span key={word}><b>{formatMinutes(minutes)}</b> {word}</span>)}
+    </p>
+  );
+}
+
 /** 12:30 belongs to the 12:00 block. */
 const sameHour = (time, slot) => Boolean(time) && time.slice(0, 2) === slot.slice(0, 2);
 
@@ -124,6 +147,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   const blockerMap = useBlockerMap();   // one shared "who is blocked" lookup for List, Board and Graph
 
   const [smartView, setSmartView] = useState("all");
+  const [pickedTag, setPickedTag] = useState("");
+  const tags = useTags();
+  const tagFilter = tags.some((item) => item.key === pickedTag) ? pickedTag : "";   // gone with its last task
+  const pickTag = useCallback((key) => setPickedTag((current) => (current === key ? "" : key)), []);
   const [railHover, setRailHover] = useState(false);
   const [railPinned, setRailPinned] = useState(false);
   const [stripOpen, setStripOpen] = useState(false);
@@ -145,7 +172,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   useEffect(() => { taskActions.importLegacyTodos(legacyItems); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const now = useNow(true, 60000);   // a tab left open overnight moves on to the next day
-  const visible = useMemo(() => filterTasks(tasks, smartView, now), [tasks, smartView, now]);
+  const visible = useMemo(() => filterTasks(tasks, smartView, now).filter((task) => !tagFilter || tagKey(task.tag) === tagFilter), [tasks, smartView, tagFilter, now]);
   const { total, done, left, progress } = useMemo(() => summarize(tasks), [tasks]);
   const counts = useMemo(() => Object.fromEntries(SMART_VIEWS.map((v) => [v.id, tasks.filter((t) => t.status !== "DONE" && matchesSmartView(t, v.id, Date.now())).length])), [tasks]);
   const focusTask = tasks.find((t) => t.id === focusId) || null;
@@ -153,7 +180,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
 
   const groups = useMemo(() => groupByDay(visible, now), [visible, now]);
   const leftToday = useMemo(() => groupByDay(tasks, now).filter(({ id }) => id === "late" || id === "today").reduce((sum, group) => sum + group.tasks.length, 0), [tasks, now]);
-  const work = workToday(timer, now);
+  const { count: pomodoros } = workToday(timer, now), focus = useFocusTotals(now);
   const columns = useMemo(() => (view === "board" ? boardColumns(visible, blockerMap, now) : null), [view, visible, blockerMap, now]);
 
   // Keyboard navigation order mirrors what is on screen.
@@ -210,9 +237,10 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
   }, [moveFocus]);
 
   const addTask = (parsed) => {
-    const task = taskActions.addTask(parsed);
+    // Added while one group is on screen: it belongs to that group.
+    const task = taskActions.addTask(tagFilter && !parsed.tag ? { ...parsed, tag: tags.find((item) => item.key === tagFilter).tag } : parsed);
     setFocusId(task.id);
-    if (!matchesSmartView(task, smartView, Date.now())) notice("Added — hidden by the current filter");
+    if (!matchesSmartView(task, smartView, Date.now()) || (tagFilter && tagKey(task.tag) !== tagFilter)) notice("Added — hidden by the current filter");
   };
 
   const jumpToTask = (id) => {
@@ -220,6 +248,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
     setPaletteOpen(false);
     if (!task) return;
     setSmartView("all");
+    if (tagKey(task.tag) !== tagFilter) setPickedTag("");
     if (task.status === "DONE") setCompletedOpen(true);
     setFocusId(id);
     setDrawerId(id);
@@ -243,11 +272,12 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
     ? { title: "No tasks yet", body: "Type a task above and press Enter. Use p0–p3, #tag, today, or friday 14:00 at the end to fill in details." }
     : smartView !== "all"
       ? { title: `Nothing in ${SMART_VIEWS.find((v) => v.id === smartView).label}`, body: "Try another view from the rail on the left." }
+      : tagFilter ? { title: "Nothing left with this tag", body: "Click the tag again to see every task." }
       : { title: "You're all caught up", body: "Every task is done. Add another when you're ready." };
 
   const graphTasks = showCompletedOnGraph ? visible : visible.filter((t) => t.status !== "DONE");
   const completedOnGraphCount = visible.filter((t) => t.status === "DONE").length;
-  const viewProps = { tasks: visible, allTasks: tasks, blockerMap, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview };
+  const viewProps = { tasks: visible, allTasks: tasks, blockerMap, edges, focusId, onFocus: setFocusId, onOpen: setDrawerId, onOpenCanvas: openCanvasPreview, onPickTag: pickTag };
 
   const viewTabs = (
     <div className="tm-seg" role="tablist" aria-label="Task view">
@@ -268,8 +298,7 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
       <main className={`tm-page is-${view}`}>
         <header className="tm-header">
           {oneBar ? (
-            <h1 className="tm-title" role="status" aria-live="polite" aria-atomic="true">{leftToday ? `${leftToday} left today` : left ? "Nothing left today" : total ? "Everything is done" : "Nothing to do yet"}
-              {work.minutes > 0 && <small>{work.count > 0 && `${work.count} ${work.count === 1 ? "pomodoro" : "pomodoros"}, `}{formatMinutes(work.minutes)}</small>}</h1>
+            <h1 className="tm-title" role="status" aria-live="polite" aria-atomic="true">{leftToday ? `${leftToday} left today` : left ? "Nothing left today" : total ? "Everything is done" : "Nothing to do yet"}</h1>
           ) : (
             <h1
               className="tm-count-pill"
@@ -309,6 +338,8 @@ export default function TaskManager({ isDarkTheme = false, canvasTabs = [], onNa
 
         {stripOpen && <TimeStrip tasks={tasks} focusTask={focusTask} onNotice={notice} />}
         <QuickAdd onAdd={addTask} hint={oneBar ? "Add a task, like: Call Leo friday 14:00" : "Add a task…  try “Ship release p1 #infra today”"} />
+
+        {(tags.some((item) => item.open) || tagFilter || focus.all > 0) && <div className="tm-under"><TagRow tags={tags} active={tagFilter} onPick={pickTag} /><FocusTime count={pomodoros} totals={focus} /></div>}
 
         {view === "list" && (
           <ListView {...viewProps} groups={groups} onOpen={(id) => setDrawerId((open) => (open === id ? null : id))} expandedIds={expandedIds} completedOpen={completedOpen} onToggleCompleted={() => setCompletedOpen((o) => !o)}

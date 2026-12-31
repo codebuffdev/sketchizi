@@ -1,10 +1,11 @@
 import {
-  addEdgeTo, canConnect, createTask, defaultGraphPos, getBlockerMap, getBlockers, getOpenBlockers, blockedReason, normalizeEdges, normalizeTasks, normalizeTitle, settleDueDate, settleTask,
+  addEdgeTo, canConnect, cleanTag, createTask, defaultGraphPos, getBlockerMap, getBlockers, getOpenBlockers, blockedReason, normalizeEdges, normalizeTasks, normalizeTitle, settleDueDate, settleTask,
   formatDue, removeTaskAndEdges, tasksFromLegacyTodos,
 } from "./taskModel.js";
 import {
   completeActiveTask, isTimed, normalizeTimer, pauseTimer, pickTimerLength, releaseTimerFor, resetTimer, setPomodoroMinutes, setTimerMode, startBreak, startTimer, stopTimer, tickTimer,
 } from "./taskTimer.js";
+import { keepPast, normalizePast } from "./focusLog.js";
 import { reconcileTaskState } from "./taskDependencyFlow.js";
 
 /**
@@ -43,6 +44,7 @@ export function hydrate(raw, now = Date.now()) {
   if (loaded.timer.taskId && getBlockers(loaded.timer.taskId, tasks, edges).length) loaded = releaseTimerFor(loaded, loaded.timer.taskId, now);
   return {
     ...loaded,
+    past: normalizePast(data.past),
     prefs: {
       view: TASK_VIEWS.includes(data.prefs?.view) ? data.prefs.view : "list",
       autoStartNext: Boolean(data.prefs?.autoStartNext),
@@ -60,8 +62,8 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
 
   const persist = () => {
     try {
-      const { tasks, edges, timer, prefs, meta } = state;
-      storage?.setItem?.(TASK_STORAGE_KEY, JSON.stringify({ version: VERSION, tasks, edges, timer, prefs, meta }));
+      const { tasks, edges, timer, prefs, meta, past } = state;
+      storage?.setItem?.(TASK_STORAGE_KEY, JSON.stringify({ version: VERSION, tasks, edges, timer, prefs, meta, past }));
       kept = true;
       return true;
     } catch { kept = false; return false; /* quota or private mode: stay usable in memory */ }
@@ -76,7 +78,7 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     if (next.tasks === state.tasks) return next;
     const before = new Map(state.tasks.map((t) => [t.id, t]));
     const at = now();
-    return { ...next, tasks: next.tasks.map((t) => {
+    return { ...next, past: keepPast(next.past, state.tasks, next.tasks, state.meta.owner), tasks: next.tasks.map((t) => {
       const old = before.get(t.id);
       return old && (old === t || JSON.stringify(old) === JSON.stringify(t)) ? old : { ...t, updatedAt: at };
     }) };
@@ -164,6 +166,7 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
       if (!task) return { ok: false, reason: "Task not found." };
       return actions.setStatus(id, task.status === "DONE" ? "TODO" : "DONE");
     },
+    setTag(id, tag) { patchTask(id, (t) => ({ ...t, tag: cleanTag(tag) })); },
     setPriority(id, priority) { if ([0, 1, 2, 3].includes(priority)) patchTask(id, (t) => ({ ...t, priority })); },
     setDueDate(id, dueDate) { patchTask(id, (t) => ({ ...t, dueDate: settleDueDate(String(dueDate || "").slice(0, 20), now()) })); },
     /** Several tasks to one day, with one Undo that puts each back on its own day. */
@@ -274,7 +277,10 @@ export function createTaskStore({ storage = null, now = () => Date.now(), random
     /** Puts another list in place: a merge with what is saved elsewhere, or another person's own list. */
     applyList({ tasks, edges }, owner = state.meta.owner) {
       const { timer, prefs, meta } = state;
-      state = { ...state, ...hydrate(JSON.stringify({ tasks, edges, timer, prefs, meta: { ...meta, owner } }), now()) };
+      let { past } = state;
+      if (owner === meta.owner) past = keepPast(past, state.tasks, tasks, owner);   // deleted on another device
+      else if (!meta.owner) past = past.map((item) => (item.owner ? item : { ...item, owner }));   // the list joins the account that signed in
+      state = { ...state, ...hydrate(JSON.stringify({ tasks, edges, timer, prefs, past, meta: { ...meta, owner } }), now()) };
       const kept = persist();
       listeners.forEach((l) => l());
       return kept;

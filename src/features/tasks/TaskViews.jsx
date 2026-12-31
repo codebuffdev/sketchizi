@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, ChevronRight } from "./icons.jsx";
-import { BlockedPill, CanvasPill, CheckCircle, DueLabel } from "./TaskParts.jsx";
+import { BlockedPill, CanvasPill, CheckCircle, DueLabel, Tag } from "./TaskParts.jsx";
 import FocusButton from "./FocusButton.jsx";
 import { isLate } from "./dayModel.js";
 import {
@@ -37,7 +37,7 @@ function When({ task, today = true }) {
   return <span className={`tm-row-when${isLate(task) ? " is-late" : ""}`}>{day && <DueLabel dueDate={task.dueDate} />}{task.timeSlot}</span>;
 }
 
-function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onOpen, onToggleExpand, onOpenCanvas }) {
+function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onOpen, onToggleExpand, onOpenCanvas, onPickTag }) {
   const done = task.status === "DONE";
   const running = useTaskStore((s) => isTimed(s.timer, task.id));
   const blockers = blockerMap.get(task.id) || NO_BLOCKERS;
@@ -51,7 +51,7 @@ function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onO
         <span className="tm-row-title" title={task.title}>{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</span>
         {blockers.length > 0 && <BlockedPill blockers={blockers} />}
         <SubtaskCounter task={task} open={expanded} onToggle={onToggleExpand} />
-        {task.tag && <span className="tm-tag">#{task.tag}</span>}
+        <Tag tag={task.tag} onPick={onPickTag} />
         <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
         <Rounds count={task.pomodorosCompleted} />
         <When task={task} today={group !== "today"} />
@@ -71,10 +71,10 @@ function TaskRow({ task, group = "", blockerMap, focused, expanded, onFocus, onO
   );
 }
 
-export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, completedOpen, onToggleCompleted, onFocus, onOpen, onToggleExpand, onOpenCanvas, emptyMessage }) {
+export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, completedOpen, onToggleCompleted, onFocus, onOpen, onToggleExpand, onOpenCanvas, onPickTag, emptyMessage }) {
   const completed = tasks.filter((t) => t.status === "DONE");
   const row = (task, group) => <TaskRow key={task.id} task={task} group={group} blockerMap={blockerMap} focused={focusId === task.id} expanded={expandedIds.has(task.id)}
-    onFocus={onFocus} onOpen={onOpen} onToggleExpand={onToggleExpand} onOpenCanvas={onOpenCanvas} />;
+    onFocus={onFocus} onOpen={onOpen} onToggleExpand={onToggleExpand} onOpenCanvas={onOpenCanvas} onPickTag={onPickTag} />;
   return (
     <div className="tm-list">
       {groups.map((group) => (
@@ -103,7 +103,7 @@ export function ListView({ tasks, groups, blockerMap, focusId, expandedIds, comp
 // ------------------------------------------------------------------ Board
 
 /** The small line under a title on the Board. */
-function TaskFacts({ task, blockers }) {
+function TaskFacts({ task, blockers, onPickTag }) {
   const steps = task.subtasks.length;
   if (!blockers.length && !task.dueDate && !task.timeSlot && !task.tag && !steps && !task.pomodorosCompleted) return null;
   return (
@@ -111,13 +111,13 @@ function TaskFacts({ task, blockers }) {
       {blockers.length > 0 && <BlockedPill blockers={blockers} />}
       <When task={task} />
       {steps > 0 && <span className="tm-card-steps">{task.subtasks.filter((s) => s.done).length} of {steps}</span>}
-      {task.tag && <span className="tm-tag">#{task.tag}</span>}
+      <Tag tag={task.tag} onPick={onPickTag} />
       <Rounds count={task.pomodorosCompleted} />
     </div>
   );
 }
 
-function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, onOpen, onOpenCanvas }) {
+function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, onOpen, onOpenCanvas, onPickTag }) {
   const done = task.status === "DONE";
   const running = useTaskStore((s) => isTimed(s.timer, task.id));
   const { name } = PRIORITIES[task.priority];
@@ -130,7 +130,7 @@ function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, o
       <CheckCircle done={done} locked={blockers.length > 0} lockedHint={`Blocked by: ${formatBlockerNames(blockers)}`} hint={`${name} priority`} label={`Mark ${task.title} ${done ? "incomplete" : "complete"}`} onToggle={() => taskActions.toggleDone(task.id)} />
       <div className="tm-card-body">
         <div className="tm-card-title">{task.title}{task.priority < 2 && <span className="tm-sr">, {name.toLowerCase()} priority</span>}</div>
-        <TaskFacts task={task} blockers={blockers} />
+        <TaskFacts task={task} blockers={blockers} onPickTag={onPickTag} />
         <CanvasPill link={task.linkedCanvas} onOpen={onOpenCanvas} />
       </div>
       <div className="tm-card-actions">
@@ -141,7 +141,7 @@ function BoardCard({ task, blockers, next, focused, dragging, onDrag, onFocus, o
   );
 }
 
-export function BoardView({ columns, blockerMap, focusId, onFocus, onOpen, onOpenCanvas }) {
+export function BoardView({ columns, blockerMap, focusId, onFocus, onOpen, onOpenCanvas, onPickTag }) {
   const [overColumn, setOverColumn] = useState(null);
   const [dragId, setDragId] = useState(null);
   const drop = (status, event) => {
@@ -165,7 +165,7 @@ export function BoardView({ columns, blockerMap, focusId, onFocus, onOpen, onOpe
             <div className="tm-column-body">
               {column.map((task) => (
                 <BoardCard key={task.id} task={task} blockers={blockerMap.get(task.id) || NO_BLOCKERS} next={next} focused={focusId === task.id} dragging={dragId === task.id}
-                  onDrag={(id) => { setDragId(id); if (!id) setOverColumn(null); }} onFocus={onFocus} onOpen={onOpen} onOpenCanvas={onOpenCanvas} />
+                  onDrag={(id) => { setDragId(id); if (!id) setOverColumn(null); }} onFocus={onFocus} onOpen={onOpen} onOpenCanvas={onOpenCanvas} onPickTag={onPickTag} />
               ))}
               {!column.length && <div className="tm-column-empty">Drop tasks here</div>}
             </div>
@@ -344,6 +344,7 @@ export function GraphView({ tasks, allTasks, blockerMap, edges, now, focusId, on
                 <div className="tm-node-bottom">
                   <When task={task} />
                   {blockers.length > 0 && <BlockedPill blockers={blockers} short />}
+                  <Tag tag={task.tag} />
                   <span className="tm-node-spacer" />
                   <FocusButton task={task} />
                 </div>

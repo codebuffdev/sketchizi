@@ -188,6 +188,8 @@ html:root body .app.is-phone.canvas-first-header .desktop-app-top-controls.ph-un
 .ph-home-scroll:has(.ph-tasks) { display: flex; flex-direction: column; overflow: hidden; }
 .ph-page.ph-tasks { flex: 1 1 0; min-height: 0; overflow: hidden auto; }
 .ph-home-scroll > .ph-compose { padding: 10px 12px; border-top: 1px solid var(--ob-line); background: var(--ph-bar); }
+.app .ph-page h1:has(+ .ph-focus-time) { margin-bottom: 4px; }
+.app .ph-page .ph-focus-time { margin: 0 0 16px; color: var(--ob-soft); font-size: 15px; }
 .app .ph-tasks h2 { margin: 16px 0 4px; color: var(--ob-soft); font-size: 15px; font-weight: 500; }
 .ph-task { display: flex; align-items: center; min-height: 50px; margin-left: -10px; }
 .app .ph-task .ph-check { display: grid; flex: 0 0 44px; place-items: center; height: 48px; }

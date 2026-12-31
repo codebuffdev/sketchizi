@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Infinity as InfinityIcon, Pause, Play, RotateCcw, Search, X } from "./icons.jsx";
-import { DueLabel, PomodoroDurationPicker, PortalLayer, PriorityBadge } from "./TaskParts.jsx";
+import { DueLabel, PomodoroDurationPicker, PortalLayer, PriorityBadge, Tag } from "./TaskParts.jsx";
 import { STATUS_LABELS, formatClock, formatMinutes, searchTasks } from "./taskModel.js";
 import { timerDisplayMs, timerProgress } from "./taskTimer.js";
-import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
+import { taskActions, useFocusTotals, useNow, useTaskStore } from "./useTaskStore.js";
 
 export function Toast({ message, action = null, onAction = null }) {
   if (!message) return null;
@@ -65,7 +65,7 @@ export function CommandPalette({ tasks, onJump, onClose }) {
                     {done && <Check size={10} strokeWidth={3.4} />}
                   </span>
                   <span className={`tm-pal-title${done ? " is-done" : ""}`}>{task.title}</span>
-                  {task.tag && <span className="tm-tag">#{task.tag}</span>}
+                  <Tag tag={task.tag} />
                   <DueLabel dueDate={task.dueDate} />
                   <PriorityBadge priority={task.priority} />
                 </li>
@@ -81,7 +81,7 @@ export function CommandPalette({ tasks, onJump, onClose }) {
 }
 
 export function MapModal({ tasks, edges, onClose }) {
-  const minutes = tasks.reduce((sum, t) => sum + t.focusMinutes, 0);
+  const { all: minutes } = useFocusTotals();
   const done = tasks.filter((t) => t.status === "DONE").length;
   const stats = [
     ["Total Tasks", tasks.length, `${done} completed`],
