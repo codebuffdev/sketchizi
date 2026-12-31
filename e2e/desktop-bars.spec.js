@@ -16,7 +16,7 @@ for (const style of ["bar", "button", "side"]) {
   test(`${style}: the arrow in the open tab opens where it is saved`, async ({ page }) => {
     await open(page, style);
     const arrow = page.locator(".canvas-tab-item.is-active .ob-save");
-    await expect(arrow).toHaveAttribute("title", /^(Draft in this browser|Nothing to save yet)\. /);
+    await expect(arrow).toHaveAttribute("title", /^(Draft saved in this browser|Nothing to save yet)\. /);
     await arrow.click();
     for (const row of ["Save in browser", "Save to Saved Files", "Save to file…", "Rename canvas", "Pin this tab", "Version history", "Download recovery backup"]) await expect(tabMenu(page).getByRole("button", { name: row })).toBeVisible();
     const tab = await page.locator(".canvas-tab-item.is-active").boundingBox();
@@ -40,27 +40,32 @@ const drawBox = async (page, x) => {
   await page.keyboard.press("r");
   await page.mouse.move(x, 300); await page.mouse.down(); await page.mouse.move(x + 120, 380, { steps: 4 }); await page.mouse.up();
 };
-const dot = (page) => page.locator(".ob-save .ob-dot").evaluate((node) => getComputedStyle(node).backgroundColor);
+const sign = (page) => page.locator(".ob-save .ob-save-sign").evaluate((node) => [node.querySelector("path").getAttribute("d"), node.closest(".ob-save").className.match(/is-\w+/)[0]].join(" "));
+const BROWSER = "M3 5h18v14H3zM3 9h18", FILE = "M3 6h6l2 2.5h10V19H3z";
 
-test("the dot is grey while empty, gold for a draft, green once saved, gold offline; only offline is also written on the right", async ({ page, context }) => {
+test("the sign in the tab says where it is kept: grey while empty, green for a draft and a saved canvas, gold offline", async ({ page, context }) => {
   await open(page);
   const arrow = page.locator(".ob-save");
   await expect(arrow).toHaveClass(/is-none/);
-  const grey = await dot(page);
   await drawBox(page, 500);
-  await expect(arrow).toHaveClass(/is-draft/);
-  await expect(arrow).toHaveAttribute("title", /^Draft in this browser\./);
-  expect(await dot(page)).not.toBe(grey);
+  await expect(arrow).toHaveClass(/is-ok/);
+  await expect(arrow).toHaveAttribute("title", /^Draft saved in this browser\./);
+  expect(await sign(page)).toBe(`${BROWSER} is-ok`);
   await expect(page.locator(".ob-offline")).toHaveCount(0);
+  await page.waitForTimeout(2500); // written, not only promised
   await arrow.click();
+  await expect(tabMenu(page)).toContainText(/Every change is kept in this browser as a draft\. .* Last saved at \d/);
+  await expect(tabMenu(page).getByRole("button", { name: "Save in browser" })).toContainText("Draft");
   await tabMenu(page).getByRole("button", { name: "Save in browser" }).click();
-  await expect(arrow).toHaveClass(/is-ok/);
   await expect(arrow).toHaveAttribute("aria-label", /^Saved in this browser\./);
-  await drawBox(page, 700); // saved as it is drawn: it stays green
-  await expect(arrow).toHaveClass(/is-ok/);
+  expect(await sign(page)).toBe(`${BROWSER} is-ok`);
   await context.setOffline(true);
   await expect(page.locator(".ob-offline")).toHaveText("Offline, still saved");
   await expect(arrow).toHaveClass(/is-off/);
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
+  await expect(arrow).toHaveClass(/is-ok/);
 });
 
 test("the top bar is 44px high, its controls 32px, the account 28px, and the page starts right under it", async ({ page }) => {
@@ -165,12 +170,12 @@ test("one panel at a time, by click and by key; Escape and the same button close
   await expect(slot("eraser")).toHaveClass(/is-active/);
 });
 
-test("in a browser that can only download files, the dot is green after saving and gold again after a change", async ({ page }) => {
+test("in a browser that can only download files, the sign is a green folder after saving and gold after a change", async ({ page }) => {
   await page.addInitScript(() => { delete window.showSaveFilePicker; delete Window.prototype.showSaveFilePicker; });
   await open(page);
   await drawBox(page, 500);
   const arrow = page.locator(".ob-save");
-  await expect(arrow).toHaveClass(/is-draft/);
+  await expect(arrow).toHaveAttribute("title", /^Draft saved in this browser\./);
   const save = async () => {
     await arrow.click();
     await tabMenu(page).getByRole("button", { name: "Save to file…" }).click();
@@ -181,8 +186,9 @@ test("in a browser that can only download files, the dot is green after saving a
   await save();
   await expect(arrow).toHaveClass(/is-ok/);
   await expect(arrow).toHaveAttribute("title", /^Saved as a download\./);
+  expect(await sign(page)).toBe(`${FILE} is-ok`);
   await drawBox(page, 700);
-  await expect(arrow).toHaveClass(/is-draft/);
+  await expect(arrow).toHaveClass(/is-wait/);
   await expect(arrow).toHaveAttribute("title", /^Changed since you saved it\./);
   await save();
   await expect(arrow).toHaveClass(/is-ok/);

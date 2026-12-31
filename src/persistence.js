@@ -396,6 +396,10 @@ function putTabs(store, tabs, savedAt) {
 }
 
 /** Stores this window's tabs next to those of other windows. Resolves to true; every outcome also reaches onCanvasTabsSaved. */
+let lastTabsSave = 0;
+/** When the open tabs were last written to this browser, or 0. */
+export const tabsSavedAt = () => lastTabsSave;
+
 export async function saveCanvasTabs(tabs) {
   const savedAt = Date.now();
   saveNumber += 1;
@@ -441,6 +445,7 @@ export async function saveCanvasTabs(tabs) {
     storedTabsRead = true;
     for (const { storage, key } of consumedLeaving.splice(0)) { try { storage.removeItem(key); } catch { /* blocked */ } }
     if (plan.changed.length) otherWindows?.postMessage(rev);
+    lastTabsSave = savedAt;
     tellTabsListeners({ ok: true, changed: plan.changed, replaced: plan.replaced });
     return true;
   } catch (error) {

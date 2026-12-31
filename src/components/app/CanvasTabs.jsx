@@ -310,7 +310,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       if (tab.isTodoTab || !tab.syncMeta) continue;
       const status = getTabStatusClass(tab.syncMeta);
       if (status === "is-error" || status === "is-conflict") return "error";
-      if (status === "is-pending" || status === "is-draft") level = "pending";
+      if (status === "is-pending") level = "pending";
     }
     return level;
   }, [collapsed, hiddenTabs]);
@@ -672,7 +672,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
       {activeId === tab.id && activeMenu && (
         <button type="button" className={`ob-save is-${activeMenu.tone}${activeMenuOpen ? " is-open" : ""}`} aria-label={`${activeMenu.state}. Canvas options`} title={`${activeMenu.state}. Save, rename and more`} aria-haspopup="dialog" aria-expanded={activeMenuOpen} disabled={disabled}
           onClick={(event) => { event.stopPropagation(); if (activeMenuOpen) setActiveMenuOpen(false); else openTabMenu(tab.id); }}>
-          {activeMenu.tone === "bad" ? <BarIcon name="alert" size={15} /> : <i className="ob-dot" aria-hidden="true" />}<BarIcon name="down" size={15} />
+          <span className="ob-save-sign"><BarIcon name={activeMenu.icon} size={16} /></span><BarIcon name="down" size={15} />
         </button>
       )}
       {/* Renaming covers the name in place, so the tab never changes size. */}

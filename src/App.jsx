@@ -2323,6 +2323,7 @@ function App() {
         isCloudDocument={Boolean(cloudSessionRef.current.active && !cloudDetached)}
         onSaveToCloud={saveToCloud}
         cloudSaveState={cloudSaveState.state}
+        cloudSavedAt={cloudSaveState.lastSavedAt || 0}
         cloudSaveRetryable={Boolean(cloudSaveState.retryable)}
         cloudSaveRetryAt={cloudSaveState.retryAt || 0}
         chapterNav={chapterNav}

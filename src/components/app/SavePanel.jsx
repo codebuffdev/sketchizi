@@ -5,7 +5,7 @@ import { BarIcon, PanelHead, PanelRow } from "./barParts.jsx";
  * Under the save state in the top bar: where the open tab is kept, and what belongs to the tab itself. `places` are the
  * other places a copy can go: { id, icon, label, note, name, state, disabled, run }.
  */
-export default function SavePanel({ close, name, status, places, onRename, pin, history, onSlides, onBackup, children }) {
+export default function SavePanel({ close, name, status, savedAt = 0, places, onRename, pin, history, onSlides, onBackup, children }) {
   const [draft, setDraft] = useState(null);
   const done = () => { const next = draft?.trim(); setDraft(null); if (next && next !== name) onRename(next); };
   return <>
@@ -14,7 +14,7 @@ export default function SavePanel({ close, name, status, places, onRename, pin, 
         <input autoFocus className="ob-input" aria-label="Canvas name" maxLength={120} value={draft} onFocus={(event) => event.currentTarget.select()} onChange={(event) => setDraft(event.target.value)} onBlur={done}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); done(); } else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setDraft(null); } }} />
       )}
-      <p className="ob-save-line">{status}</p>
+      <p className="ob-save-line">{status}{savedAt > 0 && ` Last saved at ${new Date(savedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`}</p>
     </div>
     <div className="ob-group">
       <PanelHead>Keep a copy in</PanelHead>

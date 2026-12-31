@@ -2,7 +2,7 @@ import useOnePanel from "../../features/navigation/onePanel.js";
 import { closeOnEscape as onEscape } from "../../features/hud/popoverEscape.js";
 import { showSlides, useCanPresent } from "../../features/frames/presentEvent.js";
 import { WorkspaceClosedIcon, WorkspaceOpenIcon } from "./WorkspaceButtonIcons.jsx";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import "../../styles/native-zoom.css";
 import CanvasTabs from "./CanvasTabs.jsx";
 import useTitlebarLayoutSync from "./useTitlebarLayoutSync.js";
@@ -15,6 +15,8 @@ import ShareMenu from "./ShareMenu.jsx";
 import PhoneBar, { NOTION_PUBLISH_EVENT, downloadPicture } from "./phone/PhoneBar.jsx";
 import { fitToContent } from "../../features/canvas/mapRadar.js";
 import SavePanel from "./SavePanel.jsx";
+import { tabsSavedAt } from "../../persistence.js";
+import { taskCloud } from "../../features/tasks/taskCloud.js";
 import AppMenu from "./AppMenu.jsx";
 import { BarIcon, PanelRow } from "./barParts.jsx";
 import TimerPill from "../../features/tasks/TimerPill.jsx";
@@ -270,6 +272,7 @@ export default function DesktopAppHeader({
   onSaveToCloud,
   isCloudDocument = false,
   cloudSaveState = "inactive",
+  cloudSavedAt = 0,
   cloudSaveRetryable = false,
   cloudSaveRetryAt = 0,
   chapterNav = null,
@@ -728,6 +731,9 @@ export default function DesktopAppHeader({
   };
 
   const saveState = saveStatus?.state || "ready";
+  // The task list of a signed-in person is kept in their account, whatever canvas it is opened from.
+  const taskSave = useSyncExternalStore(taskCloud.subscribe, taskCloud.status);
+  const tasksInCloud = activeIsTodoTab && taskSave !== "off";
   const cloudStatusLabels = {
     loading: "Loading from Saved Files",
     pending: "Cloud changes pending",
@@ -795,25 +801,30 @@ export default function DesktopAppHeader({
 
   // What the bar says about saving, with its tone: "ok", "wait" (kept, but not where it belongs yet), "bad". Pressing it opens where it is kept.
   const offline = offlineStatus.online === false;
-  const saveNote = isCloudDocument && cloudSaveState === "conflict" ? ["Resolve conflict", "bad"]
+  const saveNote = tasksInCloud && !offline ? { saved: ["Saved to cloud", "ok"], waiting: ["Saving…", ""], saving: ["Saving…", ""] }[taskSave] || ["Kept in this browser only", "bad"]
+    : isCloudDocument && cloudSaveState === "conflict" ? ["Resolve conflict", "bad"]
     : offline && saveState !== "error" ? [isCloudDocument ? "Offline, saved here" : "Offline, still saved", "wait"]
-      : isCloudDocument ? { loading: ["Loading…", ""], pending: ["Saving…", ""], saving: ["Saving…", ""], saved: ["Saved to cloud", "ok"], error: ["Cloud save failed", "bad"] }[cloudSaveState] || ["Cloud file", ""]
+      : isCloudDocument ? { loading: ["Loading…", ""], pending: ["Saving…", ""], saving: ["Saving…", ""], saved: [isCustomPostgres ? "Saved to your database" : "Saved to cloud", "ok"], error: ["Cloud save failed", "bad"] }[cloudSaveState] || ["Cloud file", ""]
         : saveState === "error" ? ["Save issue", "bad"]
           : currentDocumentFileBacked ? (currentDocumentDirty ? ["File not saved", "wait"] : ["Saved to file", "ok"])
             : currentDocumentInBrowser || activeIsTodoTab ? ["Saved in this browser", "ok"]
               : currentDocumentDownloaded ? (currentDocumentDirty ? ["Changed since you saved it", "wait"] : ["Saved as a download", "ok"])
-                : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft in this browser", "ok"];
-  const saveSentence = isCloudDocument ? `${documentStatusLabel}. ${cloudNeedsChoice ? "It was changed somewhere else too." : "Open it on any device."}`
+                : activeWorkspaceTab?.type === "canvas" && getElementCount?.() === 0 ? ["Nothing to save yet", ""] : ["Draft saved in this browser", "ok"];
+  const saveSentence = tasksInCloud ? "Your tasks are kept in your account and in this browser."
+    : !isCloudDocument && saveState === "error" ? "This browser could not keep the last change. Save it to a file or the cloud."
+    : isCloudDocument ? `${documentStatusLabel}. ${cloudNeedsChoice ? "It was changed somewhere else too." : "Open it on any device."}`
     : currentDocumentFileBacked ? (currentDocumentDirty ? "The file on this computer is older than what you see." : "The file on this computer is up to date.")
       : currentDocumentInBrowser || activeIsTodoTab ? "Every change is kept in this browser."
         : currentDocumentDownloaded ? (currentDocumentDirty ? "The file you downloaded is older than what you see." : "The file you downloaded is up to date.")
           : "Every change is kept in this browser as a draft. Save it to find it under Files.";
-  // The dot in the open tab: green when saved, gold when not yet (a draft, changes, offline), grey when there is nothing to say. A failed save gets a warning sign instead.
-  const saveTone = saveNote[1] === "bad" ? "bad" : offline ? "off" : saveNote[1] === "ok" && saveNote[0] !== "Draft in this browser" ? "ok" : saveNote[1] || saveNote[0] === "Saving…" ? "draft" : "none";
+  // The sign in the open tab. Its shape says where the tab is kept, its colour whether that is up to date: green when saved,
+  // gold when not yet (changes, offline), grey when there is nothing to save. A failed save gets a warning sign instead.
+  const saveTone = saveNote[1] === "bad" ? "bad" : offline ? "off" : saveNote[1] === "ok" ? "ok" : saveNote[1] || saveNote[0] === "Saving…" ? "wait" : "none";
+  const saveIcon = saveTone === "bad" ? "alert" : tasksInCloud || isCloudDocument ? (isCustomPostgres ? "database" : "cloud") : currentDocumentFileBacked || (currentDocumentDownloaded && !currentDocumentInBrowser) ? "files" : "browser";
   // On a cloud file a refused save asks what to do before anything else.
   const savePlaces = [
     !activeIsTodoTab && { id: "browser", icon: "browser", label: browserCopy ? "This browser, as a copy" : "This browser", note: currentDocumentInBrowser ? "It is under Files, This browser" : "Stays after you close the tab",
-      name: browserCopy ? "Save a copy in browser" : "Save in browser", state: saveState === "error" ? "Issue" : currentDocumentInBrowser ? "Saved" : "", bad: saveState === "error", run: () => { onSaveNow?.(); onSaveInBrowser?.(); } },
+      name: browserCopy ? "Save a copy in browser" : "Save in browser", state: saveState === "error" ? "Issue" : currentDocumentInBrowser ? "Saved" : saveNote[0].startsWith("Draft") ? "Draft" : "", bad: saveState === "error", run: () => { onSaveNow?.(); onSaveInBrowser?.(); } },
     { id: "cloud", icon: "cloud", label: cloudNeedsChoice ? "Resolve conflict…" : isCustomPostgres ? "Your database" : "Sketchizi cloud", note: "Open it on any device",
       name: cloudNeedsChoice ? "Resolve cloud conflict" : isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files", state: cloudRow.state, bad: dbSyncView.tone === "error", disabled: cloudRow.disabled, run: cloudRow.run },
     { id: "file", icon: "files", label: oneBar ? "This computer" : "This phone", note: currentDocumentFileBacked ? "Update the file it came from" : "A file you can open again", name: currentDocumentFileBacked ? "Save" : "Save to file…", state: currentDocumentFileBacked && !currentDocumentDirty ? "Saved" : "", run: () => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); } },
@@ -1230,8 +1241,8 @@ export default function DesktopAppHeader({
           previewWorkspaceName={workspaceNameFromDbUri(getCustomBackendConfig().dbUri)}
           previewStorageLabel={isCustomPostgres ? "Postgres" : "Cloud"}
           activeRenameField={activeTabRenameField}
-          activeMenu={{ state: saveNote[0], tone: saveTone, panel: ({ close, foldBar }) => (
-            <SavePanel key={activeCanvasId} close={close} name={activeCanvasTabName} status={saveSentence} places={savePlaces} onRename={activeIsTodoTab ? null : (next) => onRenameDocument?.(next)} pin={savePin}
+          activeMenu={{ state: saveNote[0], tone: saveTone, icon: saveIcon, panel: ({ close, foldBar }) => (
+            <SavePanel key={activeCanvasId} close={close} name={activeCanvasTabName} status={saveSentence} savedAt={isCloudDocument ? cloudSavedAt : saveIcon === "browser" && saveTone !== "none" ? tabsSavedAt() : 0} places={savePlaces} onRename={activeIsTodoTab ? null : (next) => onRenameDocument?.(next)} pin={savePin}
               onSlides={canShowSlides && !activeIsTodoTab ? showSlides : null} onBackup={onDownloadRecoveryBackup}
               history={historyProps && <VersionHistoryRow {...historyProps} onOpen={() => { close(); openHistoryRef.current?.(); }} />}>
               {foldBar && <PanelRow icon="tabs" label={foldBar.folded ? "Show all tabs in the bar" : "Show only the open tab"} onClick={foldBar.toggle} />}

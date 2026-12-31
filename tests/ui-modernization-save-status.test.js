@@ -58,11 +58,11 @@ test("save status stylesheet is imported with the other stylesheets before CSS r
 test("document identity distinguishes cloud-backed drawings from local files in the active-tab menu", () => {
   assert.match(header, /isCloudDocument\s+\? \(cloudStatusLabels\[cloudSaveState\] \|\| "Saved Files"\)/);
   assert.match(header, /currentDocumentFileBacked \? \(currentDocumentDirty \? \["File not saved", "wait"\] : \["Saved to file", "ok"\]\)/);
-  assert.match(header, /\["Draft in this browser", "ok"\]/);
+  assert.match(header, /\["Draft saved in this browser", "ok"\]/);
 });
 
 test("active-tab status dot follows local autosave state, not file dirty state", () => {
-  assert.match(header, /saved: \["Saved to cloud", "ok"\]/);
+  assert.match(header, /saved: \[isCustomPostgres \? "Saved to your database" : "Saved to cloud", "ok"\]/);
   assert.match(header, /: saveState === "error" \? \["Save issue", "bad"\]\s*: currentDocumentFileBacked/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-saved\s*\{/);
   assert.match(styles, /\.desktop-app-document-identity-dirty-dot\.is-pending/);
