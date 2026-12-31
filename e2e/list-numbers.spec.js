@@ -21,11 +21,14 @@ test("the words of a typed list begin at one place, and other numbers keep their
     // The same in a picture: SVG text, as an export writes it.
     document.body.insertAdjacentHTML("beforeend", `<svg id="probe">${markers.map((word) => `<text font-family="Kalam" font-size="20px">${word}</text>`).join("")}</svg>`);
     const svg = [...document.querySelectorAll("#probe text")].map((node) => Math.round(node.getComputedTextLength() * 10) / 10);
-    return { markers: markers.map(width), plain: [width("1."), width("2."), width("10.0.0.1")], svg };
+    const widths = markers.map(width);
+    pen.font = '2000px "Kalam"'; // large, because some machines round every letter to whole pixels
+    const plain = ["1.", "2.", "10.0.0.1"].map((word) => pen.measureText(word).width / 100);
+    return { markers: widths, plain, svg };
   });
   for (const widths of [markers, svg]) {
     expect(new Set(widths.slice(0, 9)).size).toBe(1);
     expect(new Set(widths.slice(9)).size).toBe(1);
   }
-  expect(plain).toEqual([11.02, 16.36, 56.78]); // as in Kalam itself
+  [11.02, 16.36, 56.78].forEach((own, n) => expect(plain[n]).toBeCloseTo(own, 1)); // as in Kalam itself
 });
