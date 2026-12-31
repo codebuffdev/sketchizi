@@ -792,3 +792,6 @@ h4.mdb-edit:empty::before, h5.mdb-edit:empty::before, h6.mdb-edit:empty::before 
 /* A low window: the dock goes down to the edge, with the bar beside it. */
 @media (max-height: 560px) { .mdt-root .mdt-view-bar { left: calc(var(--safe-left, 0px) + 76px); } }
 @media print { .mdt-root .mdt-view-bar { display: none; } .mdt-root .mdt-editor-wrap.mdt-editor-wrap { margin-bottom: 0; } }
+
+/* Someone who may only look, in a shared session. */
+.mdt-root.is-locked :is(.mdt-dock, .mdb-handle) { display: none; }

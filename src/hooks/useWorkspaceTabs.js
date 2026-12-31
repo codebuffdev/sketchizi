@@ -866,7 +866,7 @@ export function useWorkspaceTabs({
       return;
     }
     if (roomTabIdRef?.current === tabId && roomTabIdRef.live?.()) {
-      showToast("This canvas is in a shared session. Leave or end the session before closing it");
+      showToast("This tab is in a shared session. Leave or end the session before closing it");
       return;
     }
     const isActive = tabId === activeCanvasIdRef.current;

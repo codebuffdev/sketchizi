@@ -494,4 +494,4 @@
 
 
 /* Someone who may only look, in a shared session. */
-.tb-root.is-locked :is(.tb-dock, .tb-toolbar, .tb-empty) { display: none; }
+.tb-root.is-locked :is(.is-board, .tb-dock, .tb-toolbar, .tb-empty) { display: none; }
