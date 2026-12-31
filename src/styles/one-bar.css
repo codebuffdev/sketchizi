@@ -45,6 +45,33 @@
 .ob-panel small { display: block; color: var(--ob-soft); font-size: 13.5px; font-weight: 400; }
 .ob-panel :is(kbd, .canvas-tabs-action-state) { flex: none; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ob-soft); font: 400 13.5px Inter, "Segoe UI", system-ui, sans-serif; }
 .ob-panel kbd.is-bad { color: var(--ob-danger); }
+/* the menu: one quiet line for everything, smaller than the panels with settings in them */
+.ob-panel.ob-menu-panel { width: 264px; padding: 6px; border-color: var(--ob-line); border-radius: 12px; box-shadow: 0 12px 32px var(--ob-shade); font-size: 14px; }
+.ob-menu-panel .ob-group { padding: 4px 0; }
+.app .ob-menu-panel.ob-menu-panel :is(.ob-row, .ob-switch) { gap: 10px; width: 100%; min-height: 34px; margin: 0; padding: 3px 8px; border-radius: 7px; font-size: 14px; }
+.app .ob-menu-panel .ob-switch:hover { background: var(--ob-hover); }
+.app .ob-menu-panel .ob-row.is-still { background: none; cursor: default; }
+.ob-menu-panel.ob-menu-panel :is(.ob-row, .ob-switch) > svg { flex: none; width: 17px; height: 17px; color: var(--ob-soft); }
+.ob-menu-panel.ob-menu-panel .ob-row.is-danger > svg { color: inherit; }
+.ob-menu-panel.ob-menu-panel :is(kbd, small) { font-size: 12.5px; }
+.ob-menu-panel.ob-menu-panel kbd.is-key { box-sizing: border-box; width: 18px; height: 18px; border: 1px solid var(--ob-line); border-radius: 5px; font-size: 11.5px; line-height: 16px; text-align: center; }
+.ob-menu-panel .ob-switch > i { width: 32px; height: 18px; border-radius: 9px; }
+.ob-menu-panel .ob-switch > i::after { top: 2px; left: 2px; width: 14px; height: 14px; }
+.ob-menu-panel .ob-switch[aria-checked="true"] > i::after { transform: translateX(14px); }
+.ob-menu-panel .ob-seg { flex: none; gap: 2px; padding: 2px; border-radius: 7px; }
+.app .ob-menu-panel .ob-seg button { display: grid; flex: none; place-items: center; width: 28px; height: 22px; padding: 0; border-radius: 5px; color: var(--ob-soft); }
+.app .ob-menu-panel .ob-seg button[aria-pressed="true"] { background: var(--ob-panel); box-shadow: 0 1px 2px var(--ob-shade); color: var(--ob-ink); }
+.app.theme-dark .ob-menu-panel .ob-seg button[aria-pressed="true"] { background: var(--ob-on); }
+.ob-menu-panel.ob-menu-panel .ob-ask { padding: 6px 8px 8px; }
+.app .ob-menu-panel.ob-menu-panel .ob-ask .ob-plain { height: 32px; min-height: 0; font-size: 13.5px; }
+.ob-menu-panel .ob-menu-links { display: flex; justify-content: space-between; padding: 4px 2px 0; }
+.app .ob-menu-panel .ob-menu-links a { padding: 5px 6px; border-radius: 6px; color: var(--ob-soft); font-size: 12.5px; }
+.app .ob-menu-panel .ob-menu-links a:hover { background: var(--ob-hover); color: var(--ob-ink); }
+@media (pointer: coarse) {
+  .app .ob-menu-panel.ob-menu-panel :is(.ob-row, .ob-switch) { min-height: 42px; }
+  .app .ob-menu-panel .ob-seg button { width: 36px; height: 34px; }
+  .app .ob-menu-panel .ob-menu-links a { padding-block: 11px; }
+}
 /* a choice out of a few */
 .ob-seg { display: flex; padding: 3px; border-radius: 10px; background: var(--ob-well); }
 .app .ob-seg button { flex: 1; min-width: 0; height: 38px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--ob-ink); font: 500 14.5px Inter, "Segoe UI", system-ui, sans-serif; cursor: pointer; }

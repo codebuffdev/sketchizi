@@ -4,9 +4,10 @@ import { CaptureUpdateAction, newElementWith } from "@excalidraw/excalidraw";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 import { getWritingSettings, setGrammarEnabled, subscribeWritingSettings } from "../../features/writing/writingSettings.js";
 import { setTabStyle, TAB_STYLES, useTabStyle } from "../../features/workspace/tabStyle.js";
-import { BarIcon, PanelHead, PanelRow, Segment, SwitchRow } from "./barParts.jsx";
+import { BarIcon, PanelRow, Segment, SwitchRow } from "./barParts.jsx";
 
 const GRAMMAR_STATUS = { loading: "Getting ready…", failed: "Could not load. It tries again while you write." };
+const TAB_ICONS = { bar: "tabBar", button: "tabButton", side: "tabSide" };
 const MAKER_URL = import.meta.env?.VITE_GITHUB_URL || "https://github.com/codebuffdev";
 
 /** Everything on the canvas goes in one step, so one Undo brings it back. */
@@ -46,29 +47,28 @@ export default function AppMenu({ onOpen, run, onOpenDev, devOn, clearApi }) {
         <div className="ob-panel ob-menu-panel" role="dialog" aria-label="Menu">
           {(templates || library || text) && <div className="ob-group">
             {templates && <PanelRow icon="templates" label="Templates" onClick={templates} />}
-            {library && <PanelRow icon="library" label="Icon library" hint="/" onClick={library} />}
-            {text && <PanelRow icon="picture" label="Text to diagram" hint="AI" onClick={text} />}
+            {library && <PanelRow icon="library" label="Icon library" hint="/" isKey onClick={library} />}
+            {text && <PanelRow icon="make" label="Text to diagram" hint="AI" onClick={text} />}
           </div>}
           <div className="ob-group">
-            <PanelHead>Tabs</PanelHead>
-            <Segment label="How tabs are shown" value={style} options={TAB_STYLES} onChange={setTabStyle} />
-            <SwitchRow name="Check my grammar" label="Check my grammar" note={grammar.enabled ? GRAMMAR_STATUS[grammar.status] : ""} on={grammar.enabled} onChange={setGrammarEnabled} />
-            <PanelRow icon="code" label="Dev mode" note={devOn ? "On: files go to your own database" : "Keep files in your own database"} aria-label="Developer Mode" onClick={go(onOpenDev)} />
+            <div className="ob-row is-still"><BarIcon name="tabBar" /><span>Tabs</span><Segment label="How tabs are shown" value={style} options={TAB_STYLES} icons={TAB_ICONS} onChange={setTabStyle} /></div>
+            <SwitchRow icon="spelling" name="Check my grammar" label="Check my grammar" note={grammar.enabled ? GRAMMAR_STATUS[grammar.status] : ""} on={grammar.enabled} onChange={setGrammarEnabled} />
+            <PanelRow icon="code" label="Dev mode" hint={devOn ? "On" : "Off"} title={devOn ? "Files go to your own database" : "Keep files in your own database"} aria-label="Developer Mode" onClick={go(onOpenDev)} />
           </div>
           <div className="ob-group">
-            {keys && <PanelRow icon="keys" label="Keyboard shortcuts" hint="?" onClick={keys} />}
+            {keys && <PanelRow icon="keys" label="Keyboard shortcuts" hint="?" isKey onClick={keys} />}
             <PanelRow icon="help" label="Guides" href="/resources/" />
-            <PanelRow icon="star" label="Write a review" href="/reviews" />
-            <PanelRow icon="people" label="Connect with the maker" href={MAKER_URL} target="_blank" rel="noreferrer noopener" />
-          </div>
-          {clearApi && <div className="ob-group">
-            {asking ? (
+            {clearApi && (asking ? (
               <div className="ob-ask" role="alertdialog" aria-label="Clear this canvas?">
                 <strong>Clear this canvas?</strong><small>Everything on it goes. Undo brings it back.</small>
                 <span><button type="button" className="ob-plain" autoFocus onClick={() => setAsking(false)}>Keep it</button><button type="button" className="ob-plain is-danger" onClick={go(() => clearCanvas(clearApi))}>Clear it</button></span>
               </div>
-            ) : <PanelRow icon="trash" label="Clear this canvas" note="You are asked first" danger onClick={() => setAsking(true)} />}
-          </div>}
+            ) : <PanelRow icon="trash" label="Clear this canvas" danger onClick={() => setAsking(true)} />)}
+          </div>
+          <div className="ob-group ob-menu-links">
+            <a href="/reviews">Write a review</a>
+            <a href={MAKER_URL} target="_blank" rel="noreferrer noopener">Meet the maker</a>
+          </div>
         </div>
       )}
     </div>

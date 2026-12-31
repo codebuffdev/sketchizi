@@ -39,6 +39,11 @@ const PATHS = {
   star: "M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z",
   trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
   tabs: "M3 8h18v11H3zM3 8V5h8v3",
+  tabBar: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M9 5v5M15 5v5",
+  tabButton: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9 11l3 3 3-3",
+  tabSide: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9 5v14M5.5 9h1M5.5 12h1",
+  make: "M11 4l1.7 5.3L18 11l-5.3 1.7L11 18l-1.7-5.3L4 11l5.3-1.7zM19 4v4M17 6h4M19 17v3M17.5 18.5h3",
+  spelling: "M3 14 7 4l4 10M4.5 10.5h5M12.5 17.5l3 3L21 14",
   slides: "M4 5h16v11H4zM12 16v4M8.5 20h7",
 };
 
@@ -76,27 +81,28 @@ export function BarButton({ label, icon, ...rest }) {
 /** The parts of a panel: a small heading, one choice out of a few, a switch with a line that says what it does. */
 export const PanelHead = ({ children }) => <h3 className="ob-head">{children}</h3>;
 
-export function Segment({ label, value, options, onChange, disabled }) {
+/** With `icons` (id -> icon) the choices are small pictures, and their names show on pointing at them. */
+export function Segment({ label, value, options, onChange, disabled, icons }) {
   return (
-    <div className="ob-seg" role="group" aria-label={label}>
-      {options.map(([id, text]) => <button key={id} type="button" disabled={disabled} aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>)}
+    <div className={`ob-seg${icons ? " is-icons" : ""}`} role="group" aria-label={label}>
+      {options.map(([id, text]) => <button key={id} type="button" disabled={disabled} aria-pressed={value === id} onClick={() => onChange(id)} {...(icons ? { "aria-label": text, title: text } : {})}>{icons ? <BarIcon name={icons[id]} size={16} /> : text}</button>)}
     </div>
   );
 }
 
-export function SwitchRow({ label, note, on, onChange, name }) {
+export function SwitchRow({ label, note, on, onChange, name, icon }) {
   return (
     <button type="button" className="ob-switch" role="switch" aria-checked={Boolean(on)} aria-label={name} onClick={() => onChange(!on)}>
-      <span>{label}{note && <small>{note}</small>}</span><i aria-hidden="true" />
+      {icon && <BarIcon name={icon} />}<span>{label}{note && <small>{note}</small>}</span><i aria-hidden="true" />
     </button>
   );
 }
 
-export function PanelRow({ icon, label, note, hint, onClick, danger, ...rest }) {
+export function PanelRow({ icon, label, note, hint, isKey, onClick, danger, ...rest }) {
   const Tag = rest.href ? "a" : "button";
   return (
     <Tag {...(rest.href ? {} : { type: "button" })} className={`ob-row${danger ? " is-danger" : ""}`} onClick={onClick} {...rest}>
-      {icon && <BarIcon name={icon} />}<span>{label}{note && <small>{note}</small>}</span>{hint && <kbd>{hint}</kbd>}
+      {icon && <BarIcon name={icon} />}<span>{label}{note && <small>{note}</small>}</span>{hint && <kbd className={isKey ? "is-key" : undefined}>{hint}</kbd>}
     </Tag>
   );
 }

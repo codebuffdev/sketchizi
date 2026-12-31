@@ -11,10 +11,16 @@ test("the menu has the same space left and right, and shows no empty lists", asy
   await expect(menu(page).getByRole("button", { name: /Canvas$|Cloud Files|Open File/ })).toHaveCount(0);
   await expect(menu(page).getByText(/Recent files|Local drafts/).filter({ visible: true })).toHaveCount(0);
   const space = await menu(page).evaluate((box) => {
-    const outer = box.getBoundingClientRect(), inner = box.querySelector('[aria-label="How tabs are shown"]').getBoundingClientRect();
-    return [inner.left - outer.left, outer.right - inner.right].map(Math.round);
+    const outer = box.getBoundingClientRect(), row = box.querySelector(".ob-row.is-still"), icon = row.querySelector("svg").getBoundingClientRect(), choice = row.querySelector('[aria-label="How tabs are shown"]').getBoundingClientRect();
+    return [icon.left - outer.left, outer.right - choice.right].map(Math.round);
   });
   expect(space[0]).toBe(space[1]);
+  // Every line has an icon and the same height.
+  const rows = await menu(page).locator(".ob-row, .ob-switch").evaluateAll((all) => all.map((row) => [Boolean(row.querySelector(":scope > svg")), Math.round(row.getBoundingClientRect().height)].join()));
+  expect(rows.length).toBeGreaterThan(6);
+  expect(new Set(rows).size).toBe(1);
+  await expect(menu(page).getByRole("link", { name: "Write a review" })).toBeVisible();
+  await expect(menu(page).getByRole("link", { name: "Meet the maker" })).toHaveAttribute("target", "_blank");
 });
 
 test("a closed drawing is listed under Files, opens again, and can be deleted", async ({ page }) => {
