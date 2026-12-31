@@ -225,3 +225,23 @@ test("the host can remove someone, who keeps the page and cannot come back in", 
   expect(server.only().clients.size).toBe(1);
   expect(problems).toEqual([]);
 });
+
+test("the host is told when someone leaves or loses the connection, not when they only refresh", async ({ browser }) => {
+  test.setTimeout(60000);
+  const { ana, ben, server } = await share(browser, "markdown", async () => {}, { allow: false });
+  await ben.reload();
+  await expect.poll(() => server.only().clients.size).toBe(2);
+  await ana.waitForTimeout(6500);
+  await expect(ana.getByText("Ben lost connection")).toHaveCount(0);
+  await ben.locator(".session-faces").click();
+  await ben.getByRole("button", { name: "Leave", exact: true }).click();
+  await ben.locator(".collaboration-lifecycle-confirm-backdrop").getByRole("button", { name: "Leave" }).click();
+  await expect(ana.getByText("Ben left the session.")).toBeVisible();
+  await shoot(ana, "share-left");
+  await ben.goto(`/collab/${server.only().id}`);
+  await ben.getByLabel("Your name").fill("Ben");
+  await ben.getByRole("button", { name: "Join collaboration" }).click();
+  await expect.poll(() => server.only().clients.size).toBe(2);
+  await ben.close();
+  await expect(ana.getByText("Ben lost connection. They can come back with the same link.")).toBeVisible({ timeout: 9000 });
+});

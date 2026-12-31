@@ -26,6 +26,8 @@ import { flushOpenEditors } from "../../hooks/useFlushOnLeave.js";
 
 const filesById = (files) => Object.fromEntries((files || []).filter((file) => file?.id).map((file) => [file.id, file]));
 
+const LOST_AFTER_MS = 6000; // a refresh is over by then
+
 export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady }) {
   const collaborationRef = useRef(null);
   const collaborationRemoteUpdateRef = useRef(false);
@@ -321,6 +323,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     collaborationSessionInfoRef.current = { id: roomId, name: sessionName.trim() };
     setCollaborationError("");
     setCollaborationRole(null);
+    const lostTimers = new Map(); // participant -> the wait before the host is told
     const client = new SketchiziCollaboration({
       roomId,
       sessionName,
@@ -331,6 +334,17 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       isSharing: () => !pageRef.current && isRoomOnScreen(),
       onState: applyCollaborationState,
       onCursor: (participantId, cursor, view) => cursorStoreRef.current.set(participantId, cursor, view),
+      // The host hears when someone goes. A refresh or a short gap is not worth a word, so a lost connection waits a little.
+      onDeparture: ({ person, left }) => {
+        if (client.role !== "host") return;
+        const id = person.participantId;
+        clearTimeout(lostTimers.get(id));
+        if (left) { showToast(`${person.displayName} left the session.`, "info"); return; }
+        lostTimers.set(id, setTimeout(() => {
+          const isStillGone = client.presence.some((item) => item.participantId === id && item.status === "disconnected");
+          if (client.joined && isStillGone) showToast(`${person.displayName} lost connection. They can come back with the same link.`, "info");
+        }, LOST_AFTER_MS));
+      },
       onPresence: (participants) => {
         const next = Array.isArray(participants) ? participants : [];
         cursorStoreRef.current.replace(next);

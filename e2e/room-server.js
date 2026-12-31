@@ -63,7 +63,11 @@ export function createRooms() {
       if (target) { target.room = null; send(target, { type: "session-ended", roomId: room.id, message: "The host removed you from this session." }); }
       for (const each of room.clients) send(each, { type: "presence:remove", roomId: room.id, clientId: message.participantId });
     } else if (message.type === "terminate") { for (const other of others(room, client)) send(other, { type: "session-ended", roomId: room.id, message: "The host ended the collaboration session." }); rooms.delete(room.id); }
-    else if (message.type === "leave") room.clients.delete(client);
+    else if (message.type === "leave") {
+      room.clients.delete(client);
+      client.room = null;
+      for (const each of room.clients) send(each, { type: "presence:remove", roomId: room.id, clientId: client.id });
+    }
   }
 
   return {
@@ -82,7 +86,11 @@ export function createRooms() {
       await context.routeWebSocket(/\/collaboration$/, (ws) => {
         const client = { ws };
         ws.onMessage((text) => receive(client, JSON.parse(text)));
-        ws.onClose(() => client.room?.clients.delete(client));
+        ws.onClose(() => {
+          const { room } = client;
+          if (!room?.clients.delete(client)) return;
+          for (const each of room.clients) send(each, { type: "presence:update", roomId: room.id, clientId: client.id, presence: { status: "disconnected" } });
+        });
       });
     },
   };

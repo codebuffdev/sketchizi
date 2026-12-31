@@ -171,6 +171,7 @@ export class SketchiziCollaboration {
     onChatError,
     onHostRecovery,
     onCursor,
+    onDeparture,
     getScene = null,
     isSharing = null,
   }) {
@@ -198,6 +199,8 @@ export class SketchiziCollaboration {
     this.onChatError = onChatError;
     this.onHostRecovery = onHostRecovery;
     this.onCursor = onCursor;
+    this.onDeparture = onDeparture; // someone went: they left, or their connection is gone
+    this.removedIds = new Set();
     // The scene of the room, and whether the room is what this person has on screen. A room is one tab: other tabs are private.
     this.getScene = getScene;
     this.isSharing = typeof isSharing === "function" ? isSharing : () => true;
@@ -338,6 +341,7 @@ export class SketchiziCollaboration {
   /** Out of the room, for as long as the session goes on. The server tells the others, and does not let this person back in. */
   removeParticipant(participantId) {
     if (!this.joined || this.role !== "host" || !participantId || participantId === this.clientId) return false;
+    this.removedIds.add(participantId);
     logger.info("Collaboration participant removed", { category: "collaboration", roomId: this.roomId, clientId: this.clientId });
     return this.send({ type: "participant:remove", roomId: this.roomId, clientId: this.clientId, participantId });
   }
@@ -1437,13 +1441,17 @@ export class SketchiziCollaboration {
           : [...this.presence, next];
         this.keepOwnColor();
         this.onPresence?.(this.presence);
+        if (known?.status === "connected" && next.status === "disconnected") this.onDeparture?.({ person: next, left: false });
         break;
       }
 
-      case "presence:remove":
+      case "presence:remove": {
+        const gone = this.presence.find((item) => item.participantId === message.clientId);
+        if (gone && !this.removedIds.has(message.clientId)) this.onDeparture?.({ person: gone, left: true });
         this.presence = this.presence.filter((item) => item.participantId !== message.clientId);
         this.onPresence?.(this.presence);
         break;
+      }
 
       case "presence":
         if (Array.isArray(message.participants)) {

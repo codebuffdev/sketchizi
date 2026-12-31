@@ -122,3 +122,17 @@ test("only the host can remove someone, and never themselves", () => {
   assert.equal(client.removeParticipant("someone"), true);
   assert.deepEqual(client.sent.map(({ type, participantId }) => [type, participantId]), [["participant:remove", "someone"]]);
 });
+
+test("the host hears who left or lost the connection, but not about someone they removed themselves", () => {
+  const gone = [];
+  const client = room({ onDeparture: ({ person: who, left }) => gone.push([who.participantId, left]) });
+  client.role = "host";
+  client.presence = ["a", "b", "c"].map((id) => person(id, "#7c3aed", 1));
+  const receive = (message) => client.handleMessage({ roomId: client.roomId, ...message });
+  receive({ type: "presence:update", clientId: "a", presence: { status: "disconnected" } });
+  receive({ type: "presence:update", clientId: "a", presence: { status: "disconnected" } });
+  receive({ type: "presence:remove", clientId: "b" });
+  client.removeParticipant("c");
+  receive({ type: "presence:remove", clientId: "c" });
+  assert.deepEqual(gone, [["a", false], ["b", true]]);
+});
