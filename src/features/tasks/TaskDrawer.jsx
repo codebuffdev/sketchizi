@@ -3,7 +3,7 @@ import { Check, Lock, Plus, RotateCcw, Trash2, X } from "./icons.jsx";
 import { CanvasPill, CheckCircle, PortalLayer, PriorityBadge } from "./TaskParts.jsx";
 import { LinkBlockerMenu, PropPopover, TagPicker, TimerLength } from "./TaskInspectorParts.jsx";
 import {
-  MAX_TITLE_LENGTH, PRIORITIES, STATUSES, eligibleBlockers, formatBlockerNames, formatDue, formatMinutes, localDateString, nextWeekDate, shortTitle,
+  MAX_TITLE_LENGTH, PRIORITIES, STATUSES, eligibleBlockers, formatBlockerNames, formatDue, formatMinutes, localDateString, minutesInWords, nextWeekDate, shortTitle,
 } from "./taskModel.js";
 import { isTimed } from "./taskTimer.js";
 import { taskActions, useBlockers, useTaskStore } from "./useTaskStore.js";
@@ -119,7 +119,7 @@ export default function TaskDrawer({ task, tasks, edges, onClose, onOpenCanvas, 
               <div className="tm-focus-row">
                 <button type="button" className={`tm-focus-go${running ? " is-running" : ""}`}
                   onClick={() => taskActions.toggleTimer(task.id)}>
-                  {running ? "Pause" : started ? "Continue" : timer.mode === "Pomodoro" ? `Focus for ${timer.pomodoroMinutes} minutes` : "Start the stopwatch"}
+                  {running ? "Pause" : started ? "Continue" : timer.mode === "Pomodoro" ? `Focus for ${minutesInWords(timer.pomodoroMinutes)}` : "Start the stopwatch"}
                 </button>
                 {(running || started) && <button type="button" className="tm-icon-btn" aria-label="Reset timer" title="Start again from the full time" onClick={() => taskActions.resetTimer()}><RotateCcw size={15} /></button>}
               </div>

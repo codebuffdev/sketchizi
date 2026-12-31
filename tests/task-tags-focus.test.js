@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { focusTotals, keepPast, normalizePast } from "../src/features/tasks/focusLog.js";
-import { TAG_COLORS, cleanTag, createTask, tagsOf } from "../src/features/tasks/taskModel.js";
+import { TAG_COLORS, cleanTag, createTask, minutesInWords, parseMinutes, tagsOf } from "../src/features/tasks/taskModel.js";
 import { TASK_STORAGE_KEY, createTaskStore } from "../src/features/tasks/taskStore.js";
 
 const NOW = new Date(2026, 11, 31, 12).getTime(), DAY = 864e5; // a Thursday
@@ -63,4 +63,11 @@ test("a tag is set, changed and taken away on a task", () => {
   assert.equal(store.getState().tasks[0].tag, "big-idea");
   store.actions.setTag(id, "");
   assert.equal(store.getState().tasks[0].tag, "");
+});
+
+test("a length is understood in minutes and in hours", () => {
+  const known = { "90": 90, "2h": 120, "2 hours": 120, "1.5h": 90, "1,5 h": 90, "1h 30m": 90, "1h30": 90, "1:30": 90, "0:45": 45, "45 min": 45, " 25m ": 25 };
+  for (const [typed, minutes] of Object.entries(known)) assert.equal(parseMinutes(typed), minutes, typed);
+  for (const typed of ["", "h", "soon", "0", "-5", "1:75", "2h 3h"]) assert.equal(parseMinutes(typed), null, typed);
+  assert.deepEqual([1, 25, 60, 90, 120, 121].map(minutesInWords), ["1 minute", "25 minutes", "1 hour", "1 hour 30 minutes", "2 hours", "2 hours 1 minute"]);
 });

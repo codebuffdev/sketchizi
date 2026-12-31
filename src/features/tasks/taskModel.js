@@ -404,6 +404,23 @@ export function formatMinutes(minutes) {
   return m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 60)}h`;
 }
 
+/**
+ * A length as it is typed, in minutes: "90", "2h", "1.5h", "1h 30m", "1h30", "1:30", "45 min". Null when it is no length.
+ */
+export function parseMinutes(text) {
+  const typed = String(text ?? "").trim().toLowerCase().replace(",", ".");
+  const clock = /^(\d+):([0-5]?\d)$/.exec(typed);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]) || null;
+  const parts = /^(?:(\d*\.?\d+)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*(?:m(?:in(?:ute)?s?)?)?)?$/.exec(typed);
+  return (parts && Math.round(Number(parts[1] || 0) * 60 + Number(parts[2] || 0))) || null;
+}
+
+/** "25 minutes", "2 hours", "1 hour 30 minutes". */
+export function minutesInWords(minutes) {
+  const hours = Math.floor(minutes / 60), rest = minutes % 60, some = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  return [hours && some(hours, "hour"), (rest || !hours) && some(rest, "minute")].filter(Boolean).join(" ");
+}
+
 // ------------------------------------------------------------------ search
 
 /** Subsequence fuzzy score; -1 means no match. Rewards prefixes, word starts and runs. */

@@ -92,6 +92,22 @@ test("a tag is given in the open task, has one colour everywhere, and one click 
   await expect(page.locator(".tm-card")).toHaveCount(7);
 });
 
+test("a length can be typed in hours, and is said in hours", async ({ page }) => {
+  await open(page);
+  await row(page, "Test the form").click();
+  const drawer = page.getByRole("dialog", { name: "Task", exact: true }), other = drawer.getByRole("textbox", { name: /^Another length/ });
+  for (const [typed, shown, words] of [["2h", "2h", "2 hours"], ["1.5h", "1h 30m", "1 hour 30 minutes"], ["120", "2h", "2 hours"], ["1:15", "1h 15m", "1 hour 15 minutes"]]) {
+    await other.fill(typed);
+    await page.keyboard.press("Enter");
+    await expect(other).toHaveValue(shown);
+    await expect(drawer.getByRole("button", { name: `Focus for ${words}` })).toBeVisible();
+    expect(await other.evaluate((field) => field.scrollWidth - field.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await other.fill("soon");
+  await page.keyboard.press("Enter");
+  await expect(other).toHaveValue("1h 15m"); // no length: nothing changes
+});
+
 test("the list goes by day, late tasks move to today with Undo, and a typed day is understood", async ({ page }) => {
   await open(page);
   const names = page.locator(".tm-group h2");

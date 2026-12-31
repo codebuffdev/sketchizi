@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "./icons.jsx";
-import { MAX_POMODORO_MINUTES, MIN_POMODORO_MINUTES, POMODORO_PRESETS, clampPomodoroMinutes, cleanTag, tagKey } from "./taskModel.js";
+import { MAX_POMODORO_MINUTES, POMODORO_PRESETS, clampPomodoroMinutes, cleanTag, formatMinutes, parseMinutes, tagKey } from "./taskModel.js";
 import { Tag } from "./TaskParts.jsx";
 import { taskActions, useTags } from "./useTaskStore.js";
 
@@ -122,14 +122,15 @@ export function TagPicker({ tag, onPick }) {
   );
 }
 
-/** How long to work: 15, 25, 45 or 60 minutes, another number, or a stopwatch that counts up. */
+/** How long to work: 15, 25, 45 or 60 minutes, another length ("90", "2h", "1h 30m"), or a stopwatch that counts up. */
 export function TimerLength({ timer, disabled = false }) {
   const pomodoro = timer.mode === "Pomodoro", minutes = timer.pomodoroMinutes;
-  const other = pomodoro && !POMODORO_PRESETS.includes(minutes) ? String(minutes) : "";
+  const other = pomodoro && !POMODORO_PRESETS.includes(minutes) ? formatMinutes(minutes) : "";
   const [draft, setDraft] = useState(other);
   useEffect(() => setDraft(other), [other]);
   const commit = () => {
-    if (/^\d+$/.test(draft) && draft !== other) taskActions.pickTimerLength(clampPomodoroMinutes(draft));
+    const typed = draft === other ? null : parseMinutes(draft);
+    if (typed) taskActions.pickTimerLength(clampPomodoroMinutes(typed));
     setDraft(other);
   };
   return (
@@ -137,9 +138,9 @@ export function TimerLength({ timer, disabled = false }) {
       {POMODORO_PRESETS.map((length) => (
         <button key={length} type="button" aria-label={`${length} minutes`} aria-pressed={pomodoro && length === minutes} disabled={disabled} onClick={() => taskActions.pickTimerLength(length)}>{length}</button>
       ))}
-      <input className={other ? "is-on" : ""} inputMode="numeric" maxLength={3} placeholder="Other" value={draft} disabled={disabled}
-        aria-label={`Other number of minutes, ${MIN_POMODORO_MINUTES} to ${MAX_POMODORO_MINUTES}`}
-        onChange={(e) => setDraft(e.target.value.replace(/\D/g, ""))} onBlur={commit}
+      <input className={other ? "is-on" : ""} maxLength={12} placeholder="or 2h" autoComplete="off" enterKeyHint="done" title="Another length, like 90, 2h or 1h 30m" value={draft} disabled={disabled}
+        aria-label={`Another length, like 90, 2h or 1h 30m, up to ${MAX_POMODORO_MINUTES / 60} hours`}
+        onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape" && draft !== other) { e.stopPropagation(); setDraft(other); } }} />
       <button type="button" aria-pressed={!pomodoro} disabled={disabled} onClick={() => taskActions.pickTimerLength("Stopwatch")}>Stopwatch</button>
     </div>

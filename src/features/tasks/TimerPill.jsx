@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { BarPopover } from "../../components/app/barParts.jsx";
 import { TimerLength } from "./TaskInspectorParts.jsx";
+import { minutesInWords } from "./taskModel.js";
 import { ROUNDS, timerProgress, workToday } from "./taskTimer.js";
 import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
 import { timerWords } from "./timerWords.js";
@@ -36,7 +37,7 @@ export default function TimerPill({ onOpenTask }) {
     <BarPopover name="timer" label={`Timer: ${words.clock}${task ? `, ${task.title}` : ""}`} className={`is-${phase}${ended ? " is-ended" : ""}`} panelClassName="ob-timer-panel" panelLabel="Timer"
       openOn={ended ? event : null} button={<><Ring part={ended ? 1 : timerProgress(timer, now)} /><b>{words.clock}</b>{!ended && <span>{focus ? task?.title : "Break"}</span>}</>}>
       {(close) => <>
-        {phase === "over" ? <h3>Well done, {timer.pomodoroMinutes} minutes</h3> : phase === "break" ? <h3>Break</h3> : phase === "back" ? <h3>The break is over</h3> : null}
+        {phase === "over" ? <h3>Well done, {minutesInWords(timer.pomodoroMinutes)}</h3> : phase === "break" ? <h3>Break</h3> : phase === "back" ? <h3>The break is over</h3> : null}
         {task && <button type="button" className={focus ? "ob-timer-task" : "ob-timer-task is-next"} title="Open this task in Todo" onClick={() => { close(); onOpenTask?.(task.id); }}>{task.title}</button>}
         {!ended && <div className="ob-timer-clock" role="timer">{words.clock}{!timer.running && <small>{words.state}</small>}</div>}
         {timer.mode === "Pomodoro" && <div className="ob-timer-rounds" title="A long break comes after four">{Array.from({ length: ROUNDS }, (_, index) => <i key={index} className={index < rounds ? "is-full" : ""} />)}<span>{count} today</span></div>}

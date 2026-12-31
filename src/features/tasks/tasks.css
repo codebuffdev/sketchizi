@@ -490,7 +490,8 @@ input.sketchizi-quick-input:focus, input.sketchizi-quick-input:focus-visible { o
 .app .tm-length button, .tm-length button { flex: none; height: 30px; min-height: 0; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--ob-soft, var(--tm-muted)); font: 400 14px/1 inherit; font-family: inherit; font-size: 14px; cursor: pointer; }
 .app .tm-length button:hover:not(:disabled), .tm-length button:hover:not(:disabled) { background: var(--ob-hover, var(--tm-hover)); }
 .app .tm-length button[aria-pressed="true"], .tm-length button[aria-pressed="true"], .tm-length input.is-on { background: var(--ob-on, var(--tm-hot, var(--tm-inset))); color: var(--ob-ink, var(--tm-ink)); font-weight: 600; }
-.app .tm-length input, .tm-length input { flex: none; box-sizing: border-box; width: 52px; height: 30px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--ob-ink, var(--tm-ink)); font: 400 14px inherit; font-family: inherit; font-size: 14px; text-align: center; }
+.app .tm-length input, .tm-length input { flex: none; box-sizing: border-box; width: 66px; height: 30px; min-height: 0; margin: 0; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; box-shadow: none; color: var(--ob-ink, var(--tm-ink)); font: 400 14px inherit; font-family: inherit; font-size: 14px; text-align: center; }
+:is(.app, .tm-theme) .tm-length input:is(:focus, :focus-visible) { outline: none; box-shadow: none; background: var(--ob-on, var(--tm-hot, var(--tm-inset))); }
 .tm-length input::placeholder { color: var(--ob-soft, var(--tm-muted)); opacity: 1; }
 .tm-length button:last-child { margin-left: auto; }
 .tm-length :disabled { opacity: .5; cursor: not-allowed; }
