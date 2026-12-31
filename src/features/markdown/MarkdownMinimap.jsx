@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   MINIMAP_PAD, MINIMAP_WIDTH, hitsThumb, minimapLayout, minimapScaleX, minimapScaleY, scrollTopForPoint, scrollTopForThumbTop, wordBars,
 } from "./minimapModel.js";
-import { DRAWING_PICTURE_EVENT, paintDrawing } from "../page-drawing/drawingMiniature.js";
+import { DRAWING_PICTURE_EVENT, paintDrawing, thumbnail } from "../page-drawing/drawingMiniature.js";
 
 const cssVar = (el, name, fallback) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 
 /** Paints the whole page as a miniature: headings bright, text as word-shaped bars, code / tables / images as blocks. */
-function paint(canvas, { editor, article, root, scaleX, scaleY, width, height }) {
+function paint(canvas, { editor, article, root, scaleX, scaleY, width, height, repaint }) {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.max(1, Math.round(width * dpr));
   canvas.height = Math.max(1, Math.round(height * dpr));
@@ -72,20 +72,22 @@ function paint(canvas, { editor, article, root, scaleX, scaleY, width, height })
       const f = (block.querySelector(".mdb-diagram-frame") || block).getBoundingClientRect();
       pill(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, muted, 0.13, 3);
       const svg = block.querySelector(".sk-diagram-svg svg");
-      if (svg) paintDrawing(ctx, svg, [scaleX, 0, 0, scaleY, px(0), py(0)], text);
+      if (svg) paintDrawing(ctx, svg, [scaleX, 0, 0, scaleY, px(0), py(0)], text, repaint);
       continue;
     }
     if (classes.contains("mdb-drawing")) { // its own lines, so it can be recognised
       const svg = block.querySelector(".mdb-drawing-picture svg");
-      if (svg) paintDrawing(ctx, svg, [scaleX, 0, 0, scaleY, px(0), py(0)], text);
+      if (svg) paintDrawing(ctx, svg, [scaleX, 0, 0, scaleY, px(0), py(0)], text, repaint);
       else pill(px(r.left), py(r.top), r.width * scaleX, r.height * scaleY, muted, 0.13, 3);
       const caption = block.querySelector(".mdb-drawing-caption"), c = caption?.getBoundingClientRect();
       if (caption?.value) words(caption.value, c, { color: muted, alpha: 0.62, thick: 0.46, charWidth: 6.5, lineHeight: c.height, wrap: false });
       continue;
     }
     if (classes.contains("mdb-image")) {
-      const f = (block.querySelector(".mdb-image-frame") || block).getBoundingClientRect();
-      pill(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, accent, 0.3, 3);
+      const img = block.querySelector(".mdb-image-frame > img"), small = img && thumbnail(img);
+      const f = (img || block.querySelector(".mdb-image-frame") || block).getBoundingClientRect();
+      if (small) { ctx.globalAlpha = 1; ctx.drawImage(small, px(f.left), py(f.top), f.width * scaleX, f.height * scaleY); }
+      else pill(px(f.left), py(f.top), f.width * scaleX, f.height * scaleY, muted, 0.13, 3); // not loaded yet, or broken
       continue;
     }
     if (classes.contains("mdb-table")) {
@@ -174,7 +176,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     const scaleY = minimapScaleY({ docHeight, scaleX });
     const layout = minimapLayout({ scrollTop: editor.scrollTop, clientHeight, docHeight, trackHeight, scaleY });
     geoRef.current = { clientHeight, docHeight, trackHeight, scaleY, layout };
-    if (redraw) paint(canvas, { editor, article, root, scaleX, scaleY, width: track.clientWidth, height: Math.max(1, Math.ceil(layout.contentHeight)) });
+    if (redraw) paint(canvas, { editor, article, root, scaleX, scaleY, width: track.clientWidth, height: Math.max(1, Math.ceil(layout.contentHeight)), repaint: () => article.dispatchEvent(new Event(DRAWING_PICTURE_EVENT)) });
     canvas.style.transform = `translateY(${-layout.offset}px)`;
     // The card is only as tall as the miniature (up to the space there is), so a short page gets a small card, not a column.
     const cardHeight = Math.round(Math.min(layout.contentHeight + 8, trackHeight));
@@ -205,6 +207,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
     editor.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
     article?.addEventListener(DRAWING_PICTURE_EVENT, onResize);
+    article?.addEventListener("load", onResize, true); // its images; "load" does not bubble
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
     if (observer) { [editor, article, track].forEach((el) => el && observer.observe(el)); }
     document.fonts?.ready?.then(() => schedule(true)).catch(() => {});
@@ -213,6 +216,7 @@ export default function MarkdownMinimap({ editorRef, articleRef, rootRef, versio
       editor.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       article?.removeEventListener(DRAWING_PICTURE_EVENT, onResize);
+      article?.removeEventListener("load", onResize, true);
       observer?.disconnect();
     };
   }, [editorRef, articleRef, schedule]);

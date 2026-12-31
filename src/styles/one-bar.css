@@ -132,8 +132,20 @@
 .app .ob-timer-ask:hover { background: var(--ob-hover); color: var(--ob-ink); }
 
 /* the save state */
-.ob-save-head { padding-bottom: 12px; }
-.ob-save-line { padding-top: 4px; color: var(--ob-soft); font-size: 14.5px; }
+.ob-save-panel.ob-panel { width: 312px; padding: 6px 16px; }
+.ob-save-panel .ob-group { padding: 6px 0; }
+.app .ob-save-panel :is(.ob-row, .canvas-tabs-active-menu-action-button) { gap: 12px; min-height: 36px; padding-block: 4px; font-size: 14.5px; }
+.ob-save-panel :is(.ob-row, .canvas-tabs-active-menu-action-button) > svg { width: 17px; height: 17px; }
+.ob-save-panel .ob-head { min-height: 28px; font-size: 13px; }
+.ob-save-panel .ob-save-head { padding-bottom: 10px; }
+.ob-save-name { display: flex; align-items: center; gap: 6px; }
+.ob-save-name .ob-title { flex: 1; min-width: 0; font-size: 16px; }
+.app .ob-panel .ob-save-rename { display: grid; flex: none; place-items: center; width: 32px; height: 32px; min-width: 0; min-height: 0; margin-right: -8px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ob-soft); cursor: pointer; }
+.app .ob-panel .ob-save-rename:hover { background: var(--ob-hover); color: var(--ob-ink); }
+.ob-save-line { color: var(--ob-soft); font-size: 13.5px; }
+.ob-panel .ob-save-size { display: flex; justify-content: space-between; margin-top: 8px; font-size: 14px; }
+.ob-save-size > span { color: var(--ob-soft); }
+.ob-save-size > b { font-weight: 600; }
 .ob-ask { display: grid; gap: 4px; padding: 6px 0; }
 .ob-ask > span { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 

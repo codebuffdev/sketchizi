@@ -335,6 +335,13 @@ export function convertBlock(blocks, id, spec) {
   return ensureBlocks(list);
 }
 
+/** The same for several blocks in one step. Numbered items count on from the first one. */
+export function convertBlocks(blocks, ids, spec) {
+  let next = blocks;
+  ids.forEach((id, index) => { next = convertBlock(next, id, spec.type === "li" && spec.ordered && index ? { ...spec, number: undefined } : spec); });
+  return next;
+}
+
 export function insertAfter(blocks, id, newBlocks) {
   const i = indexOfId(blocks, id);
   const list = [...blocks];

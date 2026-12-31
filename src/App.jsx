@@ -115,6 +115,8 @@ import { buildLinkAddress, parseLinkAddress, toMarkdownLink } from "./features/l
 import { ensureAnchor, readAnchors } from "./features/links/anchors.js";
 import { backlinksFor, buildLinkIndex, describeAddress, resolveStatus } from "./features/links/linkIndex.js";
 import PageDrawing from "./features/page-drawing/PageDrawing.jsx";
+import { cleanMarkdown, isMarkdownFile, markdownTabName } from "./features/files/markdownFile.js";
+import { measureOpenDocument } from "./features/workspace/openDocumentSize.js";
 import { elementsOnSpot, spotAddress, spotCenter } from "./features/page-drawing/drawingSpots.js";
 import { OPEN_TEMPLATES_EVENT, middleOfView, offsetForTemplate, selectionOf } from "./features/design/templates/templatePlace.js";
 import { sceneOfTab } from "./features/workspace/tabScene.js";
@@ -1191,6 +1193,24 @@ function App() {
 
   // "Open Local File" from the welcome screen: the file is chosen first, so that cancelling leaves the welcome screen as it
   // was. Then make sure a canvas exists, and hand off to the normal file-open flow once its editor is mounted.
+  /** Bytes the open tab takes when saved, and how many of them are its images. */
+  const measureDocument = useCallback(() => {
+    const api = apiRef.current;
+    if (!api) return null;
+    try { return measureOpenDocument(api, documentMetadataRef.current, canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current)); }
+    catch { return null; }
+  }, [activeCanvasIdRef, canvasTabsRef]);
+
+  const openMarkdownFile = useCallback((name, text) => {
+    createCanvasTab({ name: markdownTabName(name), type: "markdown", markdownText: cleanMarkdown(text) });
+    showToast(`Opened ${name}`);
+  }, [createCanvasTab, showToast]);
+  const dropMarkdownOnWelcome = useCallback(async (file) => {
+    const text = await file.text();
+    startupChoiceMadeRef.current = true;
+    setStartupChooserOpen(false);
+    openMarkdownFile(file.name, text);
+  }, [openMarkdownFile]);
   const openLocalFileFromStartup = useCallback(async () => {
     if (pickingFileRef.current) return;
     pickingFileRef.current = true;
@@ -1198,6 +1218,7 @@ function App() {
     pickingFileRef.current = false;
     if (!picked) return;
     startupChoiceMadeRef.current = true;
+    if (isMarkdownFile(picked.name)) { setStartupChooserOpen(false); openMarkdownFile(picked.name, picked.text); return; }
     if (canvasTabsRef.current.length === 0) createCanvasTab({ gridSetup: false });
     setStartupChooserOpen(false);
     const startedAt = Date.now();
@@ -1210,7 +1231,7 @@ function App() {
       if (Date.now() - startedAt < 3000) window.requestAnimationFrame(attempt);
     };
     window.requestAnimationFrame(attempt);
-  }, [createCanvasTab, fileActionsRef, activeCanvasIdRef, canvasTabsRef, persistCanvasTabs, currentFileRef]);
+  }, [createCanvasTab, fileActionsRef, activeCanvasIdRef, canvasTabsRef, persistCanvasTabs, currentFileRef, openMarkdownFile]);
 
   useEffect(() => {
     const handleWorkspaceCanvasChoice = (event) => {
@@ -1223,16 +1244,19 @@ function App() {
 
   // "This computer" in the + menu opens the file in its own tab, and leaves the active one as it is.
   useEffect(() => {
-    const openLocalFileInNewTab = () => {
+    const openLocalFileInNewTab = async () => {
       // The file is picked first, so that nothing is left behind when the person cancels.
       if (apiRef.current) { fileActionsRef.current.openDrawingFromDisk?.({ newTab: true }); return; }
+      const picked = await fileActionsRef.current.pickDrawingFromDisk?.();
+      if (!picked) return;
+      if (isMarkdownFile(picked.name)) { openMarkdownFile(picked.name, picked.text); return; }
       startupChoiceMadeRef.current = true;
       setStartupChooserOpen(false);
       createCanvasTab({ gridSetup: false });
       const createdId = activeCanvasIdRef.current;
       persistCanvasTabs(canvasTabsRef.current.map((tab) => tab.id === createdId ? { ...tab, type: "canvas" } : tab));
       window.requestAnimationFrame(() => {
-        Promise.resolve(fileActionsRef.current.openDrawingFromDisk?.()).then(() => {
+        Promise.resolve(fileActionsRef.current.openDrawingFromDisk?.({ picked })).then(() => {
           const openedName = currentFileRef.current?.name;
           if (!openedName) return;
           const cleanName = openedName.replace(/\.(sketchizi|excalidraw|json)$/i, "");
@@ -1905,6 +1929,16 @@ function App() {
       canEdit: collaborationCanEdit,
       scene: () => sceneOfTab(canvasTabsRef.current.find((tab) => tab.id === activeMarkdownTab.id), activeMarkdownTab.id === activeCanvasIdRef.current ? apiRef.current : null),
       open: (spot, { fresh = false } = {}) => setPageDrawing({ tabId: activeMarkdownTab.id, spot, fresh }),
+      // Its images in a lower resolution: `{ before, after }` in bytes.
+      shrink: async (spot) => {
+        const api = apiRef.current, tabId = activeMarkdownTab.id;
+        if (!api || tabId !== activeCanvasIdRef.current) return { before: 0, after: 0 };
+        const { shrinkTargets } = await import("./features/page-drawing/drawingSize.js"), { optimizeEmbeddedImages } = await import("./features/workspace/cloudImageOptimizer.js");
+        const done = await optimizeEmbeddedImages({ api, targets: shrinkTargets(elementsOnSpot(api.getSceneElements(), spot), api.getFiles()), stillWanted: () => tabId === activeCanvasIdRef.current && apiRef.current === api });
+        persistActiveCanvasSnapshot(api.getSceneElementsIncludingDeleted(), api.getAppState());
+        setCanvasTabs(canvasTabsRef.current); // the page redraws its pictures from the tabs
+        return { before: done.reduce((sum, item) => sum + item.before, 0), after: done.reduce((sum, item) => sum + item.after, 0) };
+      },
     },
     openSvgAsCanvas, tabs: canvasTabs, open: openSketchiziLink, closed: closedTabs, reopenClosed: reopenClosedTab };
   useEffect(() => setLinkHost({
@@ -2336,6 +2370,7 @@ function App() {
         chapterNav={chapterNav}
         onNavigateChapter={navigateToChapter}
         onDownloadRecoveryBackup={downloadRecoveryBackup}
+        measureDocument={measureDocument}
         onDownloadCanvas={downloadCanvasFile}
         onOpenExportStudio={() => setExportStudioOpen(true)}
         onOpenByodbModal={() => setByodbModalOpen(true)}
@@ -2665,6 +2700,7 @@ function App() {
             onDevMode={() => setByodbModalOpen(true)}
             onBrowserFiles={() => setBrowserFilesOpen(true)}
             onLocalFile={openLocalFileFromStartup}
+            onMarkdownFile={dropMarkdownOnWelcome}
             onRemoteFiles={openDashboard}
             onBack={canvasTabs.length > 0 ? () => { startupChoiceMadeRef.current = true; setStartupChooserOpen(false); } : null}
           />

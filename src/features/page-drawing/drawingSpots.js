@@ -62,6 +62,7 @@ export function freeSpot(elements, text, random = Math.random) {
 export function drawingsAsImages(text, images) {
   return String(text).replace(/^```sketchizi-diagram[ \t]*\n(drawing:-?\d{1,2}_-?\d{1,2})[ \t]*\n([\s\S]*?)^```[ \t]*$/gm, (_block, address, rest) => {
     const caption = (/^caption\s*:(.*)$/m.exec(rest)?.[1] || "").trim(), source = images.get(address);
-    return source ? `![${(caption || "Drawing").replace(/[[\]\\]/g, "\\$&")}](${source})` : caption;
+    const width = /^width\s*:\s*(\d{1,3})\s*$/m.exec(rest)?.[1];
+    return source ? `![${(caption || "Drawing").replace(/[[\]\\]/g, "\\$&")}](${source}${width ? ` "md-width=${width}%"` : ""})` : caption;
   });
 }

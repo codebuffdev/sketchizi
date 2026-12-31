@@ -1,7 +1,7 @@
 /* A drawing in a Markdown page, and the bar shown while it is open. */
 .mdb-drawing { margin: 10px 0; border-radius: 10px; }
 .mdb-drawing-body { position: relative; display: flex; justify-content: center; min-height: 48px; border-radius: 10px; cursor: default; }
-.mdb-drawing-picture { max-width: 100%; }
+.mdb-drawing-picture { width: 100%; }
 .mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-body { box-shadow: 0 0 0 1px var(--mdt-border-strong); }
 .app .mdt-root .mdb-drawing:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; } /* its picture has the frame */
 .mdb-drawing:focus-visible .mdb-drawing-body { box-shadow: 0 0 0 2px var(--mdt-accent); }
@@ -9,11 +9,20 @@
 .mdb-drawing-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; }
 .mdb-drawing-actions button { display: grid; place-items: center; height: 28px; padding: 0 12px; border: 1px solid var(--mdt-border-strong); border-radius: 8px; background: var(--mdt-paper); font: 600 12px/1 var(--mdt-sans) !important; }
 .mdb-drawing-actions .is-icon { width: 28px; padding: 0; color: var(--mdt-text-2); }
-.mdb-drawing-actions .is-icon:hover { color: #e5484d; }
+.mdb-drawing-actions > .is-icon:hover { color: #e5484d; }
 .mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-actions, .mdb-drawing-body:has(.mdb-drawing-empty) .mdb-drawing-actions { opacity: 1; }
 @media (hover: none) { .mdb-drawing-actions { opacity: 1; } }
 .mdb-drawing:is(:hover, :focus, :focus-within) .mdb-drawing-caption { opacity: 1; }
 .app .mdt-root .mdb-drawing-caption:is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; }
+.mdb-drawing-actions:has(.is-open) { z-index: 20; opacity: 1; }
+.mdb-drawing-settings { position: relative; }
+.mdb-drawing-panel { position: absolute; top: 34px; right: 0; display: grid; gap: 8px; box-sizing: border-box; width: 216px; padding: 10px; border: 1px solid var(--mdt-border-strong); border-radius: 10px; background: var(--mdt-paper); box-shadow: 0 10px 28px rgb(0 0 0 / 22%); color: var(--mdt-text); font: 13px/1.35 var(--mdt-sans); }
+.mdb-drawing-panel p { display: flex; justify-content: space-between; margin: 0; color: var(--mdt-text-2); }
+.mdb-drawing-panel b { color: var(--mdt-text); font-weight: 600; }
+.mdb-drawing-panel small { color: var(--mdt-text-2); font-size: 12px; }
+.mdb-drawing-widths { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.mdb-drawing-widths button { padding: 0; color: var(--mdt-text); }
+.mdb-drawing-widths [aria-pressed="true"] { border-color: var(--mdt-text-2); background: var(--mdt-border-strong); }
 @media print { .mdb-drawing-actions, .mdb-drawing-caption:placeholder-shown { display: none; } }
 
 /* The page stays as it was behind its drawing: same scroll position, same undo history. */

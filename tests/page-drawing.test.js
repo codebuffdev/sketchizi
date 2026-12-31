@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseEmbedCaption, parseEmbedWidth, withEmbedCaption, withEmbedWidth } from "../src/features/links/embedPayload.js";
+import { drawingSize, shrinkTargets } from "../src/features/page-drawing/drawingSize.js";
 import { SPOT_SIZE, drawingsAsImages, elementsOnSpot, freeSpot, parseSpot, spotAddress, spotCenter, spotsInText } from "../src/features/page-drawing/drawingSpots.js";
 
 const at = (spot, id, extra = {}) => ({ id, ...spotCenter(spot), width: 50, height: 50, ...extra });
@@ -37,4 +39,25 @@ test("outside the page drawings are ordinary pictures, and nothing else in the t
   const text = "A\n\n```sketchizi-diagram\ndrawing:3_4\ncaption: Plan [A]\n```\n\n```js\ndrawing:3_4\n```\n\n```sketchizi-diagram\ndrawing:5_5\n```\n\n```sketchizi-diagram\nsketchizi://tab/x\n```\nB";
   assert.equal(drawingsAsImages(text, new Map([["drawing:3_4", "data:image/png;base64,AA"], ["drawing:5_5", ""]])),
     "A\n\n![Plan \\[A\\]](data:image/png;base64,AA)\n\n```js\ndrawing:3_4\n```\n\n\n\n```sketchizi-diagram\nsketchizi://tab/x\n```\nB");
+});
+
+test("the width of a drawing is kept in the page, also next to a caption, and leaves with its picture", () => {
+  const code = "drawing:3_4\ncaption: Plan";
+  assert.equal(parseEmbedWidth(code), 100);
+  const half = withEmbedWidth(code, 50);
+  assert.equal(parseEmbedWidth(half), 50);
+  assert.equal(parseEmbedCaption(half), "Plan");
+  assert.equal(parseEmbedWidth(withEmbedCaption(half, "Other")), 50);
+  assert.equal(withEmbedWidth(half, 100), code);
+  assert.equal(drawingsAsImages("```sketchizi-diagram\n" + half + "\n```", new Map([["drawing:3_4", "data:image/png;base64,AA"]])), '![Plan](data:image/png;base64,AA "md-width=50%")');
+});
+
+test("the size of a drawing counts its images, once each; small ones and GIFs are not offered for shrinking", () => {
+  const files = Object.fromEntries([["big", "image/png", 400_000], ["small", "image/png", 4_000], ["moving", "image/gif", 400_000]].map(([id, mimeType, length]) => [id, { id, mimeType, dataURL: `data:${mimeType};base64,${"A".repeat(length)}` }]));
+  const image = (fileId) => ({ type: "image", fileId });
+  const size = drawingSize([image("big"), image("big"), { type: "rectangle" }], files);
+  assert.equal(size.pictures, files.big.dataURL.length);
+  assert.ok(size.total > size.pictures && size.canShrink);
+  assert.deepEqual(shrinkTargets(["big", "small", "moving"].map(image), files).map(({ id }) => id), ["big"]);
+  assert.equal(drawingSize([{ type: "rectangle" }], files).canShrink, false);
 });

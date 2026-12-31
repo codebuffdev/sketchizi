@@ -19,7 +19,7 @@ const keepSelection = (event) => event.preventDefault(); // a press on the dock 
 export default function NotebookDock({
   source, zen, blockTypes, insertItems, listTools, activeLabel, isActiveList, onConvert, onInsert,
   fonts, colors, typingFont, onStyle, findOpen, onFind, onSource, onZen,
-  onCopy, downloadOpen, onDownloadOpen, onDownloadMarkdown, onDownloadHtml, toast,
+  outlineOpen, onOutline, minimapOpen, onMinimap, onCopy, downloadOpen, onDownloadOpen, onDownloadMarkdown, onDownloadHtml, toast,
 }) {
   const [panel, setPanel] = useState(null); // insert | turn | more | font | color
   const open = downloadOpen ? "download" : panel; // "Export" in the app's menu opens the downloads from outside
@@ -103,7 +103,7 @@ export default function NotebookDock({
                 </div>
               )}
             </div>
-            {listTools.filter((tool) => tool.id !== "number").map((tool) => {
+            {listTools.map((tool) => {
               const on = isActiveList(tool.spec);
               return <button key={tool.id} type="button" className={`mdt-btn${on ? " is-on" : ""}`} title={tool.label} aria-label={tool.label} aria-pressed={on} data-testid={`markdown-list-${tool.id}`} onClick={act(() => onConvert(tool.spec))}><Icon>{tool.icon}</Icon></button>;
             })}
@@ -118,7 +118,9 @@ export default function NotebookDock({
           {open === "more" && (
             <div className="mdt-menu mdt-dock-more" role="menu" aria-label="More">
               {!source && check("Find and replace", ICONS.search, findOpen, act(onFind), { title: "Find and replace (Ctrl/Cmd+F)" })}
-              {!source && <hr />}
+              {check("Outline", ICONS.outline, outlineOpen, act(onOutline), { title: "The headings beside the text" })}
+              {!source && check("Minimap", ICONS.minimap, minimapOpen, act(onMinimap), { title: "A small picture of the page at the right" })}
+              <hr />
               {row("Markdown source", ICONS.source, act(onSource), <kbd>Ctrl /</kbd>)}
               {row("Copy Markdown", ICONS.copy, act(onCopy))}
               {row("Download", ICONS.download, () => show("download"), <kbd>›</kbd>, { "aria-haspopup": "menu" })}

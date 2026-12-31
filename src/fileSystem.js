@@ -46,8 +46,8 @@ export function getFileSystemSupport() {
 
 const PICKER_TYPES = [
   {
-    description: "Sketchizi drawing",
-    accept: { [DRAWING_MIME]: [DRAWING_EXTENSION], [SKETCHIZI_MIME]: [SKETCHIZI_EXTENSION], "application/json": [".json"] },
+    description: "Drawings and Markdown",
+    accept: { [DRAWING_MIME]: [DRAWING_EXTENSION], [SKETCHIZI_MIME]: [SKETCHIZI_EXTENSION], "application/json": [".json"], "text/markdown": [".md", ".markdown"] },
   },
 ];
 const SAVE_PICKER_TYPES = [
@@ -360,7 +360,7 @@ export function pickDrawingViaInput() {
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = `${DRAWING_EXTENSION},${SKETCHIZI_EXTENSION},.json,${DRAWING_MIME},${SKETCHIZI_MIME},application/json`;
+    input.accept = `${DRAWING_EXTENSION},${SKETCHIZI_EXTENSION},.json,${DRAWING_MIME},${SKETCHIZI_MIME},application/json,.md,.markdown,text/markdown`;
     input.style.display = "none";
     const cleanup = () => input.remove();
     input.addEventListener("change", async () => {

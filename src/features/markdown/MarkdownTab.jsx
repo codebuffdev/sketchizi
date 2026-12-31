@@ -10,7 +10,7 @@ import {
 } from "./markdownDocModel.js";
 import {
   CALLOUT_KINDS, insertTableAt, moveBlock, moveBlockTo, tableFromRows, tableFromTsv,
-  addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, closeTickBlock, colorAllBlocks, convertBlock, detectBlockShortcut, duplicateBlock,
+  addTableColumn, addTableRow, backspaceAtStart, ensureBlockAnchor, blocksFromMarkdown, blocksToMarkdown, closeTickBlock, colorAllBlocks, convertBlock, convertBlocks, detectBlockShortcut, duplicateBlock,
   detectEnterShortcut, detectShortcutInFront, detectTaskShortcut, ensureBlocks, indentListItem, insertAfter, isTextBlock, listLabels, makeBlock, mergeNext,
   outlineFromBlocks, pasteBlocks, withTypingFont, fontAboveBlock, outlineGuides, removeBlock, removeBlockRange, removeTableColumn, removeTableRow, replaceBlock, splitBlock, updateTableCell,
 } from "./markdownBlocksModel.js";
@@ -1784,14 +1784,30 @@ function MarkdownTab({ live: room = null, tabId = "", onOpenLink = null, backlin
   }, [floatFont]);
   useLayoutEffect(() => (floatTurn ? closeOnEscape(() => setFloatTurn(false)) : undefined), [floatTurn]);
 
+  /** The lines of text a selection over several blocks reaches; one that only ends at the start of a line leaves that line out. */
+  const selectedTextBlocks = () => {
+    const sel = crossSelection();
+    if (!sel) return [];
+    const list = blocksRef.current, from = indexOf(sel.a), end = registry.get(sel.b);
+    const touchesEnd = !end?.contains(sel.range.endContainer) || mdAfterPoint(end, sel.range.endContainer, sel.range.endOffset) !== find(sel.b)?.md || !find(sel.b)?.md;
+    return list.slice(from, indexOf(sel.b) + (touchesEnd ? 1 : 0)).filter(isTextBlock);
+  };
+  const isAlready = (b, spec) => isSameList(b, spec) || (spec.type === "heading" && b.type === "heading" && b.level === spec.level);
+
   const convertActive = (spec) => {
     setMenu(false);
     setFloatTurn(false);
+    const chosen = selectedTextBlocks();
+    if (chosen.length > 1) {
+      const next = convertBlocks(blocksRef.current, chosen.map((b) => b.id), chosen.every((b) => isAlready(b, spec)) ? { type: "paragraph" } : spec);
+      window.getSelection()?.removeAllRanges();
+      apply(next, { focus: { key: chosen.at(-1).id, pos: "end" } });
+      return;
+    }
     const id = activeIdRef.current;
     const b = id && find(id);
     if (!b || !isTextBlock(b)) return;
-    if (spec.type === "heading" && b.type === "heading" && b.level === spec.level) { convertTo(id, { type: "paragraph" }); return; }
-    if (isSameList(b, spec)) { convertTo(id, { type: "paragraph" }); return; } // pressing the active list button again turns the item back into text
+    if (isAlready(b, spec)) { convertTo(id, { type: "paragraph" }); return; } // pressing the active list button again turns the item back into text
     convertTo(id, spec);
   };
 
@@ -2516,6 +2532,7 @@ function MarkdownTab({ live: room = null, tabId = "", onOpenLink = null, backlin
           blockTypes={BLOCK_TYPES} insertItems={DOCK_INSERTS} listTools={LIST_TOOLS} activeLabel={activeLabel} isActiveList={(spec) => isSameList(activeBlock, spec)}
           onConvert={convertActive} onInsert={insertItem}
           fonts={MARKDOWN_FONTS} colors={MARKDOWN_COLORS} typingFont={typingFont} onStyle={applyColor}
+          outlineOpen={outlineOpen} onOutline={() => setOutlineOpen((v) => !v)} minimapOpen={minimapOpen} onMinimap={() => setMinimapOpen((v) => !v)}
           findOpen={findOpen} onFind={() => (findOpen ? closeFind() : openFind(false))} onSource={toggleSource} onZen={onToggleZen}
           onCopy={() => copyText("Markdown", fullText())} downloadOpen={downloadMenu} onDownloadOpen={setDownloadMenu} onDownloadMarkdown={downloadMarkdown} onDownloadHtml={exportHtml} toast={toast}
         />
@@ -2523,7 +2540,7 @@ function MarkdownTab({ live: room = null, tabId = "", onOpenLink = null, backlin
       {!narrowPage && !isZen && (
         <NotebookViewBar
           source={mode === "source"} onUndo={undo} onRedo={redo} fontSize={fontSize} onFontSize={setFontSize} onZen={onToggleZen}
-          minimapOpen={minimapOpen} onMinimap={() => setMinimapOpen((v) => !v)} outlineOpen={outlineOpen} onOutline={() => setOutlineOpen((v) => !v)} wide={widePage} onWide={toggleWidePage}
+          wide={widePage} onWide={toggleWidePage}
         />
       )}
       {notionDialog && (

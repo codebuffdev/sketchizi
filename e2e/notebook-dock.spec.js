@@ -29,6 +29,7 @@ const line = (page, words) => page.locator(".mdt-paper .mdb-edit", { hasText: wo
 const view = (page) => page.locator(".mdt-view-bar");
 const pressView = (page, name) => view(page).getByRole("button", { name, exact: true }).click();
 const focusMode = async (page) => { await pressView(page, "Focus mode"); };
+const toggleMore = async (page, name) => { await press(page, "More"); await dock(page).getByRole("menuitemcheckbox", { name }).click(); };
 const toggleIn = async (page, name) => { await pressView(page, "View options"); await page.getByRole("dialog", { name: "View" }).getByRole("switch", { name }).click(); await page.keyboard.press("Escape"); };
 
 test("insert and turn into work at the caret", async ({ page }) => {
@@ -65,9 +66,9 @@ test("the view is in the bar below, the rest behind the three dots", async ({ pa
   await page.keyboard.press("Control+y");
   await expect(line(page, "Some words")).toHaveText("Some words here more");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card").first()).toBeVisible();
-  await toggleIn(page, "Page overview");
+  await toggleMore(page, "Minimap");
   await expect(page.locator(".mdt-minimap, .mdt-minimap-card")).toHaveCount(0);
-  await toggleIn(page, "Outline");
+  await toggleMore(page, "Outline");
   await expect(page.locator(".mdt-outline")).toHaveCount(0);
   const size = () => line(page, "Some words").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const before = await size();
@@ -149,7 +150,7 @@ test("the dock stands at the left and covers neither the outline nor the page, a
   const right = async () => { const box = await dock(page).boundingBox(); expect(box.x).toBeLessThan(20); expect(box.height).toBeGreaterThan(box.width * 5); expect(Math.abs(box.y + box.height / 2 - (page.viewportSize().height + 54) / 2)).toBeLessThan(3); return box.x + box.width; };
   await page.locator(".mdt-outline").evaluate((el) => { el.scrollTop = el.scrollHeight; });
   expect((await page.locator(".mdt-outline").boundingBox()).x).toBeGreaterThanOrEqual(await right());
-  await toggleIn(page, "Outline");
+  await toggleMore(page, "Outline");
   for (const width of [1400, 1000, 800]) {
     await page.setViewportSize({ width, height: 420 });
     await line(page, "words 3").last().click();

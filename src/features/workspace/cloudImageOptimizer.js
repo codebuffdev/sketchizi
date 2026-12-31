@@ -10,7 +10,7 @@ import { contentFileId, dataUrlToFile, readAsDataURL } from "../canvas/imageImpo
  * of undo history so Ctrl+Z can never bring an oversized asset back into a cloud-backed canvas.
  * Returns the list of { oldId, newId, before, after }.
  */
-export async function optimizeEmbeddedImages({ api, targets, signal, onProgress }) {
+export async function optimizeEmbeddedImages({ api, targets, signal, onProgress, stillWanted = () => true }) {
   const files = api.getFiles?.() || {};
   const replaced = [];
   for (const [index, target] of targets.entries()) {
@@ -21,10 +21,11 @@ export async function optimizeEmbeddedImages({ api, targets, signal, onProgress 
     const source = dataUrlToFile(original.dataURL, target.id);
     const result = await optimizeImageToLimit(source, target.targetBlobBytes, { signal });
     const [dataURL, newId] = await Promise.all([readAsDataURL(result.file), contentFileId(result.file)]);
+    if (result.newSize >= result.originalSize) continue;
     const fileData = { ...original, id: newId, dataURL, mimeType: result.mimeType, created: Date.now(), lastRetrieved: Date.now() };
     replaced.push({ oldId: target.id, newId, fileData, before: result.originalSize, after: result.newSize });
   }
-  if (!replaced.length) return [];
+  if (!replaced.length || !stillWanted()) return []; // `stillWanted`: the editor may hold another tab by now
   api.addFiles(replaced.map((item) => item.fileData));
   putCachedFiles(Object.fromEntries(replaced.map((item) => [item.newId, item.fileData]))).catch(() => {});
   const idMap = new Map(replaced.map((item) => [item.oldId, item.newId]));

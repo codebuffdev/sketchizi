@@ -5,9 +5,9 @@ import { MD_FONT_DEFAULT } from "./fontSize.js";
 
 /**
  * Bottom left of a Notebook, where the canvas has its view bar: undo, text size, focus, and View with how the page looks.
- * A page is not fitted to the window and has no map; the overview at its right edge is a switch in View.
+ * A page is not fitted to the window and has no map; its outline and its overview are switched in the dock's "…".
  */
-export default function NotebookViewBar({ source, onUndo, onRedo, fontSize, onFontSize, onZen, minimapOpen, onMinimap, outlineOpen, onOutline, wide, onWide }) {
+export default function NotebookViewBar({ source, onUndo, onRedo, fontSize, onFontSize, onZen, wide, onWide }) {
   return (
     <div className="ob-view-bar mdt-view-bar" role="toolbar" aria-label="View" onMouseDown={(event) => { if (event.target.tagName !== "INPUT") event.preventDefault(); /* the caret stays in the text */ }}>
       {!source && <span className="ob-history">
@@ -24,8 +24,6 @@ export default function NotebookViewBar({ source, onUndo, onRedo, fontSize, onFo
       <BarPopover name="view" label="View options" title="View: how it looks" panelLabel="View" panelClassName="ob-view-panel" button={<BarIcon name="view" />}>
         {() => (
           <ViewPanel>
-            {!source && <SwitchRow name="Page overview" label="Page overview" note="A small picture of the page at the right" on={minimapOpen} onChange={onMinimap} />}
-            <SwitchRow name="Outline" label="Outline" note="The headings beside the text" on={outlineOpen} onChange={onOutline} />
             {!source && <SwitchRow name="Wide page" label="Wide page" note="Text as wide as the window" on={wide} onChange={onWide} />}
           </ViewPanel>
         )}

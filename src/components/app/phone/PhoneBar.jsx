@@ -1,3 +1,4 @@
+import { useDocumentSize } from "../useDocumentSize.js";
 import { useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { CANVAS_PATTERN_OPTIONS } from "../../../features/canvas/canvasPatterns.jsx";
@@ -17,15 +18,15 @@ import { PathIcon, PhIcon, PhoneAsk, PhoneRow, PhoneSegment, PhoneSheet, PhoneSw
 const THEMES = [["light", "Light"], ["dark", "Dark"], ["system", "System"]];
 const tabChoice = (tab) => choiceForTabMode(tab.isTodoTab ? "todo" : getWorkspaceTabMode(tab));
 
-function NameSheet({ name, status, places, onRename, pin, onHistory, onSlides, onBackup, tabs, activeId, onSelect, onCloseTab, onClose, onNew }) {
-  const [draft, setDraft] = useState(null), [copies, setCopies] = useState(false);
+function NameSheet({ name, status, measure, places, onRename, pin, onHistory, onSlides, onBackup, tabs, activeId, onSelect, onCloseTab, onClose, onNew }) {
+  const [draft, setDraft] = useState(null), [copies, setCopies] = useState(false), size = useDocumentSize(measure);
   const done = () => { const next = draft?.trim(); setDraft(null); if (next && next !== name) onRename(next); };
   const away = (action) => () => { onClose(); action(); };
   const cloud = places.find((place) => place.id === "cloud"), others = places.filter((place) => place !== cloud);
   const place = ({ id, icon, label, note, name: title, state, disabled, bad, run }) => <PhoneRow key={id} icon={icon} label={label} note={note} hint={state} danger={bad} aria-label={title} disabled={disabled} onClick={away(run)} />;
   return (
     <PhoneSheet title={draft === null ? name : "Rename"} label="Canvas options" onClose={onClose}>
-      {draft === null ? <p className="ph-lead">{status}</p> : (
+      {draft === null ? <p className="ph-lead">{status}{size && ` Size: ${size}.`}</p> : (
         <form className="ph-compose is-inline" onSubmit={(event) => { event.preventDefault(); done(); }}>
           <input autoFocus aria-label="Canvas name" maxLength={120} value={draft} enterKeyHint="done" onFocus={(event) => event.currentTarget.select()} onChange={(event) => setDraft(event.target.value)} /><button type="submit">Rename</button>
         </form>

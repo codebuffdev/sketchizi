@@ -85,6 +85,6 @@ test("canvas menu groups save, cloud, download and backup actions, one line each
 
 test("rename is in the tab's menu, and a double-click edits the name in place, on the tab", () => {
   assert.match(tabs, /activeId === tab\.id && !tab\.isTodoTab && activeRenameField && <span className="canvas-tab-inline-rename">/);
-  assert.match(panel, /aria-label="Rename canvas" onClick=\{\(\) => setDraft\(name\)\}/);
+  assert.match(panel, /aria-label="Rename canvas" title="Rename" onClick=\{\(\) => setDraft\(name\)\}/);
   assert.match(header, /activeRenameField=\{activeTabRenameField\}/);
 });

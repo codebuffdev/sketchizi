@@ -1,3 +1,4 @@
+import { isMarkdownFile } from "../files/markdownFile.js";
 import { useEffect, useRef } from "react";
 import { describeClosedAt, describeClosedContent } from "../workspace/closedTabs.js";
 import { getRecentFileActivityLabel, getRecentFileAvailability, getRecentFileOriginLabel, getRecentFileTypeLabel } from "../files/recentFilePresentation.js";
@@ -97,6 +98,11 @@ export function useNativeSketchiziMenu({
     // overwrite the file on the server, so there it opens as any other file does: in a tab of its own.
     const onDrop = (event) => {
       const [file] = event.dataTransfer?.files || [];
+      if (file && isMarkdownFile(file.name) && event.target.closest?.(".excalidraw, .mdt-root")) {
+        event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
+        file.text().then((text) => fileActionsRef.current.openDrawingFromDisk?.({ picked: { handle: null, name: file.name, text } }));
+        return;
+      }
       if (!file || !/\.(excalidraw|sketchizi|json)$/i.test(file.name) || !event.target.closest?.(".excalidraw")) return;
       if (!fileActionsRef.current.opensInNewTab?.()) return;
       event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();

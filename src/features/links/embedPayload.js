@@ -95,6 +95,21 @@ export function withEmbedTheme(code, theme) {
   return [lines[0] || "", ...(value ? [`theme: ${value}`] : []), ...rest].join("\n");
 }
 
+// How wide a drawing is shown on the page, in percent of what it would take (`width: 50`). Left out at 100.
+/** 25 to 99, or 100 when nothing smaller is asked for. */
+export function parseEmbedWidth(code) {
+  for (const line of String(code ?? "").split(/\r?\n/).slice(1)) {
+    const match = /^width\s*:\s*(\d{1,3})\s*$/.exec(line);
+    if (match) return Math.min(100, Math.max(25, Number(match[1])));
+  }
+  return 100;
+}
+export function withEmbedWidth(code, width) {
+  const lines = String(code ?? "").split(/\r?\n/);
+  const rest = lines.slice(1).filter((line) => !/^width\s*:/.test(line));
+  return [lines[0] || "", ...(width < 100 ? [`width: ${Math.round(width)}`] : []), ...rest].join("\n");
+}
+
 /** True when writing `snapshot` would change what the document already holds. */
 export const snapshotChanged = (current, next) => !current || current.svg !== next.svg || (current.name || "") !== (next.name || "");
 

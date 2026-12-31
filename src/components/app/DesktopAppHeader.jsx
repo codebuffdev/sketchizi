@@ -280,6 +280,7 @@ export default function DesktopAppHeader({
   chapterNav = null,
   onNavigateChapter,
   onDownloadRecoveryBackup,
+  measureDocument,
   onDownloadCanvas,
   onOpenExportStudio,
   onOpenByodbModal,
@@ -829,7 +830,7 @@ export default function DesktopAppHeader({
       name: browserCopy ? "Save a copy in browser" : "Save in browser", state: saveState === "error" ? "Issue" : currentDocumentInBrowser ? "Saved" : saveNote[0].startsWith("Draft") ? "Draft" : "", bad: saveState === "error", run: () => { onSaveNow?.(); onSaveInBrowser?.(); } },
     { id: "cloud", icon: "cloud", label: cloudNeedsChoice ? "Resolve conflict…" : isCustomPostgres ? "Your database" : "Sketchizi cloud", note: "Open it on any device",
       name: cloudNeedsChoice ? "Resolve cloud conflict" : isCustomPostgres ? "Save to Custom Postgres" : "Save to Saved Files", state: cloudRow.state, bad: dbSyncView.tone === "error", disabled: cloudRow.disabled, run: cloudRow.run },
-    { id: "file", icon: "files", label: oneBar ? "This computer" : "This phone", note: currentDocumentFileBacked ? "Update the file it came from" : "A file you can open again", name: currentDocumentFileBacked ? "Save" : "Save to file…", state: currentDocumentFileBacked && !currentDocumentDirty ? "Saved" : "", run: () => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); } },
+    { id: "file", icon: "files", label: currentDocumentFileBacked ? "The file it came from" : oneBar ? "This computer" : "This phone", note: currentDocumentFileBacked ? "Brings it up to date" : "A file you can open again", name: currentDocumentFileBacked ? "Save" : "Save to file…", state: currentDocumentFileBacked && !currentDocumentDirty ? "Saved" : "", run: () => { if (currentDocumentFileBacked) onSaveToFile?.(); else onSaveAs?.(); } },
     currentDocumentFileBacked && { id: "file-as", icon: "files", label: "Another file", note: "A separate copy", name: "Save As", run: () => onSaveAs?.() },
   ].filter(Boolean);
   const pinnedCount = canvasTabs.filter((tab) => tab.pinned && !tab.isTodoTab).length;
@@ -879,7 +880,7 @@ export default function DesktopAppHeader({
       <PhoneBar key={activeCanvasId} name={activeCanvasTabName} note={saveNote} tabs={canvasTabs} activeId={activeCanvasId} onSelect={onSelectCanvasTab} onCloseTab={closeTab}
         onHome={() => onPhoneHome?.("home")} onChoose={onPhoneCreate} onBeforeOpen={onBeforeOpenPanel} aiOpen={aiAskOpen} onAi={() => { onBeforeOpenPanel?.(); onToggleAiAsk?.(); }}
         details={{ status: saveSentence, places: savePlaces, onRename: activeIsTodoTab ? null : (next) => onRenameDocument?.(next), pin: savePin,
-          onHistory: historyProps ? () => openHistoryRef.current?.() : null, onSlides: canShowSlides && !activeIsTodoTab ? showSlides : null, onBackup: onDownloadRecoveryBackup }}
+          onHistory: historyProps ? () => openHistoryRef.current?.() : null, onSlides: canShowSlides && !activeIsTodoTab ? showSlides : null, onBackup: onDownloadRecoveryBackup, measure: activeIsTodoTab ? null : measureDocument }}
         share={{ session: collaborationActive ? liveSession : null, starting: collaborationCreationState === "creating", signedOut: isAuthenticated === false, tasksOnly: activeIsTodoTab, onStart: startCollaboration,
           onExport: activeIsTodoTab ? null : onOpenExportStudio, onPicture: () => downloadPicture(canvasApi, activeCanvasTabName, () => onOpenExportStudio?.()),
           onNotion: () => window.dispatchEvent(new CustomEvent(NOTION_PUBLISH_EVENT)), onFile: onDownloadCanvas }}
@@ -1245,7 +1246,7 @@ export default function DesktopAppHeader({
           activeRenameField={activeTabRenameField}
           activeMenu={{ state: saveNote[0], tone: saveTone, icon: saveIcon, panel: ({ close, foldBar }) => (
             <SavePanel key={activeCanvasId} close={close} name={activeCanvasTabName} status={saveSentence} savedAt={isCloudDocument ? cloudSavedAt : saveIcon === "browser" && saveTone !== "none" ? tabsSavedAt() : 0} places={savePlaces} onRename={activeIsTodoTab ? null : (next) => onRenameDocument?.(next)} pin={savePin}
-              onSlides={canShowSlides && !activeIsTodoTab ? showSlides : null} onBackup={onDownloadRecoveryBackup}
+              onSlides={canShowSlides && !activeIsTodoTab ? showSlides : null} onBackup={onDownloadRecoveryBackup} measure={activeIsTodoTab ? null : measureDocument}
               history={historyProps && <VersionHistoryRow {...historyProps} onOpen={() => { close(); openHistoryRef.current?.(); }} />}>
               {foldBar && <PanelRow icon="tabs" label={foldBar.folded ? "Show all tabs in the bar" : "Show only the open tab"} onClick={foldBar.toggle} />}
             </SavePanel>

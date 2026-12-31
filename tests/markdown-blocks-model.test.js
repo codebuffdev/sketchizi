@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  CALLOUT_KINDS, blocksFromMarkdown, blocksToMarkdown, blockSpan, convertBlock, insertTableAt, makeBlock, moveBlock, moveBlockTo, parseTsv,
+  CALLOUT_KINDS, blocksFromMarkdown, blocksToMarkdown, blockSpan, convertBlock, convertBlocks, insertTableAt, makeBlock, moveBlock, moveBlockTo, parseTsv,
   splitBlock, tableFromRows, tableFromTsv, duplicateBlock,
 } from "../src/features/markdown/markdownBlocksModel.js";
 import { findIndices, replaceAllIn, wrapIndex } from "../src/features/markdown/findReplace.js";
@@ -258,4 +258,14 @@ test("lists: '- ' sub-lines of a paragraph become nested bullets under the numbe
   assert.deepEqual(out.map((b) => [b.ordered, b.depth, b.md]), [
     [true, 0, "Traditional approach:"], [false, 1, "Extract properties from image"], [false, 1, "IF yellow AND soft THEN ripe banana"],
   ]);
+});
+
+test("several lines become one kind of list in one step, there and back", () => {
+  const change = (md, spec) => { const blocks = blocksFromMarkdown(md); return blocksToMarkdown(convertBlocks(blocks, blocks.map((b) => b.id), spec)).trim(); };
+  const number = { type: "li", ordered: true, checked: null }, bullet = { type: "li", ordered: false, checked: null }, todo = { type: "li", ordered: false, checked: false };
+  assert.equal(change("- a\n- b\n  - c\n- d", number), "1. a\n2. b\n  1. c\n3. d");
+  assert.equal(change("1. a\n2. b\n   1. c\n3. d", bullet), "- a\n- b\n  - c\n- d");
+  assert.equal(change("- [x] a\n- [ ] b", number), "1. a\n2. b");
+  assert.equal(change("# One\n\nTwo", todo), "- [ ] One\n- [ ] Two");
+  assert.equal(change("1. a\n2. b", { type: "paragraph" }), "a\n\nb");
 });

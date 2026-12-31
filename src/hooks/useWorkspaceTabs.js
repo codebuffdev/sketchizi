@@ -25,6 +25,7 @@ import { MAX_PROTECTED_CLOSED_TABS, normalizeClosedTabs, buildClosedTabRecord, p
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { withCurrentName } from "../features/workspace/tabLabel.js";
 import { readCloudFile } from "../features/workspace/cloudFileTab.js";
+import { cleanMarkdown, markdownTabName } from "../features/files/markdownFile.js";
 import { createOnce, mayBeMade } from "../features/workspace/createKey.js";
 import { openedScene } from "../features/workspace/openedScene.js";
 import { askToKeepStorage } from "../services/storage/keepStorage.js";
@@ -615,6 +616,11 @@ export function useWorkspaceTabs({
       // Also while it is still loading.
       holdsCloudFile: () => Boolean(cloudSessionRef.current.active && !cloudDetachedRef.current)
         || Boolean(cloudRestoringTabIdRef.current && cloudRestoringTabIdRef.current === activeCanvasIdRef.current),
+      openMarkdown: (name, text) => {
+        const id = createCanvasTab({ name: markdownTabName(name), type: "markdown", markdownText: cleanMarkdown(text) });
+        showToast(`Opened ${name}`);
+        return id;
+      },
       create: (name, { type = "canvas", mode: _mode, ...extra } = {}) => {
         if (!apiRef.current) return false;
         const label = String(name || "").replace(/\.(excalidraw|sketchizi)(\.json)?$|\.json$/i, "").trim();
@@ -628,7 +634,7 @@ export function useWorkspaceTabs({
       },
     };
     return () => { recentFileTabsRef.current = null; };
-  }, [recentFileTabsRef, apiRef, activeCanvasIdRef, canvasTabsRef, currentFileRef, switchCanvasTab, createCanvasTab]);
+  }, [recentFileTabsRef, apiRef, activeCanvasIdRef, canvasTabsRef, currentFileRef, switchCanvasTab, createCanvasTab, showToast]);
 
   useEffect(() => {
     const createCanvasFromShortcut = (event) => {

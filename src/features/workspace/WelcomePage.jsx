@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { STUDIO_FILES, studioForFiles } from "../devops/studioForFile.js";
+import { isMarkdownFile } from "../files/markdownFile.js";
+import { closeOnEscape } from "../hud/popoverEscape.js";
 import { describeClosedAt, describeClosedContent } from "./closedTabs.js";
 import { BROWSER_FILES_ICON } from "./tabCloudState.js";
 import { WELCOME_CHOICES, choiceForTabMode, welcomeChoice } from "./welcomeChoices.js";
 import { filterWelcomeGroups } from "./welcomeCatalog.js";
 import { getWorkspaceTabMode } from "./WorkspaceModeIcon.jsx";
 
-const RECENT = 3;
 const Icon = ({ d }) => <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={d} /></svg>;
 
 function Example({ choice }) {
@@ -22,15 +23,48 @@ function Example({ choice }) {
   );
 }
 
+/** The tabs closed last, behind a button in the top bar. */
+function Recent({ closedTabs, onReopen, onDelete }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event) => { if (!rootRef.current?.contains(event.target)) setOpen(false); };
+    const forget = closeOnEscape(() => { setOpen(false); rootRef.current?.querySelector("button")?.focus(); });
+    window.addEventListener("pointerdown", outside, true);
+    return () => { window.removeEventListener("pointerdown", outside, true); forget(); };
+  }, [open]);
+  return (
+    <div className="startup-canvas-recent-place" ref={rootRef}>
+      <button type="button" className={`startup-canvas-open-btn${open ? " is-open" : ""}`} aria-expanded={open} aria-label="Recent" title="Continue where you left off" onClick={() => setOpen(!open)}>
+        <Icon d="M12 7v5l3 2M4.5 9A8 8 0 1 1 4 12M4 4.5V9h4.5" />Recent<svg className="startup-canvas-recent-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" /></svg>
+      </button>
+      {open && (
+        <ul className="startup-canvas-recents" aria-label="Local drafts · recently closed">
+          {closedTabs.map((record) => {
+            const choice = choiceForTabMode(getWorkspaceTabMode({ ...record.tab, snapshot: record.snapshot }));
+            return (
+              <li key={record.closedId} data-canvas={choice.mode}>
+                <button type="button" className="startup-canvas-recent" onClick={() => onReopen(record.closedId)} title={`Reopen ${record.name}: ${describeClosedContent(record)}, a draft kept in this browser`}>
+                  <Icon d={choice.icon} /><strong>{record.name}</strong><small>{describeClosedAt(record)}</small>
+                </button>
+                <button type="button" className="startup-canvas-recent-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => onDelete(record.closedId)}><Icon d="M7 7l10 10M17 7 7 17" /></button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /**
  * The page before a canvas: what can be made on the left, an example of the one pointed at on the right.
  * `dropRef` receives what is dropped or dragged on it: the guard that keeps drops off the canvas behind hands them over.
  */
-export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev, account, closedTabs, onChoose, onOpenStudio, onReopen, onDelete, onDevMode, onBrowserFiles, onLocalFile, onRemoteFiles, onBack }) {
+export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev, account, closedTabs, onChoose, onOpenStudio, onReopen, onDelete, onDevMode, onBrowserFiles, onLocalFile, onMarkdownFile, onRemoteFiles, onBack }) {
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState("system-design");
-  const [allRecent, setAllRecent] = useState(false);
-  const recentRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [message, setMessage] = useState("");
   const fileRef = useRef(null);
@@ -54,12 +88,13 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
       }
       setDragging(false);
       if (!list.length) return;
+      if (isMarkdownFile(list[0].name)) { setMessage(""); onMarkdownFile(list[0]); return; }
       const { studio, files: usable } = await studioForFiles(list);
       if (studio) { setMessage(""); onOpenStudio(studio, usable); }
       else setMessage(/\.(sketchizi|excalidraw|json)$/i.test(list[0].name) ? `${list[0].name} is a drawing: open it with “Computer” at the top.` : `${list[0].name} can’t become a diagram. It takes a Compose, Kubernetes, SQL, Terraform or GitHub Actions file.`);
     };
     return () => { window.clearTimeout(leave); dropRef.current = null; };
-  }, [dropRef, onOpenStudio]);
+  }, [dropRef, onOpenStudio, onMarkdownFile]);
 
   const type = (value) => {
     setQuery(value);
@@ -82,16 +117,6 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
   // The example waits a moment, so that crossing other names on the way to its button does not change it.
   const look = (mode) => { window.clearTimeout(hoverRef.current); hoverRef.current = window.setTimeout(() => setShown(mode), 90); };
   const pointing = (choice) => ({ "data-canvas": choice.mode, onMouseEnter: () => look(choice.mode), onMouseLeave: () => window.clearTimeout(hoverRef.current), onFocus: () => setShown(choice.mode), onClick: () => onChoose(choice.mode) });
-  const listOpen = allRecent && closedTabs.length > RECENT, recent = listOpen ? closedTabs : closedTabs.slice(0, RECENT);
-  // The whole list lies over the example; Escape or a click elsewhere puts it away.
-  useEffect(() => {
-    if (!listOpen) return undefined;
-    const onDown = (event) => { if (!recentRef.current?.contains(event.target)) setAllRecent(false); };
-    const onKey = (event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setAllRecent(false); } };
-    window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
-    return () => { window.removeEventListener("pointerdown", onDown, true); window.removeEventListener("keydown", onKey, true); };
-  }, [listOpen]);
 
   return (
     <section className={`startup-canvas-chooser${dragging ? " is-dropping" : ""}`} role="dialog" aria-modal="true" aria-labelledby="startup-canvas-title">
@@ -105,6 +130,7 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
         <div className="startup-canvas-topbar-actions">
           {onBack && <button type="button" className="startup-canvas-open-btn" onClick={onBack}><Icon d="M19 12H5M11 6l-6 6 6 6" />Back to your tabs</button>}
           <div className="startup-canvas-open-actions">
+            {closedTabs.length > 0 && <Recent closedTabs={closedTabs} onReopen={onReopen} onDelete={onDelete} />}
             <button type="button" className={`startup-canvas-open-btn${dev.connected ? " is-dev-storage" : ""}`} onClick={onDevMode} aria-label={dev.cta} title={`${dev.cta}: files are kept in ${dev.storage}`}><Icon d="M8 7 3 12l5 5M16 7l5 5-5 5" />Dev mode</button>
             <div className="startup-canvas-open-from" role="group" aria-label="Open a file from">
               <span>Open from</span>
@@ -155,27 +181,6 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
         </div>
 
         <div className="startup-canvas-side">
-          {closedTabs.length > 0 && (
-            <section ref={recentRef} className={`startup-canvas-recent-place${listOpen ? " is-open" : ""}`} aria-labelledby="startup-canvas-recent-title">
-              <div className="startup-canvas-recent-head">
-                <h3 id="startup-canvas-recent-title">Continue where you left off</h3>
-                {closedTabs.length > RECENT && <button type="button" aria-expanded={listOpen} onClick={() => setAllRecent((open) => !open)}>{listOpen ? "Show fewer" : `Show all ${closedTabs.length}`}</button>}
-              </div>
-              <ul className="startup-canvas-recents" aria-label="Local drafts · recently closed">
-                {recent.map((record) => {
-                  const choice = choiceForTabMode(getWorkspaceTabMode({ ...record.tab, snapshot: record.snapshot }));
-                  return (
-                    <li key={record.closedId} data-canvas={choice.mode}>
-                      <button type="button" className="startup-canvas-recent" onClick={() => onReopen(record.closedId)} title={`Reopen ${record.name}: ${describeClosedContent(record)}, a draft kept in this browser`}>
-                        <Icon d={choice.icon} /><span><strong>{record.name}</strong><small>{describeClosedAt(record)}</small></span>
-                      </button>
-                      <button type="button" className="startup-canvas-recent-delete" aria-label={`Delete draft ${record.name}`} title="Delete this draft permanently" onClick={() => onDelete(record.closedId)}><Icon d="M7 7l10 10M17 7 7 17" /></button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
           <section className="startup-canvas-preview" aria-label="Example" data-canvas={current.mode}>
             <div className="startup-canvas-plate"><Example choice={current} /></div>
             <footer>
@@ -190,7 +195,7 @@ export default function WelcomePage({ version, shortcut, searchRef, dropRef, dev
           }} />
         </div>
       </div>
-      {dragging && <div className="startup-canvas-drop" aria-hidden="true">Drop the file to turn it into a diagram</div>}
+      {dragging && <div className="startup-canvas-drop" aria-hidden="true">Drop the file to open it</div>}
     </section>
   );
 }

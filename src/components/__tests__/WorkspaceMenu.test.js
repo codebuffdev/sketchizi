@@ -22,7 +22,7 @@ test("Cloud Files keeps the existing Saved Files navigation flow", () => {
 
 test("Open File picks the file first, and only then opens a tab for it", () => {
   assert.match(app, /options\?\.type === "open-local"\) \{ window\.dispatchEvent\(new CustomEvent\("sketchizi:workspace-open-local-file"/);
-  assert.match(app, /openLocalFileInNewTab = \(\) => \{[\s\S]{0,160}?if \(apiRef\.current\) \{ fileActionsRef\.current\.openDrawingFromDisk\?\.\(\{ newTab: true \}\); return; \}/);
-  assert.match(app, /openLocalFileInNewTab[\s\S]*?createCanvasTab\(\{ gridSetup: false \}\)[\s\S]*?Promise\.resolve\(fileActionsRef\.current\.openDrawingFromDisk\?\.\(\)\)/);
+  assert.match(app, /openLocalFileInNewTab = async \(\) => \{[\s\S]{0,160}?if \(apiRef\.current\) \{ fileActionsRef\.current\.openDrawingFromDisk\?\.\(\{ newTab: true \}\); return; \}/);
+  assert.match(app, /openLocalFileInNewTab[\s\S]*?await fileActionsRef\.current\.pickDrawingFromDisk\?\.\(\);\s*if \(!picked\) return;[\s\S]*?createCanvasTab\(\{ gridSetup: false \}\)[\s\S]*?Promise\.resolve\(fileActionsRef\.current\.openDrawingFromDisk\?\.\(\{ picked \}\)\)/);
   assert.ok(app.includes(String.raw`openedName.replace(/\.(sketchizi|excalidraw|json)$/i, "")`));
 });

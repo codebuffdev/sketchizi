@@ -1,3 +1,4 @@
+import { isMarkdownFile } from "./markdownFile.js";
 import { notifyLinkHost } from "../links/linkBridge.js";
 import { hasSavedView, showOpenedDrawing } from "../canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -328,7 +329,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     try {
       const handle = getFileSystemSupport().open ? await pickDrawingToOpen() : null;
       const { name, text, stamp } = handle ? await readDrawingFromHandle(handle) : await pickDrawingViaInput();
-      parseDrawing(text); // validates
+      if (!isMarkdownFile(name)) parseDrawing(text); // validates
       return { handle, name, text, stamp };
     } catch (error) {
       handleFileError(error, "Unable to open drawing");
@@ -343,6 +344,8 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     const file = picked || await pickDrawingFromDisk();
     if (!file) return false;
     const { handle, name, text, stamp } = file;
+    // Text becomes a page in a tab of its own; it is a copy, as a page holds more than the file can (drawings, sizes).
+    if (isMarkdownFile(name)) return Boolean(recentFileTabsRef?.current?.openMarkdown?.(name, text));
     try {
       if (!(await placeFile(name, text, newTab))) return false;
       if (handle) {
