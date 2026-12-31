@@ -131,6 +131,18 @@ export default function PrimaryDock({
     if (nextTool?.type) setActiveTool(dockToolIdOf(nextTool));
   }, [apiRef, canvasRevision]);
 
+  // The dock is on the screen a moment before the canvas has loaded, and loading puts the tool back to Select. A tool
+  // picked in that moment waits, and is taken once the canvas is ready.
+  const isCanvasLoading = () => apiRef.current?.getAppState?.()?.isLoading !== false;
+  const waitingChildRef = useRef(null);
+  const runChildRef = useRef(null);
+  useEffect(() => {
+    const child = waitingChildRef.current;
+    if (!child || isCanvasLoading()) return;
+    waitingChildRef.current = null;
+    runChildRef.current(child);
+  }, [apiRef, canvasRevision]);
+
   /* ---------------------------------------------------------------- highlighter */
   const restoreHighlighter = () => {
     const saved = highlighterSavedRef.current;
@@ -351,6 +363,7 @@ export default function PrimaryDock({
 
   /* ---------------------------------------------------------------- activation */
   const runChild = (child) => {
+    if (isCanvasLoading() && child.kind !== "action") { waitingChildRef.current = child; return; }
     // Leaving the highlighter for anything else restores the previous style.
     if (customToolRef.current === "highlighter" && child.kind !== "highlighter") {
       restoreHighlighter();
@@ -412,6 +425,7 @@ export default function PrimaryDock({
     setActiveTool(child.tool);
     setCustomTool(null);
   };
+  runChildRef.current = runChild;
 
   const rememberChild = (child) => {
     setSlotMemory((memory) => (memory[child.slotId] === child.id ? memory : { ...memory, [child.slotId]: child.id }));

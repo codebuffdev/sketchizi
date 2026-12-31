@@ -787,6 +787,8 @@ export default function SketchiziCanvas({
     handleExcalidrawAPI?.(api);
     setCanvasRevision((revision) => revision + 1);
   }, [handleExcalidrawAPI]);
+  // The dock looks again: it holds back a tool that was picked while the canvas was loading.
+  const canvasIsLoaded = useCallback(() => setCanvasRevision((revision) => revision + 1), []);
 
   useEffect(() => {
     // Follow scene content and the viewport, not arbitrary mouse movement.
@@ -1211,6 +1213,7 @@ export default function SketchiziCanvas({
         initialData={excalidrawInitialData}
         excalidrawAPI={registerExcalidrawAPI}
         onExcalidrawAPI={registerExcalidrawAPI}
+        onInitialize={canvasIsLoaded}
         theme={getCanvasAppearanceTheme(activeAppearance, isDarkTheme)}
         viewModeEnabled={viewModeEnabled || hudSuppressed}
         aiEnabled={true}

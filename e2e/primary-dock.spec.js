@@ -318,6 +318,20 @@ test("a pinned Pencil stays the Pencil while the Mouse Pen is the pen used last,
   }
 });
 
+for (const [when, selector] of [["the dock appears", ".sketchizi-tool-sidebar"], ["the canvas is drawn", ".excalidraw canvas.interactive"]]) test(`a tool key pressed the moment ${when} is not lost while the page finishes loading`, async ({ page }) => {
+  await page.addInitScript((shown) => {
+    const watch = new MutationObserver(() => {
+      if (!document.querySelector(shown) || !document.querySelector(".sketchizi-tool-sidebar")) return;
+      watch.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "p", code: "KeyP", bubbles: true, cancelable: true }));
+    });
+    watch.observe(document, { subtree: true, childList: true });
+  }, selector);
+  await openCanvas(page);
+  await page.waitForTimeout(1200); // the canvas took the tool back within a quarter of a second
+  await expect(page.getByRole("button", { name: "Pen pressure" })).toBeVisible();
+});
+
 test("the steadiness of the Mouse Pen is the user's to set, changes the line, and is remembered", async ({ page }) => {
   await openCanvas(page);
   await pickChild(page, false, "freehand", "pen");

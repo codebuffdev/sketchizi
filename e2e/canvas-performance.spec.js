@@ -84,6 +84,7 @@ test("the eraser still removes a stroke", async ({ page }) => {
   await openCanvas(page);
   await stroke(page, { n: 80 });
   await page.evaluate(() => window.__skApp.setActiveTool({ type: "eraser" }));
+  await page.waitForTimeout(100); // as in stroke(): the call takes a frame to arm the tool
   await page.mouse.move(500, 360);
   await page.mouse.down();
   await page.mouse.move(500, 460, { steps: 10 });
