@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { bodyOf } from "./request-body.js";
 
 // Drawings inside a Markdown page: they open the canvas over the page, are saved with it and leave it as pictures.
 const START = "First line\n\nLast line";
@@ -19,7 +20,7 @@ async function open(tab, doc = pageDoc(START)) {
       if (request.method() === "GET") return json(route, { id: "d1", projectId: "p1", name: "Notes", format: "excalidraw", revision: server.rev, document: server.doc });
       if (request.method() === "PUT") {
         if (String(request.headers()["if-match"]).replace(/\D/g, "") !== String(server.rev)) return json(route, { error: "conflict", code: "revision_conflict" }, 409);
-        server.rev += 1; server.doc = request.postDataJSON();
+        server.rev += 1; server.doc = bodyOf(request);
       }
       return json(route, { id: "d1", revision: server.rev });
     }

@@ -85,9 +85,11 @@ export function describeNotice(entry, options) {
  *   visible = attention items to show as notifications; hidden = attention items the person dismissed
  *   (kept reachable through the compact status chip).
  */
-export function deriveSyncSurface({ entries = [], online = true, now = Date.now(), runningKey = "", dismissed = new Set() } = {}) {
+export function deriveSyncSurface({ entries = [], online = true, now = Date.now(), runningKey = "", dismissed = new Set(), toldFor = "" } = {}) {
   const items = entries.map((entry) => describeNotice(entry, { online, now, runningKey }));
-  const attention = items.filter((item) => item.needsAttention);
+  // `toldFor`: the open file, when the bar above it says the same already.
+  const told = new Set(entries.filter((entry) => toldFor && entry.diagramId === toldFor).map((entry) => entry.key));
+  const attention = items.filter((item) => item.needsAttention && !told.has(item.entryKey));
   return {
     items,
     attention,

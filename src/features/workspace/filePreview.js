@@ -27,7 +27,10 @@ export function fileKind(document) {
   return hasSystemDesignContent(elements) ? SYSTEM_DESIGN_TAB_MODE : "canvas";
 }
 
-/** What to picture: everything on the canvas. The list of files comes with documents as they are stored, pages included. */
+/** The same for a row of a list, which has a short outline in place of the document. Rows kept on this device have only `kind`. */
+export const rowKind = (row) => fileKind(row?.document || row?.outline) || row?.kind || "";
+
+/** What to picture: everything on the canvas. Documents come as they are stored, pages included. */
 export function previewElements(elements) {
   const live = (Array.isArray(elements) ? elements : []).filter((element) => element && !element.isDeleted);
   return elementsWithoutPages(live).filter((element) => !element.isDeleted);
@@ -95,7 +98,7 @@ async function work() {
 async function makePreview(file, dark) {
   const key = keyOf(file, dark);
   if (remembered.has(key)) return remembered.get(key);
-  const { document } = await loadFullDocument(file, workspaceClient.getDiagram);
+  const { document } = await loadFullDocument(file, workspaceClient.peekDiagram);
   const bytes = computeDocumentBytes(document);
   if (bytes !== null) writeSizeCache({ [file.id]: bytes });
   const kind = fileKind(document);
@@ -119,7 +122,7 @@ export function useFilePreview(file, { dark, wanted }) {
       cancelled: false,
       run: async () => {
         let preview;
-        try { preview = await makePreview(file, dark); } catch { preview = { failed: true, kind: fileKind(file.document) }; }
+        try { preview = await makePreview(file, dark); } catch { preview = { failed: true, kind: rowKind(file) }; }
         if (!job.cancelled) setMade({ key, preview });
       },
     };

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchCurrentUser } from "../../../features/auth/authClient.js";
 import { lastUsedAt, recentFiles } from "../../../features/workspace/dashboardModel.js";
 import { readDiagramRows } from "../../../features/workspace/diagramNames.js";
-import { fileKind } from "../../../features/workspace/filePreview.js";
+import { rowKind } from "../../../features/workspace/filePreview.js";
 import { isWorkspaceUnauthorized, readWorkspaceCache, workspaceClient, writeWorkspaceCache } from "../../../features/workspace/workspaceClient.js";
 import { currentName } from "../../../features/workspace/tabLabel.js";
 import { useStorageTarget } from "../../../services/storage/useStorageTarget.js";
@@ -24,7 +24,7 @@ export function useAccountState() {
 }
 
 const rowsOf = (projects, files) => recentFiles(projects, files, Infinity).map(({ project, chapter }) => ({
-  id: chapter.id, name: currentName(String(chapter.name || chapter.title || "Untitled")), tabMode: fileKind(chapter.document) || chapter.kind || "", at: lastUsedAt(chapter), project, chapter,
+  id: chapter.id, name: currentName(String(chapter.name || chapter.title || "Untitled")), tabMode: rowKind(chapter), at: lastUsedAt(chapter), project, chapter,
 }));
 
 /** Every file of the account, newest first: what this phone remembers at once, then what the server says. */
@@ -42,7 +42,7 @@ export function useCloudFiles(enabled) {
       const result = await workspaceClient.listProjects();
       const projects = (Array.isArray(result) ? result : result?.projects || []).filter((row) => row?.id);
       const lists = await Promise.all(projects.map(async (project) => {
-        const files = readDiagramRows(await workspaceClient.listDiagrams(project.id)).map((file) => ({ ...file, kind: fileKind(file.document) || file.kind || "" }));
+        const files = readDiagramRows(await workspaceClient.listDiagrams(project.id)).map((file) => ({ ...file, kind: rowKind(file) }));
         return [project.id, files];
       }));
       if (!current) return;

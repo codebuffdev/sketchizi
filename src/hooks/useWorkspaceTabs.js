@@ -17,14 +17,18 @@ import { sceneFingerprint } from "../features/workspace/cloudSaveGuard.js";
 import { hasCloudSceneChange, allowsEmptyCloudSave } from "../features/workspace/cloudSavePolicy.js";
 import { isPristineCanvas } from "../features/workspace/tabClose.js";
 import { createCloudDocument } from "../features/workspace/cloudDocument.js";
-import { workspaceClient } from "../features/workspace/workspaceClient.js";
+import { clearWorkspaceCache, workspaceClient } from "../features/workspace/workspaceClient.js";
 import { registerTabOwners, tabBelongsToProvider } from "../features/workspace/diagramOwnership.js";
-import { resolveRemoteTarget } from "../services/storage/storageTargets.js";
+import { CLOUD_PROVIDER_KEY, resolveRemoteTarget } from "../services/storage/storageTargets.js";
 import { referencedTabIds, backlinksFor, buildLinkIndex } from "../features/links/linkIndex.js";
 import { MAX_PROTECTED_CLOSED_TABS, normalizeClosedTabs, buildClosedTabRecord, pushClosedTab, restoreClosedTab, removeClosedTab, isTabBackedByFileOrCloud } from "../features/workspace/closedTabs.js";
 import { chapterActivityStore } from "../features/canvas/chapterActivity.js";
 import { withCurrentName } from "../features/workspace/tabLabel.js";
 import { readCloudFile } from "../features/workspace/cloudFileTab.js";
+import { createOnce, mayBeMade } from "../features/workspace/createKey.js";
+import { openedScene } from "../features/workspace/openedScene.js";
+import { askToKeepStorage } from "../services/storage/keepStorage.js";
+import { versionTab } from "../features/workspace/cloudVersions.js";
 import { normalizeCloudDiagramResponse } from "../features/workspace/cloudDiagramPayload.js";
 import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresentation.js";
 import { buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
@@ -310,7 +314,7 @@ export function useWorkspaceTabs({
       const save = () => {
         canvasTabsIdleSaveRef.current = null;
         unsavedTabsSinceRef.current = 0;
-        saveCanvasTabs(canvasTabsRef.current).catch((error) => {
+        saveCanvasTabs(canvasTabsRef.current).then(() => { if (!pristine) askToKeepStorage(); }, (error) => {
           savedContentRef.current = null; // the next change of any kind retries promptly
           logger.warn("Canvas tabs could not be saved", { category: "persistence", error });
         });
@@ -358,7 +362,10 @@ export function useWorkspaceTabs({
       const known = cloudFingerprintsRef.current.get(snapshot.cloudSession.diagramId);
       if (!known) {
         const fp = sceneFingerprint(elements, snapshot.files || {});
-        cloudFingerprintsRef.current.set(snapshot.cloudSession.diagramId, { saved: fp, queued: fp });
+        cloudFingerprintsRef.current.set(snapshot.cloudSession.diagramId, { saved: fp, queued: fp, opened: openedScene(elements) });
+      } else if (known.queued === known.saved) {
+        // The editor starts anew with every tab, and recalculates the arrows again.
+        cloudFingerprintsRef.current.set(snapshot.cloudSession.diagramId, { ...known, opened: openedScene(elements) });
       }
     }
     setSavedSketch(sketchOf(snapshot, elements));
@@ -396,7 +403,8 @@ export function useWorkspaceTabs({
   // Cloud tabs shown from this device's copy whose server copy is not known yet: diagramId ->
   // { revision, shown, sigs }.
   const unconfirmedCloudRef = useRef(new Map());
-  const switchCanvasTab = useCallback((nextId) => {
+  /** `save: false` leaves the tab without sending it anywhere: it is saved already, and nobody is signed in any more. */
+  const switchCanvasTab = useCallback((nextId, { save = true } = {}) => {
     if (!nextId || nextId === activeCanvasIdRef.current) return;
     flushTabContentSave?.();
     const previousId = activeCanvasIdRef.current;
@@ -432,7 +440,10 @@ export function useWorkspaceTabs({
       persistCanvasTabs(currentTabs);
       return;
     }
-    if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
+    if (!save) {
+      if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
+      cloudSaveTimerRef.current = null;
+    } else if (!cloudSessionRef.current.active || cloudDetachedRef.current) {
       retryLocalSave();
     } else if (hasCloudSceneChange(currentSnapshot?.elements) && !isUnconfirmedAndUntouched(currentSnapshot)) {
       // With no element records at all there is nothing to flush; never let an
@@ -827,7 +838,7 @@ export function useWorkspaceTabs({
     return () => window.removeEventListener("keydown", reopenFromShortcut, true);
   }, [reopenClosedTab]);
 
-  const performCloseCanvasTab = useCallback((tabId, { keepDraft = true } = {}) => {
+  const performCloseCanvasTab = useCallback((tabId, { keepDraft = true, save = true } = {}) => {
     const currentTabs = canvasTabsRef.current;
     const tabIndex = currentTabs.findIndex((tab) => tab.id === tabId);
     if (tabIndex < 0) return;
@@ -846,7 +857,7 @@ export function useWorkspaceTabs({
     if (isActive) {
       const nextActive = currentTabs[tabIndex - 1] || remainingTabs[0];
       // Switching first captures and persists the live scene before removal.
-      switchCanvasTab(nextActive.id);
+      switchCanvasTab(nextActive.id, { save });
     }
     // switchCanvasTab updates the manifest (for example it clears the next
     // tab's todoTabActive). Re-derive the remaining tabs from the live manifest
@@ -860,6 +871,30 @@ export function useWorkspaceTabs({
   // Its content is safe in a file. A copy is only kept while another document shows this tab.
   const closeSavedTab = useCallback((tabId) => performCloseCanvasTab(tabId, { keepDraft: referencedTabIds(canvasTabsRef.current).has(tabId) }), [performCloseCanvasTab]);
   const settleBrowserFileRef = useRef(null);
+
+  // Signed out by choice: the account's files leave the screen, as the next person at this computer is not their owner.
+  // A file with work the server does not have yet stays open, and so does anything that is not in the account.
+  useEffect(() => {
+    const onAuthChanged = async ({ detail }) => {
+      if (!detail?.signedOut) return;
+      clearWorkspaceCache(CLOUD_PROVIDER_KEY);
+      if (!canvasTabsRestoredRef.current) return;
+      const unsent = await getOfflineLayer().outbox.list().then((entries) => new Set(entries.map((entry) => entry.diagramId)), () => null);
+      if (!unsent) return;
+      const stateOf = (tab) => (tab.id === activeCanvasIdRef.current ? cloudSaveStateRef.current.state : tab.snapshot?.cloudSaveState?.state);
+      const inRoom = (tab) => roomTabIdRef?.current === tab.id && roomTabIdRef.live?.();
+      const done = canvasTabsRef.current.filter((tab) => {
+        const session = tab.id === activeCanvasIdRef.current ? cloudSessionRef.current : tab.snapshot?.cloudSession;
+        return session?.active && session.diagramId && tabBelongsToProvider(tab, CLOUD_PROVIDER_KEY)
+          && stateOf(tab) === "saved" && !unsent.has(session.diagramId) && !inRoom(tab);
+      }).map((tab) => tab.id);
+      // The open one last, so that no other of them is shown in between.
+      done.sort((a, b) => Number(a === activeCanvasIdRef.current) - Number(b === activeCanvasIdRef.current));
+      done.forEach((id) => performCloseCanvasTab(id, { keepDraft: false, save: false }));
+    };
+    window.addEventListener("sketchizi:auth-changed", onAuthChanged);
+    return () => window.removeEventListener("sketchizi:auth-changed", onAuthChanged);
+  }, [activeCanvasIdRef, canvasTabsRef, cloudSessionRef, performCloseCanvasTab, roomTabIdRef]);
 
   const closeCanvasTab = useCallback((tabId) => {
     if (tabId === activeCanvasIdRef.current) flushOpenEditors(); // words typed just now count as well
@@ -1311,14 +1346,22 @@ export function useWorkspaceTabs({
     return true;
   }, [captureOpenCanvasTabs, persistCanvasTabs, refreshCloudTabs, selectWorkspaceTab]);
 
+  /** An earlier state of a cloud file, in a tab of its own that is not connected to the file. */
+  const openCloudVersion = useCallback(async ({ diagramId, revision, savedAt, name }) => {
+    const answer = await workspaceClient.getVersion(diagramId, revision);
+    const id = createCanvasTabId(canvasTabsRef.current.map((tab) => tab.id));
+    const tab = versionTab(answer, { diagramId, savedAt, name });
+    persistCanvasTabs([...captureOpenCanvasTabs(), {
+      id, ...createTabDates(), ...tab, snapshot: { systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE }, ...tab.snapshot },
+    }]);
+    selectWorkspaceTab(id);
+    showToast(`Opened “${tab.name}”`);
+  }, [captureOpenCanvasTabs, persistCanvasTabs, selectWorkspaceTab, showToast]);
+
   const openWorkspaceDiagram = useCallback(async (project, diagram) => {
     if (!project?.id || !diagram?.id) return false;
-    const usedAt = new Date().toISOString();
-    recordWorkspaceItemOpened(diagram.id, usedAt);
-    const opened = await openCloudFile(project.id, diagram.id);
-    // For "Recent" on other computers; nobody waits for it.
-    workspaceClient.updateDiagram(diagram.id, { lastOpenedAt: usedAt }).catch(() => {});
-    return opened;
+    recordWorkspaceItemOpened(diagram.id, new Date().toISOString());
+    return openCloudFile(project.id, diagram.id); // reading the file is also what "Recent" on other computers goes by
   }, [openCloudFile]);
 
   // The Dashboard moved a file to another project: tabs that hold it follow, so later saves and lists use the new project.
@@ -1342,21 +1385,23 @@ export function useWorkspaceTabs({
     const chapterName = String(name || "").trim();
     if (!project?.id || !chapterName) return;
     const currentDiagrams = readDiagramRows(await workspaceClient.listDiagrams(project.id));
-    if (findDuplicateDiagramName(currentDiagrams, chapterName)) {
+    const making = `new:${project.id}:${chapterName}`;
+    const again = mayBeMade(making); // then a file with this name, or the one that reached the limit, can be our own; the server knows
+    if (!again && findDuplicateDiagramName(currentDiagrams, chapterName)) {
       throw new Error("A diagram with this name already exists in this project.");
     }
     const limits = await workspaceClient.getLimits();
-    if (isAtDiagramLimit(limits)) {
+    if (!again && isAtDiagramLimit(limits)) {
       throw new Error("Your Saved Files diagram limit has been reached. Delete a diagram before creating another.");
     }
     const { newFileDocument } = await import("../features/workspace/newFileDocument.js");
-    const createdResult = await workspaceClient.createDiagram({
-      projectId: project.id, name: chapterName, format: "excalidraw",
+    const createdResult = await createOnce(making, (clientId) => workspaceClient.createDiagram({
+      clientId, projectId: project.id, name: chapterName, format: "excalidraw",
       document: newFileDocument(kind, chapterName),
-    });
+    }));
     const created = createdResult?.diagram || createdResult;
     if (!created?.id) throw new Error("Saved Files did not return the new file.");
-    const chapters = resolveChapterSequence(currentDiagrams, readChapterLayout(project.id));
+    const chapters = resolveChapterSequence(currentDiagrams.filter((row) => row.id !== created.id), readChapterLayout(project.id));
     const next = appendChapter(chapters, { ...created, name: created.name || chapterName, chapterStatus: "up-next" });
     writeChapterLayout(project.id, buildChapterLayout(next));
     recordWorkspaceItemOpened(created.id);
@@ -1440,6 +1485,7 @@ export function useWorkspaceTabs({
     createCanvasTab,
     reopenClosedTab,
     openSceneAsNewCanvas,
+    openCloudVersion,
     deleteClosedTab,
     clearClosedTabs,
     performCloseCanvasTab,

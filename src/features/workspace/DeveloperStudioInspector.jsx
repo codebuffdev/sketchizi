@@ -60,6 +60,14 @@ function CopyButton({ text, label = "Copy", primary = false, doneLabel = "Copied
   return <button type="button" className={primary ? "byodb-copy-all" : "byodb-copy-btn"} onClick={onCopy} aria-live="polite">{done ? doneLabel : label}</button>;
 }
 
+/** A database keeps one file of each name in a project; open tabs can share one. */
+function freeName(name, taken) {
+  let free = name;
+  for (let n = 2; taken.has(free.trim().toLowerCase()); n += 1) free = `${name} (${n})`;
+  taken.add(free.trim().toLowerCase());
+  return free;
+}
+
 function ShellToggle({ shell, onChange, short = false }) {
   const labels = short ? SHELL_SHORT_LABELS : SHELL_LABELS;
   return (
@@ -240,13 +248,14 @@ export default function DeveloperStudioInspector({ isDarkTheme, centered = false
           overrideUrl: cleanEndpoint,
           overrideDbUri: cleanDbUri,
         });
+        const taken = new Set();
         for (const tab of localTabs || []) {
           if (!tab?.snapshot?.elements?.length) continue;
           await CustomPostgresAdapter.request("/api/workspace/diagrams", {
             method: "POST",
             body: {
               projectId: targetProject.id,
-              name: tab.name || "Untitled",
+              name: freeName(tab.name || "Untitled", taken),
               format: "excalidraw",
               document: tab.snapshot,
             },
@@ -471,6 +480,7 @@ export default function DeveloperStudioInspector({ isDarkTheme, centered = false
                     onClick={() => setShowSecret((v) => !v)}
                   >{showSecret ? <EyeOffIcon /> : <EyeIcon />}</button>
                 </div>
+                <p className="byodb-note">Kept in this browser as plain text, password included, until you connect another database. Use a database user that can reach only this database.</p>
                 {uriMeta && (
                   <div className="byodb-pills" aria-label="URI details">
                     <span className="byodb-pill">Host <b>{uriMeta.host}</b></span>

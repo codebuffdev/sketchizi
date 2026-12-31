@@ -4,10 +4,11 @@ import { describeDiagramLimitError } from "./diagramLimit.js";
 import { CLOUD_PROVIDER_KEY, STORAGE_MODES, getStorageEpoch, getTargetHealth, resolveRemoteTarget, setTargetHealth, trackPendingWrite } from "../../services/storage/storageTargets.js";
 import { StorageEpochChangedError, assertOwnedBy, parseWorkspacePath, registerResponseOwners } from "./diagramOwnership.js";
 import { getOfflineLayer } from "../offline/runtime.js";
+import { compressBody, compressedUploads } from "./compressedUpload.js";
 
 const REQUEST_TIMEOUT_MS = 12000;
 const DRAWING_WRITE_TIMEOUT_MS = 75000;
-// A project's file list carries every document with its images, so a large project needs far longer than other reads.
+// A server from before the short lists (a sidecar) still sends every document with its images: that takes far longer.
 const PROJECT_FILES_TIMEOUT_MS = 50000;
 const TASKS_WRITE_TIMEOUT_MS = 20000;
 
@@ -116,7 +117,7 @@ export function readWorkspaceCache(providerKey) {
 
 /** The snapshot is a file list: whole documents (with images) would overflow localStorage and lose the snapshot entirely. */
 const withoutDocuments = (chapters) => Object.fromEntries(Object.entries(chapters).map(([projectId, rows]) => [
-  projectId, Array.isArray(rows) ? rows.map(({ document: _document, ...row }) => row) : rows,
+  projectId, Array.isArray(rows) ? rows.map(({ document: _document, outline: _outline, ...row }) => row) : rows,
 ]));
 
 /** `providerKey` pins the write to the provider the data came from (capture it BEFORE awaiting a request). */
@@ -138,11 +139,24 @@ export function clearWorkspaceCache(providerKey) {
   try { window.localStorage.removeItem(providerKey ? cacheKeyFor(providerKey) : activeCacheKey()); } catch { /* Ignore. */ }
 }
 
-async function performRequest(target, path, { method = "GET", body, headers = {}, timeout } = {}) {
+/** Large uploads go compressed. A server that cannot read that says so before it changes anything, so the same request is sent again as it was. */
+async function performRequest(target, path, { body, ...options } = {}) {
+  const serialized = body === undefined ? undefined : JSON.stringify(body);
+  const compressed = compressedUploads.allowedFor(target) ? await compressBody(serialized) : null;
+  if (!compressed) return sendRequest(target, path, options, serialized);
+  try {
+    return await sendRequest(target, path, { ...options, headers: { ...options.headers, ...compressedUploads.headers } }, compressed);
+  } catch (error) {
+    if (![400, 415].includes(error?.status)) throw error;
+    const result = await sendRequest(target, path, options, serialized);
+    compressedUploads.refused();
+    return result;
+  }
+}
+
+async function sendRequest(target, path, { method = "GET", headers = {}, timeout }, serialized) {
   const customTarget = target.kind === "custom" ? target : null;
   const isWrite = !["GET", "HEAD"].includes(method);
-  let serialized;
-  if (body !== undefined) serialized = JSON.stringify(body);
   if (customTarget) {
     const customHeaders = new Headers({ accept: "application/json", ...headers });
     if (serialized !== undefined) customHeaders.set("content-type", "application/json");
@@ -269,7 +283,9 @@ async function request(path, options = {}) {
 }
 
 const rawGetDiagram = (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`);
-const rawUpdateDiagram = (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body: metadata });
+// "light": the answer is the file's name and dates, without its drawing.
+const rawUpdateDiagram = (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}?view=light`, { method: "PATCH", body: metadata });
+const readDiagram = (diagramId) => getOfflineLayer().readDiagram(diagramId, () => rawGetDiagram(diagramId));
 
 /**
  * Plain network calls with no offline behaviour. The background sync engine replays the outbox through these,
@@ -297,13 +313,19 @@ export const workspaceClient = Object.freeze({
   getProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`),
   updateProject: (projectId, project) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "PATCH", body: project }),
   deleteProject: (projectId) => request(`/projects/${encodeURIComponent(projectId)}`, { method: "DELETE" }),
-  listDiagrams: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/diagrams`, { timeout: PROJECT_FILES_TIMEOUT_MS }),
+  listDiagrams: (projectId) => request(`/projects/${encodeURIComponent(projectId)}/diagrams?view=light`, { timeout: PROJECT_FILES_TIMEOUT_MS }),
   createDiagram: workspaceTransport.createDiagram,
   // Read-through: the last copy opened on this device (plus unsynced local edits) is served when the server is unreachable.
-  getDiagram: (diagramId) => getOfflineLayer().readDiagram(diagramId, () => rawGetDiagram(diagramId)),
+  getDiagram: readDiagram,
+  // The file as it is saved, for a picture or a download: it does not count as opened.
+  peekDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}?view=preview`, { timeout: PROJECT_FILES_TIMEOUT_MS })
+    .catch((error) => { if (!getOfflineLayer().isOfflineFailure(error)) throw error; return readDiagram(diagramId); }),
+  // Earlier states of a file that the server kept.
+  listVersions: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}/versions`),
+  getVersion: (diagramId, revision) => request(`/diagrams/${encodeURIComponent(diagramId)}/versions/${encodeURIComponent(revision)}`, { timeout: PROJECT_FILES_TIMEOUT_MS }),
   saveDiagram: workspaceTransport.saveDiagram,
   // Metadata patches are idempotent merges: when offline they are queued and replayed, not lost.
-  updateDiagram: (diagramId, metadata) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body: metadata }).catch((error) => getOfflineLayer().queueMeta(diagramId, metadata, error)),
+  updateDiagram: (diagramId, metadata) => rawUpdateDiagram(diagramId, metadata).catch((error) => getOfflineLayer().queueMeta(diagramId, metadata, error)),
   // Chapter sequence metadata (orderIndex / chapterStatus). Sent as a metadata-only
   // PATCH so it never touches the saved scene document or its revision.
   updateDiagramChapter: (diagramId, chapter) => {
@@ -311,7 +333,7 @@ export const workspaceClient = Object.freeze({
       ...(Number.isInteger(chapter?.orderIndex) ? { orderIndex: chapter.orderIndex } : {}),
       ...(typeof chapter?.chapterStatus === "string" ? { chapterStatus: chapter.chapterStatus } : {}),
     };
-    return request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "PATCH", body }).catch((error) => getOfflineLayer().queueMeta(diagramId, body, error));
+    return rawUpdateDiagram(diagramId, body).catch((error) => getOfflineLayer().queueMeta(diagramId, body, error));
   },
   duplicateDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}/duplicate`, { method: "POST" }),
   deleteDiagram: (diagramId) => request(`/diagrams/${encodeURIComponent(diagramId)}`, { method: "DELETE" }),

@@ -247,6 +247,8 @@ export default function DesktopAppHeader({
   canvasStartDate,
   canvasOriginalDate,
   canvasActivityKey = "",
+  canvasCloudFile = null,
+  onOpenCloudVersion,
   canvasTitle = "",
   onCanvasStartDateChange,
   canvasDateDisabled = false,
@@ -888,7 +890,7 @@ export default function DesktopAppHeader({
         <div className="session-slot" ref={sessionSlotRef} />
         <DeveloperModeTrigger onClick={() => { onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {collaborationCreationState !== "idle" && <div className="ob-collab-note">{collaborationStatusNote}</div>}
-        {historyProps && <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} />}
+        {historyProps && <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} cloudFile={canvasCloudFile} onOpenVersion={onOpenCloudVersion} />}
         {panels}
         {children ? <div className="desktop-app-global-ai-control">{children}</div> : null}
       </div>
@@ -1248,7 +1250,7 @@ export default function DesktopAppHeader({
               {foldBar && <PanelRow icon="tabs" label={foldBar.folded ? "Show all tabs in the bar" : "Show only the open tab"} onClick={foldBar.toggle} />}
             </SavePanel>
           ) }}
-          activeHistory={historyProps ? <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} /> : null}
+          activeHistory={historyProps ? <CanvasStartDate variant="tab" openerRef={openHistoryRef} key={historyProps.activityKey} canvasId={canvasId} chapterKey={canvasActivityKey} title={canvasTitle} value={canvasStartDate} originalValue={canvasOriginalDate} onChange={onCanvasStartDateChange} disabled={canvasDateDisabled} api={canvasApi} cloudFile={canvasCloudFile} onOpenVersion={onOpenCloudVersion} /> : null}
           showAddButton
         />
       </div>

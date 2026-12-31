@@ -76,7 +76,8 @@ test("cloud canvas rename persists through the existing workspace metadata endpo
   const workspaceClient = readFileSync(new URL("../src/features/workspace/workspaceClient.js", import.meta.url), "utf8");
   assert.match(app, /workspaceClient\.updateDiagram\(cloudSessionRef\.current\.diagramId, \{ name: normalizedName \}\)/);
   assert.match(app, /setCloudDocumentName\(savedName\)/);
-  assert.match(workspaceClient, /updateDiagram: \(diagramId, metadata\) => request\([^\n]+method: "PATCH"/);
+  assert.match(workspaceClient, /updateDiagram: \(diagramId, metadata\) => rawUpdateDiagram\(/);
+  assert.match(workspaceClient, /const rawUpdateDiagram = [^\n]+method: "PATCH"/);
 });
 
 

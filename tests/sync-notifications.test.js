@@ -52,6 +52,12 @@ test("only decisions interrupt: failed, auth, blocked and stalled", () => {
   assert.deepEqual(deriveSyncSurface({ entries, now }).visible.map((n) => n.phase).sort(), ["auth", "blocked", "failed", "stalled"]);
 });
 
+test("the open file's failure is not said twice, and other files keep their notice", () => {
+  const entries = [entry({ key: "a", diagramId: "d1", status: "failed" }), entry({ key: "b", diagramId: "d2", status: "failed" })];
+  assert.deepEqual(deriveSyncSurface({ entries, toldFor: "d1" }).visible.map((n) => n.key), ["b"]);
+  assert.equal(deriveSyncSurface({ entries }).visible.length, 2);
+});
+
 test("a failure notice names the document, explains the failure and promises the work is kept", () => {
   const notice = describeNotice(entry({ status: "failed", lastError: "The diagram is too large to save." }), { now: 1 });
   assert.match(notice.name, /Session 1/);

@@ -50,55 +50,6 @@ function sameOrigin(request, incoming, env) {
   return true;
 }
 
-function normalizedDiagramName(value) {
-  return String(value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
-}
-
-function unwrapDiagram(value) { return value?.diagram || value?.data?.diagram || value?.data || value || null; }
-function unwrapDiagrams(value) {
-  if (Array.isArray(value)) return value;
-  if (Array.isArray(value?.diagrams)) return value.diagrams;
-  if (Array.isArray(value?.data)) return value.data;
-  if (Array.isArray(value?.data?.diagrams)) return value.data.diagrams;
-  if (Array.isArray(value?.items)) return value.items;
-  if (Array.isArray(value?.results)) return value.results;
-  return null;
-}
-
-async function rejectDuplicateDiagramName({ method, targetPath, body, backendOrigin, headers, requestId }) {
-  const creates = method === "POST" && targetPath === "/api/workspace/diagrams";
-  const renames = method === "PATCH" && /^\/api\/workspace\/diagrams\/[A-Za-z0-9_-]+$/.test(targetPath) && typeof body?.name === "string";
-  if (!creates && !renames) return null;
-  const name = normalizedDiagramName(body?.name);
-  if (!name) return null;
-  let projectId = typeof body?.projectId === "string" ? body.projectId : "";
-  let currentId = null;
-  try {
-    if (renames) {
-      currentId = targetPath.split("/").pop();
-      const currentResponse = await fetch(new URL(targetPath, backendOrigin), { headers, cache: "no-store", signal: AbortSignal.timeout(10000) });
-      if (!currentResponse.ok) throw new Error("lookup_failed");
-      const current = unwrapDiagram(await currentResponse.json());
-      projectId = projectId || current?.projectId || current?.project_id || current?.project?.id || "";
-    }
-    if (!projectId || !/^[A-Za-z0-9_-]{1,200}$/.test(projectId)) return jsonError(400, "A valid project is required to check diagram names.", "invalid_project", requestId);
-    const listUrl = new URL("/api/workspace/projects/" + encodeURIComponent(projectId) + "/diagrams", backendOrigin);
-    const listResponse = await fetch(listUrl, { headers, cache: "no-store", signal: AbortSignal.timeout(30000) });
-    if (!listResponse.ok) throw new Error("lookup_failed");
-    const diagrams = unwrapDiagrams(await listResponse.json());
-    if (!diagrams) throw new Error("unexpected_diagram_list_shape");
-    // A queued create that is replayed after its first response was lost matches ITS OWN earlier result by name.
-    // That is not a clash: the backend answers a repeated clientId with the diagram it already created.
-    const clientId = creates && typeof body?.clientId === "string" ? body.clientId : "";
-    const isOwnEarlierCreate = (diagram) => Boolean(clientId) && (diagram?.clientId === clientId || diagram?.meta?.clientId === clientId);
-    const duplicate = diagrams.find((diagram) => diagram && diagram.id !== currentId && normalizedDiagramName(diagram.name) === name && !isOwnEarlierCreate(diagram));
-    if (duplicate) return jsonError(409, "A diagram with this name already exists in this project. Choose a different name.", "duplicate_diagram_name", requestId);
-    return null;
-  } catch {
-    return jsonError(502, "Could not verify diagram name uniqueness. Please retry.", "diagram_name_check_unavailable", requestId);
-  }
-}
-
 function jsonError(status, message, code, requestId) {
   return Response.json({ error: message, code, requestId }, {
     status,
@@ -126,11 +77,6 @@ export async function onRequest({ request, env }) {
     if (!hasCustomDb && !validCsrf(request)) return fail(403, "The security token is missing or expired. Refresh and try again.", "csrf_rejected");
   }
 
-  let mutationBody = null;
-  if (mutating && request.body !== null && ["POST", "PATCH"].includes(request.method)) {
-    try { mutationBody = await request.clone().json(); }
-    catch { return fail(400, "Workspace request body must be valid JSON.", "invalid_request_body"); }
-  }
   const contentType = request.headers.get("content-type") || "";
   if (mutating && request.body && contentType && !contentType.toLowerCase().startsWith("application/json")) {
     return fail(415, "Workspace requests must use JSON.", "unsupported_media_type");
@@ -139,7 +85,7 @@ export async function onRequest({ request, env }) {
   const upstream = new URL(targetPath, backendOrigin);
   upstream.search = incoming.search;
   const headers = new Headers();
-  for (const name of ["accept", "content-type", "if-match", "if-none-match", "x-xsrf-token", "x-csrf-token", "x-request-id", "x-sketchizi-db-config"]) {
+  for (const name of ["accept", "content-type", "if-match", "if-none-match", "x-xsrf-token", "x-csrf-token", "x-request-id", "x-sketchizi-db-config", "x-sketchizi-encoding"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -147,12 +93,10 @@ export async function onRequest({ request, env }) {
   if (cookieHeader) headers.set("cookie", cookieHeader);
   headers.set("x-request-id", requestId);
 
-  const duplicateResponse = await rejectDuplicateDiagramName({ method: request.method, targetPath, body: mutationBody, backendOrigin, headers, requestId });
-  if (duplicateResponse) return duplicateResponse;
   const writesDrawing = (request.method === "POST" && targetPath === "/api/workspace/diagrams")
     || (request.method === "PUT" && /^\/api\/workspace\/diagrams\/[^/]+$/.test(targetPath));
-  // A project's file list carries every document with its images: 15 s cut large projects off and hid their files.
-  const listsDrawings = request.method === "GET" && /^\/api\/workspace\/projects\/[^/]+\/diagrams$/.test(targetPath);
+  // With its images a file can be large: 15 s cut off slow connections. Apps from before the short lists still ask for whole projects.
+  const listsDrawings = request.method === "GET" && /^\/api\/workspace\/(projects\/[^/]+\/diagrams|diagrams\/[^/]+(\/versions\/[^/]+)?)$/.test(targetPath);
   const signal = AbortSignal.timeout(writesDrawing || listsDrawings ? 45000 : 15000);
   try {
     const init = { method: request.method, headers, redirect: "manual", cache: "no-store", signal };

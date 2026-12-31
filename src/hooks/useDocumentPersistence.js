@@ -3,6 +3,8 @@ import { hasSavedView, showOpenedDrawing } from "../features/canvas/showElements
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
 import { useSketchPersistence } from "../features/persistence/useSketchPersistence";
+import { createOnce, mayBeMade } from "../features/workspace/createKey.js";
+import { isOnlySettling, openedScene } from "../features/workspace/openedScene.js";
 import { createRevisionRegistry, createSceneFingerprinter, sceneFingerprint, isRevisionConflict, classifyConflict } from "../features/workspace/cloudSaveGuard.js";
 import { isRetryableSaveError, nextRetryDelayMs } from "../features/workspace/syncView.js";
 import { useChapterNavigation, buildChapterEditorUrl } from "../features/workspace/useChapterNavigation.js";
@@ -151,7 +153,7 @@ export function useDocumentPersistence({
     const api = apiRef.current;
     if (!api?.getSceneElements) throw new Error("The editor is not ready to save this drawing.");
     const limits = await workspaceClient.getLimits();
-    if (isAtDiagramLimit(limits)) {
+    if (isAtDiagramLimit(limits) && !mayBeMade(`tab:${activeCanvasIdRef.current}`)) {
       throw new Error("Your Saved Files diagram limit has been reached. Delete a cloud diagram before saving another.");
     }
     const activeTab = () => canvasTabsRef.current.find((tab) => tab.id === activeCanvasIdRef.current) || null;
@@ -207,12 +209,13 @@ export function useDocumentPersistence({
       showToast(`Optimized images: ${formatBytes(report.totalBytes)} → ${formatBytes(optimizedBytes)}`, "success");
     }
     const localActivityId = activeCanvasIdRef.current;
-    const result = await workspaceClient.createDiagram({
+    const result = await createOnce(`tab:${localActivityId}`, (clientId) => workspaceClient.createDiagram({
+      clientId,
       projectId,
       name: name.trim(),
       format: document.format,
       document: { ...document, activityHistory: chapterActivityStore.historyForSave(localActivityId), activityUpdatedAt: chapterActivityStore.updatedAtForSave(localActivityId) },
-    });
+    }));
     const diagram = result?.diagram || result;
     if (!diagram?.id) throw new Error("Saved Files did not return the saved diagram ID.");
     chapterActivityStore.adopt(localActivityId, diagram.id);
@@ -283,7 +286,7 @@ export function useDocumentPersistence({
     const retryable = isRetryableSaveError(error);
     const delay = retryable ? nextRetryDelayMs(cloudRetryAttemptRef.current) : 0;
     cloudRetryAttemptRef.current += 1;
-    setCloudSaveState({ state: "error", error: error?.message || fallback, retryable, retryAt: retryable ? Date.now() + delay : 0 });
+    setCloudSaveState({ state: "error", error: error?.message || fallback, retryable, signedOut: error?.status === 401, retryAt: retryable ? Date.now() + delay : 0 });
     if (cloudRetryTimerRef.current) window.clearTimeout(cloudRetryTimerRef.current);
     cloudRetryTimerRef.current = retryable
       ? window.setTimeout(() => { cloudRetryTimerRef.current = null; retryCloudSaveRef.current?.(); }, delay)
@@ -417,6 +420,10 @@ export function useDocumentPersistence({
     const fingerprint = fingerprintScene(elements, guardFiles);
     const known = cloudFingerprintsRef.current.get(guardId) || {};
     if (!cloudManualSaveRequestedRef.current && (fingerprint === known.queued || fingerprint === known.saved)) return;
+    if (!cloudManualSaveRequestedRef.current && known.queued === known.saved && isOnlySettling(known.opened, elements)) {
+      cloudFingerprintsRef.current.set(guardId, { ...known, saved: fingerprint, queued: fingerprint });
+      return;
+    }
     cloudFingerprintsRef.current.set(guardId, { ...known, queued: fingerprint });
     // Excalidraw fires onChange from componentDidUpdate. Returning a new object
     // here on every callback re-renders App, which rebuilds the onChange prop,
@@ -709,12 +716,7 @@ export function useDocumentPersistence({
     }
     if (["error", "conflict", "pending", "saving"].includes(cloudSaveStateRef.current.state)
       && !window.confirm("This file has changes that are not saved to Saved Files. Switch files anyway?")) return;
-    const usedAt = new Date().toISOString();
-    recordWorkspaceItemOpened(target.id, usedAt);
-    await Promise.race([
-      workspaceClient.updateDiagram(target.id, { lastOpenedAt: usedAt }).catch(() => {}),
-      new Promise((resolve) => setTimeout(resolve, 1200)),
-    ]);
+    recordWorkspaceItemOpened(target.id, new Date().toISOString());
     window.location.assign(buildChapterEditorUrl(projectId, target.id));
   }, [cloudProjectId, saveCloudDiagramNow]);
 
@@ -796,7 +798,7 @@ export function useDocumentPersistence({
       cloudRevisionRegistryRef.current.note(session.diagramId, session.revision);
       {
         const loadedFp = sceneFingerprint(elements, document.files || {});
-        cloudFingerprintsRef.current.set(session.diagramId, { saved: loadedFp, queued: loadedFp });
+        cloudFingerprintsRef.current.set(session.diagramId, { saved: loadedFp, queued: loadedFp, opened: openedScene(elements) });
       }
       if (loadedSnapshot.systemDesign) api.systemDesignWorkspace?.restoreTabState?.(targetTabId, loadedSnapshot.systemDesign);
       setCloudConflictDismissed(false);
@@ -890,7 +892,12 @@ export function useDocumentPersistence({
     };
     const retryIfWaiting = () => {
       const current = cloudSaveStateRef.current;
-      if (current.state === "error" && current.retryable) retryCloudSaveRef.current?.();
+      if (current.state === "error" && (current.retryable || current.signedOut)) retryCloudSaveRef.current?.();
+    };
+    // Signed in again, here or in another window: what could not be sent goes now.
+    const retryIfSignedInAgain = (event) => {
+      const current = cloudSaveStateRef.current;
+      if (current.state === "error" && current.signedOut && !event.detail?.signedOut) retryCloudSaveRef.current?.();
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") flushPendingCloudSave();
@@ -907,6 +914,8 @@ export function useDocumentPersistence({
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
     window.addEventListener("online", retryIfWaiting);
+    window.addEventListener("focus", retryIfSignedInAgain);
+    window.addEventListener("sketchizi:auth-changed", retryIfSignedInAgain);
     window.addEventListener("beforeunload", onBeforeUnload);
     window.addEventListener("sketchizi:show-cloud-conflict", onShowConflict);
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -914,6 +923,8 @@ export function useDocumentPersistence({
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
       window.removeEventListener("online", retryIfWaiting);
+      window.removeEventListener("focus", retryIfSignedInAgain);
+      window.removeEventListener("sketchizi:auth-changed", retryIfSignedInAgain);
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("sketchizi:show-cloud-conflict", onShowConflict);
       document.removeEventListener("visibilitychange", onVisibilityChange);

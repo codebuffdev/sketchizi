@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { bodyOf } from "./request-body.js";
 
 // The server can be asleep when a page is saved. What was drawn has to reach it later, without another edit.
 const box = (id, x) => ({ id, type: "rectangle", x, y: 200, width: 120, height: 90, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, index: `a${x}` });
@@ -29,11 +30,11 @@ async function start(page) {
       if (server.put === "fail") return json(route, { error: "down" }, 503);
       const file = server.files[id];
       if (String(request.headers()["if-match"]).replace(/\D/g, "") !== String(file.rev)) return json(route, { error: "conflict", code: "revision_conflict" }, 409);
-      file.rev += 1; file.doc = request.postDataJSON();
+      file.rev += 1; file.doc = bodyOf(request);
       return json(route, { id, revision: file.rev });
     }
     if (path === "/api/workspace/limits") return json(route, { admin: true, maxDiagrams: 100, diagramCount: 1 });
-    if (/diagrams$/.test(path) && request.method() === "POST") { server.files.d4 = { name: "New", rev: 1, doc: request.postDataJSON().document }; server.posted = request.postDataJSON(); return json(route, { id: "d4", projectId: "p1", name: "New", revision: 1 }); }
+    if (/diagrams$/.test(path) && request.method() === "POST") { server.files.d4 = { name: "New", rev: 1, doc: bodyOf(request).document }; server.posted = bodyOf(request); return json(route, { id: "d4", projectId: "p1", name: "New", revision: 1 }); }
     if (id) return json(route, row(id));
     return json(route, {});
   });

@@ -54,7 +54,7 @@ export function VersionHistoryRow({ activityKey, onOpen }) {
 
 // variant="tab": no control of its own; the tab menu opens it through `openerRef`. Its history popover is portalled to
 // the app root and anchored under the active tab.
-export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false, variant = "pill", api = null, openerRef = null }) {
+export default function CanvasStartDate({ canvasId, chapterKey, title = "", value, originalValue, onChange, disabled = false, variant = "pill", api = null, openerRef = null, cloudFile = null, onOpenVersion }) {
   const inTab = variant === "tab";
   const activityKey = chapterKey || canvasId;
   useSyncExternalStore(chapterActivityStore.subscribe, chapterActivityStore.getVersion);
@@ -232,7 +232,7 @@ export default function CanvasStartDate({ canvasId, chapterKey, title = "", valu
               </div>
             </div>
           </div>
-          {inTab && <VersionControlSection uid={uid} open={versionsOpen} onToggle={() => setVersionsOpen((current) => !current)} activityKey={activityKey} api={api} disabled={disabled} now={clock} editedAt={edited ? record.updatedAt : null} />}
+          {inTab && <VersionControlSection uid={uid} open={versionsOpen} onToggle={() => setVersionsOpen((current) => !current)} activityKey={activityKey} api={api} cloudFile={cloudFile} onOpenVersion={onOpenVersion} disabled={disabled} now={clock} editedAt={edited ? record.updatedAt : null} />}
           <div className="sd-section sd-section--date">
             <div className="sd-head-row">
               <button type="button" className="sd-toggle" id={`${uid}-date-toggle`} aria-expanded={calendarOpen} aria-controls={`${uid}-date`} onClick={() => setCalendarOpen((current) => !current)}>

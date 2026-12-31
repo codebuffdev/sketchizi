@@ -116,6 +116,9 @@ export function serializeDrawing({ elements, appState, files, format = "excalidr
   return JSON.stringify(document, null, 2);
 }
 
+// What the editor can show. It leaves out anything else without a word, and the next save would then lose it.
+const KNOWN_TYPES = new Set(["rectangle", "diamond", "ellipse", "arrow", "line", "freedraw", "text", "image", "frame", "magicframe", "iframe", "embeddable", "selection"]);
+
 export function parseDrawing(text) {
   let document;
   try {
@@ -144,6 +147,7 @@ export function parseDrawing(text) {
   const elements = data.elements.filter(
     (element) => element && typeof element === "object" && typeof element.id === "string" && typeof element.type === "string"
   );
+  const unreadable = data.elements.length - elements.filter((element) => KNOWN_TYPES.has(element.type)).length;
   const files = {};
   if (data.files && typeof data.files === "object") {
     Object.entries(data.files).forEach(([id, file]) => {
@@ -169,7 +173,7 @@ export function parseDrawing(text) {
   if (appState.currentItemFontFamily === undefined) delete appState.currentItemFontFamily;
   if (appState.gridSize === undefined) delete appState.gridSize;
   if (appState.gridStep === undefined) delete appState.gridStep;
-  return documentWithoutPages({ format, metadata, extensions, elements, appState, files });
+  return { ...documentWithoutPages({ format, metadata, extensions, elements, appState, files }), unreadable };
 }
 
 // ---- errors ---------------------------------------------------------------

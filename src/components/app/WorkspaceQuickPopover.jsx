@@ -20,7 +20,7 @@ import {
   suggestNextChapterName,
 } from "../../features/workspace/chapterSequence.js";
 import { defaultProjectId, filesLabel, lastUsedAt, recentFiles } from "../../features/workspace/dashboardModel.js";
-import { FILE_KIND_LABELS, NEW_FILE_LABELS, fileKind } from "../../features/workspace/filePreview.js";
+import { FILE_KIND_LABELS, NEW_FILE_LABELS, rowKind } from "../../features/workspace/filePreview.js";
 import { formatRelativeTime } from "../../features/workspace/workspaceExport.js";
 import WorkspaceModeIcon from "../../features/workspace/WorkspaceModeIcon.jsx";
 
@@ -36,7 +36,7 @@ const PLACES = [RECENT, BROWSER, CLOUD];
 
 const titleOf = (file) => currentName(String(file.name || file.title || "Untitled"));
 /** What the file opens as. Lists read from this device have no documents, so the kind is kept beside them. "" = not known yet. */
-const kindOf = (file) => fileKind(file.document) || file.kind || "";
+const kindOf = rowKind;
 const withKinds = (rows) => rows.map((row) => ({ ...row, kind: kindOf(row) }));
 
 /** The icon and colour the file's tab has. */

@@ -1,16 +1,28 @@
 import { useState, useSyncExternalStore } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { useCloudVersions } from "../../features/workspace/cloudVersions.js";
+import { formatBytes } from "../../features/workspace/diagramSize.js";
 import { buildRestoreElements, formatSnapshotAge, versionSnapshotStore } from "../../features/canvas/versionSnapshots.js";
 
 /**
  * "Version Control" accordion section of the History popover: current version card, saved snapshots with Restore,
  * and a compact "Save snapshot" action in the header (it never toggles the accordion).
  */
-export default function VersionControlSection({ uid, open, onToggle, activityKey, api, disabled, now, editedAt }) {
+export default function VersionControlSection({ uid, open, onToggle, activityKey, api, disabled, now, editedAt, cloudFile = null, onOpenVersion }) {
   useSyncExternalStore(versionSnapshotStore.subscribe, versionSnapshotStore.getVersion);
   const snapshots = versionSnapshotStore.list(activityKey);
   const [status, setStatus] = useState("");
   const canAct = Boolean(api?.getSceneElements && api?.updateScene) && !disabled;
+
+  const cloud = useCloudVersions(cloudFile?.id, open);
+  const [opening, setOpening] = useState(0);
+  const openVersion = async (version) => {
+    setOpening(version.revision);
+    setStatus("");
+    try { await onOpenVersion({ diagramId: cloudFile.id, name: cloudFile.name, revision: version.revision, savedAt: version.savedAt }); }
+    catch (error) { setStatus(error?.message || "Could not open this version."); }
+    setOpening(0);
+  };
 
   const saveSnapshot = (event) => {
     event.stopPropagation();
@@ -57,7 +69,17 @@ export default function VersionControlSection({ uid, open, onToggle, activityKey
                 <button type="button" className="vh-restore" onClick={() => restore(snapshot)} disabled={!canAct} aria-label={`Restore ${snapshot.label.toLowerCase()} from ${formatSnapshotAge(snapshot.createdAt, now)}`}>Restore</button>
               </li>
             ))}
-            {snapshots.length === 0 && <li className="vh-empty">No snapshots yet. Save one to create a restore point.</li>}
+            {cloudFile && cloud.versions.map((version) => (
+              <li className="vh-row" key={version.revision}>
+                <span className="vh-row-main">
+                  <span className="vh-row-label">Cloud version</span>
+                  <span className="vh-row-age" title={new Date(version.savedAt).toLocaleString()}>{formatSnapshotAge(version.savedAt, now)} · {formatBytes(version.serializedBytes)}</span>
+                </span>
+                <button type="button" className="vh-restore" onClick={() => openVersion(version)} disabled={Boolean(opening)} title="Opens in a new tab. The file stays as it is" aria-label={`Open a copy of the cloud version from ${formatSnapshotAge(version.savedAt, now)}`}>{opening === version.revision ? "Opening…" : "Open copy"}</button>
+              </li>
+            ))}
+            {cloudFile && cloud.status === "failed" && <li className="vh-empty">Cloud versions could not be loaded.</li>}
+            {snapshots.length === 0 && !(cloudFile && cloud.versions.length) && <li className="vh-empty">No snapshots yet. Save one to create a restore point.</li>}
           </ul>
         </div>
       </div>

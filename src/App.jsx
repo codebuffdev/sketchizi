@@ -565,6 +565,8 @@ function App() {
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [nativeMenuOpen, closeNativeMenu]);
 
+  const failureShownFor = cloudSaveState.state === "error" && cloudSessionRef.current.active && !cloudDetached ? cloudSessionRef.current.diagramId : "";
+  useEffect(() => { window.dispatchEvent(new CustomEvent("sketchizi:save-failure-shown", { detail: failureShownFor })); }, [failureShownFor]);
   const cloudFileLoading = Boolean(cloudDiagramId) && cloudSaveState.state === "loading"; // the tab is read-only until its file is here
   const collaboration = useCollaboration({ apiRef, showToast, closeNativeMenu, sketchReady, apiReady, fileLoading: cloudFileLoading });
   const { collaborationRef, collaborationRemoteUpdateRef, collaborationRoomId, collaborationClientId, collaborationOpen, setCollaborationOpen, collaborationMode, setCollaborationMode, collaborationDraftName, setCollaborationDraftName, collaborationDisplayName, setCollaborationDisplayName, collaborationSessionName, collaborationRoom, collaborationLink, collaborationStatus, collaborationJoinState, collaborationHostRecovery, collaborationUsers, collaborationParticipants, collaborationError, collaborationRole, collaborationPermission, collaborationRequestState, collaborationRequests, collaborationAuthorship, chatMessages, chatError, sendChatMessage, connectCollaboration, startCollaboration, createCollaboration, leaveOrEndCollaboration, requestEditAccess, decideEditRequest, revokeEditAccess, updateCollaborationCursor, cursorStore, shareLiveStroke, updateView, setTyping, roomTabId, roomTabIdRef } = collaboration;
@@ -600,6 +602,7 @@ function App() {
     createCanvasTab,
     reopenClosedTab,
     openSceneAsNewCanvas,
+    openCloudVersion,
     deleteClosedTab,
     clearClosedTabs,
     performCloseCanvasTab,
@@ -2345,6 +2348,8 @@ function App() {
         canvasStartDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.startDate || getLocalDateString()}
         canvasOriginalDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.createdDate}
         canvasActivityKey={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.diagramId || cloudDiagramId || activeCanvasId) : activeCanvasId}
+        canvasCloudFile={cloudSessionRef.current.active && !cloudDetached && cloudSessionRef.current.diagramId ? { id: cloudSessionRef.current.diagramId, name: openDrawingName } : null}
+        onOpenCloudVersion={openCloudVersion}
         canvasTitle={openDrawingName}
         onCanvasStartDateChange={updateActiveCanvasStartDate}
         canvasDateDisabled={!collaborationCanEdit}

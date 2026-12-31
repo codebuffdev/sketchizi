@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { bodyOf } from "./request-body.js";
 
 // A Markdown page can hold a drawing next to its text. Saving, merging and switching tabs must keep both.
 const box = (id, x) => ({ id, type: "rectangle", x, y: 200, width: 80, height: 60, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, index: `a${id.charCodeAt(4) - 97}` });
@@ -21,7 +22,7 @@ async function open(page_) {
       if (request.method() === "GET") return json(route, { id: "d1", projectId: "p1", name: "Notes", format: "excalidraw", revision: server.rev, document: server.doc });
       if (request.method() === "PUT") {
         if (String(request.headers()["if-match"]).replace(/\D/g, "") !== String(server.rev)) { server.conflicts += 1; return json(route, { error: "conflict", code: "revision_conflict" }, 409); }
-        server.rev += 1; server.puts += 1; server.doc = request.postDataJSON();
+        server.rev += 1; server.puts += 1; server.doc = bodyOf(request);
       }
       return json(route, { id: "d1", revision: server.rev });
     }

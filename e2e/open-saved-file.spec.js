@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { bodyOf } from "./request-body.js";
 
 // A saved file opens in place: the list stays until the file is here, then the file shows. No reload, no other page in between.
 const box = (id, x) => ({ id, type: "rectangle", x, y: 200, width: 120, height: 90, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, index: `a${x}` });
@@ -27,7 +28,7 @@ async function start(page) {
     if (id && request.method() === "PUT") {
       const file = server.files[id];
       if (String(request.headers()["if-match"]).replace(/\D/g, "") !== String(file.rev)) return json(route, { error: "conflict", code: "revision_conflict" }, 409);
-      file.rev += 1; file.doc = request.postDataJSON();
+      file.rev += 1; file.doc = bodyOf(request);
       return json(route, { id, revision: file.rev });
     }
     if (id) return json(route, row(id));

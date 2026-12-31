@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
+import { bodyOf } from "./request-body.js";
 
 // Work that must not be lost: a saved file stays what it is when another file is opened, when two devices edit it, when a file on
 // this computer changes elsewhere, and when one moves on before it has arrived.
@@ -21,7 +22,7 @@ async function start(page, address) {
     if (path === "/api/workspace/projects") return json(route, { projects: [{ id: "p1", name: "Work", diagramCount: 2, updatedAt: "2026-12-20T10:00:00Z" }] });
     if (path === "/api/workspace/projects/p1/diagrams") return json(route, { diagrams: Object.keys(server.files).map(row) });
     if (path === "/api/workspace/diagrams" && request.method() === "POST") {
-      const body = request.postDataJSON();
+      const body = bodyOf(request);
       if (server.created.some((file) => file.name === body.name)) return json(route, { error: "The name is taken.", code: "duplicate_diagram_name" }, 409);
       server.created.push(body);
       return json(route, { id: `n${server.created.length}`, revision: 1, ...body }, 201);
@@ -34,7 +35,7 @@ async function start(page, address) {
     if (id && request.method() === "PUT") {
       const file = server.files[id];
       if (String(request.headers()["if-match"]).replace(/\D/g, "") !== String(file.rev)) return json(route, { error: "conflict", code: "revision_conflict" }, 409);
-      file.rev += 1; file.doc = request.postDataJSON();
+      file.rev += 1; file.doc = bodyOf(request);
       return json(route, { id, revision: file.rev });
     }
     if (id) return json(route, row(id));
@@ -116,7 +117,10 @@ test("when two devices change the same shape, the version that is not kept is in
   expect(colour(server.created[0].document)).toBe(there);
 });
 
-test("saving asks before it replaces a file that was changed outside Sketchizi", async ({ page }) => {
+test("saving asks before it replaces a file that was changed outside Sketchizi", async ({ baseURL, viewport }) => {
+  // A normal profile: a private one keeps this browser file store in memory, and reloading with it ends the page on some machines.
+  const context = await chromium.launchPersistentContext("", { baseURL, viewport });
+  const page = context.pages()[0];
   await start(page, "/?editor=1");
   await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible();
   await pick(page, "plan.sketchizi", local("box-x"));
@@ -148,6 +152,7 @@ test("saving asks before it replaces a file that was changed outside Sketchizi",
   await expect(page.getByText("Saved as another.sketchizi")).toBeVisible();
   expect((await onDisk("plan.sketchizi")).length).toBe(5);
   expect((await onDisk("another.sketchizi")).length).toBe(3);
+  await context.close();
 });
 
 test("a file that is on its way still arrives in its tab when one moves to another file meanwhile", async ({ page }) => {

@@ -63,6 +63,8 @@ export function startOfflineSync() {
   window.addEventListener("sketchizi:auth-changed", () => refreshThenKick("auth"));
   window.addEventListener("sketchizi:storage-mode-changed", () => { kick("target"); taskCloud.check(); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { kick("visible"); taskCloud.check(); } else taskCloud.saveNow(); });
+  // Two windows side by side are both visible: coming to this one after signing in in the other counts as well.
+  window.addEventListener("focus", () => kick("visible"));
   window.addEventListener("sketchizi:offline-retry", () => { kick("manual", true); taskCloud.check(); });
   // Another tab edited tasks: the next tick merges them. Same-tab edits are picked up by the tick too.
   window.addEventListener("storage", (event) => { if (event.key === TASK_STORAGE_KEY) kick("tasks"); });

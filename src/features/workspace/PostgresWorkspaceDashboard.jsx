@@ -13,6 +13,7 @@ import {
   appendChapter, buildChapterLayout, getChapterChanges, readChapterLayout, removeChapter, reorderChapters,
   resolveChapterSequence, suggestNextChapterName, writeChapterLayout,
 } from "./chapterSequence.js";
+import { createOnce, mayBeMade } from "./createKey.js";
 import { downloadFilename, formatBytes, getDiagramBytes, loadFullDocument, readSizeCache, sumBytes, triggerJsonDownload } from "./diagramSize.js";
 import { diagramLimitMessage, isAtDiagramLimit, resolveDiagramLimit } from "./diagramLimit.js";
 import {
@@ -21,7 +22,7 @@ import {
 import { NEW_FILE_KINDS, newFileDocument } from "./newFileDocument.js";
 import { markdownPreviewRows } from "./markdownChapterPreview.js";
 import { CLUSTER_COLORS, SEMANTIC_TYPES } from "../thinking/thinkingModel.js";
-import { FILE_KIND_LABELS, fileKind, thinkingPreview, useFilePreview } from "./filePreview.js";
+import { FILE_KIND_LABELS, rowKind, thinkingPreview, useFilePreview } from "./filePreview.js";
 import { FILE_SORTS, defaultProjectId, filesLabel, isFileSort, lastUsedAt, recentFiles, searchProjects, sortFiles } from "./dashboardModel.js";
 import WorkspaceModeIcon from "./WorkspaceModeIcon.jsx";
 import "./postgres-workspace-dashboard.css";
@@ -203,7 +204,7 @@ function Modal({ title, titleId, role = "dialog", busy, onClose, children }) {
 /** One file, as a card or as a row of the list. */
 function FileItem({ chapter, owner, list, dark, isCurrent, isOpening, time, menuOpen, renaming, drag, onOpen, onStartRename, onCommitRename, onCancelRename, onMenu }) {
   const name = titleOf(chapter);
-  const kind = fileKind(chapter.document) || "canvas";
+  const kind = rowKind(chapter) || "canvas";
   const bytes = getDiagramBytes(chapter, readSizeCache());
   const when = isOpening ? <span className="pgw-now" role="status">Opening…</span> : isCurrent ? <span className="pgw-now">Open now</span> : formatRelativeTime(time);
   const thumb = <button type="button" className="pgw-thumb" aria-label={`Open ${name}`} aria-current={isCurrent || undefined}><FilePicture file={chapter} dark={dark} /></button>;
@@ -376,7 +377,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
             if (cancelled) return;
             const resolved = resolveChapterSequence(rowsForProject, readChapterLayout(row.id));
             setChaptersByProject((current) => ({ ...current, [row.id]: resolved }));
-            writeWorkspaceCache({ chapters: { [row.id]: rowsForProject } });
+            writeWorkspaceCache({ chapters: { [row.id]: rowsForProject.map((file) => ({ ...file, kind: rowKind(file) })) } });
           } catch (reason) {
             // Never let a failed request look like an empty project.
             if (!cancelled && !isStaleStorageError(reason)) setLoadErrors((current) => ({ ...current, [row.id]: describeProjectLoadError(reason) }));
@@ -595,16 +596,18 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
 
   const createFile = (project, kind) => run(async () => {
     if (!project) return;
+    const making = `dashboard:${project.id}:${kind}`;
+    const again = mayBeMade(making);
     const existing = readDiagramRows(await workspaceClient.listDiagrams(project.id));
-    await assertCapacity();
+    if (!again) await assertCapacity(); // the file may be the one that reached the limit; the server checks as well
     const sequence = resolveChapterSequence(existing, readChapterLayout(project.id));
     let name = suggestNextChapterName(sequence);
     if (findDuplicateDiagramName(existing, name)) name = `${name} (${sequence.length + 1})`;
     const document = newFileDocument(kind, name);
-    const result = await workspaceClient.createDiagram({ projectId: project.id, name, format: "excalidraw", document });
+    const result = await createOnce(making, (clientId) => workspaceClient.createDiagram({ clientId, projectId: project.id, name, format: "excalidraw", document }));
     const created = result?.diagram || result;
     if (!created?.id) { await loadChapters(project.id); return; }
-    const next = appendChapter(sequence, { document, updatedAt: new Date().toISOString(), ...created, name: created.name || name, chapterStatus: "up-next" });
+    const next = appendChapter(sequence.filter((row) => row.id !== created.id), { document, updatedAt: new Date().toISOString(), ...created, name: created.name || name, chapterStatus: "up-next" });
     await commitChapters(project.id, next, sequence);
     go(project.id);
     refreshLimits();
@@ -671,7 +674,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
     if (downloadingId) return;
     setDownloadingId(chapter.id); setError("");
     try {
-      const { document, name } = await loadFullDocument(chapter, workspaceClient.getDiagram);
+      const { document, name } = await loadFullDocument(chapter, workspaceClient.peekDiagram);
       const title = name || chapter.name;
       const payload = buildChapterExport({ project, chapter: { ...chapter, name: title }, document });
       triggerJsonDownload(downloadFilename(title), payload);
@@ -688,7 +691,7 @@ export default function PostgresWorkspaceDashboard({ open, onClose, onOpenChapte
       const entries = [];
       for (const [index, chapter] of files.entries()) {
         setExportProgress(`${index + 1}/${files.length}`);
-        const { document, name } = await loadFullDocument(chapter, workspaceClient.getDiagram);
+        const { document, name } = await loadFullDocument(chapter, workspaceClient.peekDiagram);
         entries.push({ chapter: { ...chapter, name: name || chapter.name }, document });
       }
       const filename = projectBundleFilename(project.name);

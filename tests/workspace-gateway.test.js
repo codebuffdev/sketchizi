@@ -59,129 +59,41 @@ test("gateway rejects non-workspace paths and disallows arbitrary methods", asyn
   assert.equal(badMethod.status, 405);
 });
 
-
-test("gateway rejects duplicate diagram names before forwarding create requests", async () => {
-  let forwardedCreate = false;
-  globalThis.fetch = async (url, options) => {
-    const path = new URL(String(url)).pathname;
-    if ((!options.method || options.method === "GET") && path === "/api/workspace/projects/project-1/diagrams") {
-      return Response.json({ diagrams: [{ id: "existing", name: "System Design" }] });
-    }
-    if (options.method === "POST") forwardedCreate = true;
-    return Response.json({ ok: true });
-  };
-  const response = await onRequest({
-    request: new Request("https://sketchizi.pages.dev/api/workspace/diagrams", {
-      method: "POST",
-      headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json" },
-      body: JSON.stringify({ projectId: "project-1", name: "  system   design " }),
-    }),
-    env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
-  });
-  assert.equal(response.status, 409);
-  assert.equal((await response.json()).code, "duplicate_diagram_name");
-  assert.equal(forwardedCreate, false);
+// File names are checked by the backend, in one step with the write. The gateway used to download every file of the project for it.
+const send = (path, method, body, headers = {}) => onRequest({
+  request: new Request(`https://sketchizi.pages.dev/api/workspace${path}`, {
+    method, body, headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json", ...headers },
+  }),
+  env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
 });
 
-test("gateway rejects duplicate diagram names before forwarding rename requests", async () => {
-  let forwardedRename = false;
+test("creating and renaming a file is one request to the backend, sent on as it came", async () => {
+  const calls = [];
   globalThis.fetch = async (url, options) => {
-    const path = new URL(String(url)).pathname;
-    if ((!options.method || options.method === "GET") && path === "/api/workspace/diagrams/current") {
-      return Response.json({ diagram: { id: "current", projectId: "project-1", name: "Old name" } });
-    }
-    if ((!options.method || options.method === "GET") && path === "/api/workspace/projects/project-1/diagrams") {
-      return Response.json({ diagrams: [{ id: "current", name: "Old name" }, { id: "other", name: "New name" }] });
-    }
-    if (options.method === "PATCH") forwardedRename = true;
-    return Response.json({ ok: true });
+    calls.push([options.method, new URL(String(url)).pathname + new URL(String(url)).search, await new Response(options.body).text()]);
+    return Response.json({ id: "d1" });
   };
-  const response = await onRequest({
-    request: new Request("https://sketchizi.pages.dev/api/workspace/diagrams/current", {
-      method: "PATCH",
-      headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json" },
-      body: JSON.stringify({ name: "new name" }),
-    }),
-    env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
-  });
-  assert.equal(response.status, 409);
-  assert.equal((await response.json()).code, "duplicate_diagram_name");
-  assert.equal(forwardedRename, false);
+  const created = JSON.stringify({ projectId: "project-1", name: "System Design", clientId: "client-42" });
+  assert.equal((await send("/diagrams", "POST", created)).status, 200);
+  assert.equal((await send("/diagrams/d1?view=light", "PATCH", '{"name":"New name"}')).status, 200);
+  assert.deepEqual(calls, [["POST", "/api/workspace/diagrams", created], ["PATCH", "/api/workspace/diagrams/d1?view=light", '{"name":"New name"}']]);
 });
 
-
-test("gateway rejects duplicates when the backend wraps diagram rows in data", async () => {
-  let forwardedCreate = false;
-  globalThis.fetch = async (url, options) => {
-    const path = new URL(String(url)).pathname;
-    if ((!options.method || options.method === "GET") && path === "/api/workspace/projects/project-1/diagrams") {
-      return Response.json({ data: { diagrams: [{ id: "existing", name: "System Design" }] } });
-    }
-    if (options.method === "POST") forwardedCreate = true;
-    return Response.json({ ok: true });
-  };
-  const response = await onRequest({
-    request: new Request("https://sketchizi.pages.dev/api/workspace/diagrams", {
-      method: "POST",
-      headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json" },
-      body: JSON.stringify({ projectId: "project-1", name: "system design" }),
-    }),
-    env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
-  });
-  assert.equal(response.status, 409);
-  assert.equal((await response.json()).code, "duplicate_diagram_name");
-  assert.equal(forwardedCreate, false);
+test("the backend's own answer reaches the app: a taken name, or a file of someone else", async () => {
+  for (const [status, code] of [[409, "duplicate_diagram_name"], [404, "not_found"]]) {
+    globalThis.fetch = async () => Response.json({ error: "No.", code }, { status });
+    const response = await send("/diagrams/d1", "PATCH", '{"name":"New name"}');
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).code, code);
+  }
 });
 
-test("gateway fails closed when it cannot interpret the diagrams list", async () => {
-  let forwardedCreate = false;
-  globalThis.fetch = async (url, options) => {
-    const path = new URL(String(url)).pathname;
-    if ((!options.method || options.method === "GET") && path === "/api/workspace/projects/project-1/diagrams") {
-      return Response.json({ unexpected: [] });
-    }
-    if (options.method === "POST") forwardedCreate = true;
-    return Response.json({ ok: true });
-  };
-  const response = await onRequest({
-    request: new Request("https://sketchizi.pages.dev/api/workspace/diagrams", {
-      method: "POST",
-      headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json" },
-      body: JSON.stringify({ projectId: "project-1", name: "System Design" }),
-    }),
-    env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
-  });
-  assert.equal(response.status, 502);
-  assert.equal((await response.json()).code, "diagram_name_check_unavailable");
-  assert.equal(forwardedCreate, false);
-});
-
-test("gateway lets a replayed queued create through: a same-name diagram carrying the SAME clientId is its own earlier result", async () => {
-  let forwardedCreate = false;
-  globalThis.fetch = async (url, options) => {
-    const path = new URL(String(url)).pathname;
-    if ((!options.method || options.method === "GET") && path === "/api/workspace/projects/project-1/diagrams") {
-      return Response.json({ diagrams: [{ id: "created-earlier", name: "System Design", clientId: "client-42" }] });
-    }
-    if (options.method === "POST") forwardedCreate = true;
-    return Response.json({ id: "created-earlier" });
-  };
-  const send = (body) => onRequest({
-    request: new Request("https://sketchizi.pages.dev/api/workspace/diagrams", {
-      method: "POST",
-      headers: { origin: "https://sketchizi.pages.dev", cookie: "SESSION=session; XSRF-TOKEN=csrf", "x-xsrf-token": "csrf", "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }),
-    env: { AUTH_SERVICE_ORIGIN: "https://backend.example.test" },
-  });
-  const replay = await send({ projectId: "project-1", name: "System Design", clientId: "client-42" });
-  assert.equal(replay.status, 200);
-  assert.equal(forwardedCreate, true, "forwarded so the backend can answer idempotently");
-
-  forwardedCreate = false;
-  const different = await send({ projectId: "project-1", name: "System Design", clientId: "someone-else" });
-  assert.equal(different.status, 409, "a genuinely different diagram with the same name is still refused");
-  assert.equal(forwardedCreate, false);
-  const noId = await send({ projectId: "project-1", name: "System Design" });
-  assert.equal(noId.status, 409);
+test("a compressed upload is passed on untouched, with the header that says so", async () => {
+  const bytes = new Uint8Array([31, 139, 8, 0, 255, 1, 2, 3]);
+  let got;
+  globalThis.fetch = async (url, options) => { got = { headers: options.headers, body: new Uint8Array(await new Response(options.body).arrayBuffer()) }; return Response.json({}); };
+  assert.equal((await send("/diagrams/d1", "PUT", bytes, { "x-sketchizi-encoding": "gzip", "if-match": "3" })).status, 200);
+  assert.equal(got.headers.get("x-sketchizi-encoding"), "gzip");
+  assert.equal(got.headers.get("if-match"), "3");
+  assert.deepEqual(got.body, bytes);
 });

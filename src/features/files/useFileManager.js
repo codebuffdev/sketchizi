@@ -87,6 +87,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
   const documentDirtyRef = useRef(false);
   const [documentDirty, setDocumentDirty] = useState(false);
   const [replacementPrompt, setReplacementPrompt] = useState(null);
+  const unreadableRef = useRef(0); // shapes of the file opened last that were left out
   const replacementPromptResolverRef = useRef(null);
   const updateDocumentDirty = useCallback((value) => {
     const nextValue = Boolean(value);
@@ -173,10 +174,17 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     });
   };
 
+  const sayOpened = (name) => {
+    const left = unreadableRef.current;
+    if (!left) showToast(`Opened ${name}`);
+    else showToast(`Opened ${name} without ${left === 1 ? "1 shape that" : `${left} shapes that`} could not be read. Saving over the file would remove ${left === 1 ? "it" : "them"} for good`, "error");
+  };
+
   const loadDrawingIntoCanvas = (text) => {
     const api = apiRef.current;
     if (!api) throw new Error("Editor is not ready");
     const drawing = parseDrawing(text); // validates
+    unreadableRef.current = drawing.unreadable;
     documentMetadataRef.current = { metadata: drawing.metadata || {}, extensions: drawing.extensions || {}, format: drawing.format || getDrawingFormat("excalidraw") };
     const elements = restoreElements(drawing.elements, null, { repairBindings: true });
     api.updateScene({
@@ -341,7 +349,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         const loadedSignature = loadDrawingIntoCanvas(text);
         await registerFile(handle, name, loadedSignature, Date.now(), stamp);
         logger.info("Document opened", { category: "file", fileName: name, source: "browser-file-input" });
-        showToast(`Opened ${name}`);
+        sayOpened(name);
       } else {
         const loadedSignature = loadDrawingIntoCanvas(text);
         // No handle in this browser: keep a local copy so Recent files works.
@@ -357,7 +365,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
           files: apiRef.current.getFiles?.() || {},
         }).catch(() => null);
         if (record) rememberRecentFile({ ...record, lastOpenedAt: Date.now(), availability: "available", kind: "snapshot" });
-        showToast(`Opened ${name}`);
+        sayOpened(name);
       }
       return true;
     } catch (error) {
@@ -386,7 +394,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         }).catch(() => null);
         if (record) rememberRecentFile({ ...record, lastOpenedAt: Date.now(), availability: "available", kind: "snapshot" });
         logger.info("Document opened", { category: "file", fileName: fileEntry.file.name, source: "folder" });
-        showToast(`Opened ${fileEntry.file.name}`);
+        sayOpened(fileEntry.file.name);
         return;
       }
       const fileHandle = fileEntry?.handle || fileEntry;
@@ -396,7 +404,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       const loadedSignature = loadDrawingIntoCanvas(text);
       await registerFile(fileHandle, name, loadedSignature, Date.now(), stamp);
       logger.info("Document opened", { category: "file", fileName: name, source: "folder-handle" });
-      showToast(`Opened ${name}`);
+      sayOpened(name);
     } catch (error) { handleFileError(error, "Unable to open drawing"); }
   };
 
@@ -660,7 +668,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
         setCurrentFile({ id, name: actualName, handle, recentId: id, stamp }, loadedSignature);
         rememberRecentFile({ id, name: actualName, handle, savedAt: Date.now(), lastOpenedAt: Date.now(), availability: "available", kind: "file" });
         logger.info("Recent document opened", { category: "file", fileName: name, source: "recent-file" });
-        showToast(`Opened ${name}`);
+        sayOpened(name);
         return;
       }
 
@@ -677,7 +685,7 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
       setCurrentFile({ id: null, name: record.name, handle: null, recentId: id }, loadedSignature);
       rememberRecentFile({ ...record, lastOpenedAt: Date.now(), availability: "available", kind: "snapshot" });
       logger.info("Recent snapshot opened", { category: "file", fileName: record.name, source: "recent-snapshot" });
-      showToast(`Opened ${record.name}`);
+      sayOpened(record.name);
     } catch (error) {
       const err = normalizeFsError(error, "Unable to open drawing");
       if (err.kind === "not-found") {

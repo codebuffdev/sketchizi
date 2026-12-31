@@ -8,6 +8,7 @@ async function installed(page) {
     const response = await route.fetch();
     const body = (await response.text())
       .replace(/@media \(\(display-mode: ?standalone\)[^{]*\{/g, "@media (max-width: 1px) {")
+      .replace(/@media ?\(display-mode: ?window-controls-overlay\)/g, "@media screen") // the build leaves the space out
       .replace(/\(display-mode: ?window-controls-overlay\)/g, "screen")
       .replace(/env\(titlebar-area-width, ?100%\)/g, "calc(100vw - 260px)");
     return route.fulfill({ response, body });

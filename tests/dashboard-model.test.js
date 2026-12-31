@@ -70,3 +70,12 @@ test("the preview of an old Pages file shows its pages side by side, without the
   assert.deepEqual(previewElements([drawn, null, { id: "gone", isDeleted: true }]), [drawn]);
   assert.deepEqual(previewElements(null), []);
 });
+
+test("a row's kind is read from the document of an old server, the outline of a new one, or what this device kept", async () => {
+  const { rowKind } = await import("../src/features/workspace/filePreview.js");
+  const full = { extensions: { sketchiziTabMode: "markdown" }, elements: [] };
+  const kind = rowKind({ document: full });
+  assert.equal(rowKind({ outline: full }), kind);
+  assert.equal(rowKind({ kind: "todo" }), "todo");
+  assert.equal(rowKind(undefined), "");
+});

@@ -72,6 +72,12 @@ export function SyncNotices({ notices, hiddenCount, retryState = {}, detailsOpen
  */
 export default function OfflineStatusLayer() {
   const status = useOfflineStatus();
+  const [toldFor, setToldFor] = useState("");
+  useEffect(() => {
+    const onTold = (event) => setToldFor(event.detail || "");
+    window.addEventListener("sketchizi:save-failure-shown", onTold);
+    return () => window.removeEventListener("sketchizi:save-failure-shown", onTold);
+  }, []);
   const [toast, setToast] = useState(null);
   const [saved, setSaved] = useState(false);
   const [installEvent, setInstallEvent] = useState(null);
@@ -84,8 +90,8 @@ export default function OfflineStatusLayer() {
   const savedHide = useRef(null);
 
   const surface = useMemo(
-    () => deriveSyncSurface({ entries: status.entries, online: status.online, runningKey: status.runningKey, dismissed }),
-    [status.entries, status.online, status.runningKey, dismissed],
+    () => deriveSyncSurface({ entries: status.entries, online: status.online, runningKey: status.runningKey, dismissed, toldFor }),
+    [status.entries, status.online, status.runningKey, dismissed, toldFor],
   );
   if (surface.attention.length) hadAttention.current = true;
 

@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("opening a workspace diagram persists its last-opened timestamp, and does not wait for it", async () => {
+test("opening a workspace diagram sends nothing extra: the server notes the opening when it is read", async () => {
   const tabs = await read("../src/hooks/useWorkspaceTabs.js");
-  assert.match(tabs, /workspaceClient\.updateDiagram\(diagram\.id, \{ lastOpenedAt: usedAt \}\)/);
-  assert.doesNotMatch(tabs, /await workspaceClient\.updateDiagram\(diagram\.id|Promise\.race/);
+  assert.match(tabs, /recordWorkspaceItemOpened\(diagram\.id/);
+  assert.doesNotMatch(tabs, /lastOpenedAt/);
 });
 
 test("duplicate-name normalization collapses repeated whitespace and case", async () => {

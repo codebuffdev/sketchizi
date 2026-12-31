@@ -2,6 +2,8 @@
 /*
   Content-Security-Policy: frame-ancestors 'self'
   X-Frame-Options: SAMEORIGIN
+# Report only: nothing is blocked yet, the browser console names what would be. The hashes are the inline scripts of index.html (tests/script-policy.test.js).
+  Content-Security-Policy-Report-Only: script-src 'self' 'sha256-muc2RBFnkJeTru9CPf6Kg4Zs5Y7/EjcJ8GgtNK0yQKE=' 'sha256-LI+JtdafleZwPfPPrTyDtMGAk4MWo+4hvsU4Kr8CsPg=' 'sha256-s4NHMn8XgLbWUDJz4w31GzAbIe86oSDa5N7Ti/IDHVQ=' 'wasm-unsafe-eval'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'
 
 # Keep account-specific, administrative, and user-submitted pages out of search indexes.
 /feedback*
