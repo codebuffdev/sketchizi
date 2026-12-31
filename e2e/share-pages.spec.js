@@ -195,3 +195,33 @@ test("a plain canvas is shared as before", async ({ browser }) => {
   expect(problems).toEqual([]);
   await ana.close();
 });
+
+test("the host can remove someone, who keeps the page and cannot come back in", async ({ browser }) => {
+  const { ana, ben, server, problems } = await share(browser, "markdown", async (page) => { await lines(page).last().click(); await page.keyboard.press("Control+End"); await page.keyboard.press("Enter"); await page.keyboard.type("Ours"); });
+  await expect.poll(() => text(ben).then((all) => all.at(-1))).toBe("Ours");
+  await ben.locator(".session-faces").click();
+  await expect(ben.locator(".session-people")).toBeVisible();
+  await expect(ben.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await ben.keyboard.press("Escape");
+  if (!await ana.locator(".session-people").isVisible()) await ana.locator(".session-faces").click();
+  const row = ana.locator(".session-person", { hasText: "Ben" });
+  await row.hover();
+  await shoot(ana, "share-people");
+  await ana.getByRole("button", { name: "Remove Ben from the session" }).click();
+  await shoot(ana, "share-remove");
+  await row.getByRole("button", { name: "Cancel" }).click();
+  await row.hover();
+  await ana.getByRole("button", { name: "Remove Ben from the session" }).click();
+  await row.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await expect(ben.getByText("The host removed you from this session. You keep the page.")).toBeVisible();
+  await expect(ben.locator(".session-group")).toHaveCount(0);
+  expect((await text(ben)).at(-1)).toBe("Ours");
+  await lines(ana).last().click(); await ana.keyboard.press("End"); await ana.keyboard.type(" alone");
+  await ben.goto(`/collab/${server.only().id}`);
+  await ben.getByLabel("Your name").fill("Ben");
+  await ben.getByRole("button", { name: "Join collaboration" }).click();
+  await expect(ben.getByText("The host removed you from this session.").first()).toBeVisible();
+  expect(server.only().clients.size).toBe(1);
+  expect(problems).toEqual([]);
+});

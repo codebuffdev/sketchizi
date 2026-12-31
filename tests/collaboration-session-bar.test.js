@@ -112,3 +112,13 @@ test("Enter creates or joins a session, and nothing is locked or left over when 
   assert.doesNotMatch(ui, /Return to canvas|<span>Session ended/);
   assert.match(await read("App.jsx"), /const collaborationCanEdit = !isRoomTabActive \|\| !collaborationRoom \|\|/);
 });
+
+test("only the host can remove someone, and never themselves", () => {
+  const client = room();
+  client.role = "joinee";
+  assert.equal(client.removeParticipant("someone"), false);
+  client.role = "host";
+  assert.equal(client.removeParticipant(client.clientId), false);
+  assert.equal(client.removeParticipant("someone"), true);
+  assert.deepEqual(client.sent.map(({ type, participantId }) => [type, participantId]), [["participant:remove", "someone"]]);
+});

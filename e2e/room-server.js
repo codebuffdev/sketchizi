@@ -24,7 +24,8 @@ export function createRooms() {
     let room = rooms.get(message.roomId);
     const isHost = Boolean(message.hostAuthorizationToken);
     if (!room && !isHost) { send(client, { type: "error", code: "HOST_AUTHORIZATION_REJECTED", phase: "join", roomId: message.roomId, message: "No such room." }); return; }
-    if (!room) rooms.set(message.roomId, room = { id: message.roomId, name: message.sessionName, elements: new Map(), files: new Map(), clients: new Set(), permissions: new Map(), updates: 0 });
+    if (room?.removed.has(message.clientId) && !isHost) { send(client, { type: "session-ended", roomId: room.id, message: "The host removed you from this session." }); return; }
+    if (!room) rooms.set(message.roomId, room = { id: message.roomId, name: message.sessionName, elements: new Map(), files: new Map(), clients: new Set(), permissions: new Map(), removed: new Set(), updates: 0 });
     if (!room.clients.size) merge(room, message.snapshot.elements, message.snapshot.files);
     Object.assign(client, { id: message.clientId, room, isHost, presence: message.presence, joinedAt: Date.now() });
     room.clients.add(client);
@@ -55,7 +56,13 @@ export function createRooms() {
       for (const each of room.clients) if (each.isHost) send(each, { type: "permission:request", roomId: room.id, requester: presenceOf(room, client) });
     } else if (message.type === "permission:decision") permit(message.participantId, message.decision === "approve" ? "editor" : "viewer", message.decision === "approve" ? "approved" : "denied");
     else if (message.type === "permission:revoke") permit(message.participantId, "viewer", "none");
-    else if (message.type === "terminate") { for (const other of others(room, client)) send(other, { type: "session-ended", roomId: room.id, message: "The host ended the collaboration session." }); rooms.delete(room.id); }
+    else if (message.type === "participant:remove") {
+      const target = [...room.clients].find((each) => each.id === message.participantId);
+      room.removed.add(message.participantId);
+      room.clients.delete(target);
+      if (target) { target.room = null; send(target, { type: "session-ended", roomId: room.id, message: "The host removed you from this session." }); }
+      for (const each of room.clients) send(each, { type: "presence:remove", roomId: room.id, clientId: message.participantId });
+    } else if (message.type === "terminate") { for (const other of others(room, client)) send(other, { type: "session-ended", roomId: room.id, message: "The host ended the collaboration session." }); rooms.delete(room.id); }
     else if (message.type === "leave") room.clients.delete(client);
   }
 

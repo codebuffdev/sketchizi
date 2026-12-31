@@ -495,6 +495,12 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
   }, []);
   const revokeEditAccess = useCallback((participantId) => collaborationRef.current?.revokeEditAccess(participantId), []);
 
+  const removeParticipant = useCallback((participantId) => {
+    const sent = collaborationRef.current?.removeParticipant(participantId);
+    if (sent) setCollaborationRequests((current) => current.filter((item) => item.participantId !== participantId));
+    return sent;
+  }, []);
+
   const updateCollaborationPresence = useCallback((patch) => {
     collaborationRef.current?.updatePresence(patch);
   }, []);
@@ -700,6 +706,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
     requestEditAccess,
     decideEditRequest,
     revokeEditAccess,
+    removeParticipant,
     updateCollaborationPresence,
     updateCollaborationCursor,
     cursorStore: cursorStoreRef.current,

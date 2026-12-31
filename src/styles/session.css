@@ -4,10 +4,10 @@
 .app :is(.session-group, .session-ask) {
   box-sizing: border-box;
   height: var(--ch-pill-h, 34px);
-  border: 1px solid var(--tb-line, #dfe2ea);
+  border: 1px solid var(--tb-line, var(--ui-border, #dfe2ea));
   border-radius: var(--ch-pill-radius, 10px);
-  background: var(--tb-surface, #fff);
-  color: var(--tb-ink-strong, #2c3142);
+  background: var(--tb-surface, var(--ui-surface-solid, #fff));
+  color: var(--tb-ink-strong, var(--ui-text, #2c3142));
   font: inherit;
   font-size: var(--ch-pill-font, 12.5px);
   pointer-events: auto;
@@ -29,11 +29,11 @@
   font: inherit;
   cursor: pointer;
 }
-.app .session-group > * + * { border-left: 1px solid var(--tb-line, #dfe2ea); }
+.app .session-group > * + * { border-left: 1px solid var(--tb-line, var(--ui-border, #dfe2ea)); }
 .app .session-group > :first-child { border-radius: 9px 0 0 9px; }
 .app .session-group > :last-child, .app .session-group > :last-child > button { border-radius: 0 9px 9px 0; }
 .app .session-group > :only-child { border-radius: 9px; }
-.app .session-group button:is(:hover, [aria-expanded="true"]) { background: var(--tb-surface-hover, #f2f3f7); }
+.app .session-group button:is(:hover, [aria-expanded="true"]) { background: var(--tb-surface-hover, var(--ui-surface-soft, #f2f3f7)); }
 .app .session-group svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .app .session-group.is-ended .session-badge { position: static; }
 .app .session-group:is(.is-reconnecting, .is-connecting) .session-faces { opacity: .55; }
@@ -41,8 +41,8 @@
 /* Fingers get 40px everywhere else; the top bar has its own height. */
 .app .session-ask.session-ask.session-ask, .app .session-group.session-group.session-group button { min-height: 0; }
 .app .session-follow-pill.session-follow-pill.session-follow-pill button { min-height: 28px; }
-.app .session-ask:hover:not(:disabled) { background: var(--tb-surface-hover, #f2f3f7); }
-.app .session-ask:disabled { color: var(--tb-ink, #596078); cursor: default; }
+.app .session-ask:hover:not(:disabled) { background: var(--tb-surface-hover, var(--ui-surface-soft, #f2f3f7)); }
+.app .session-ask:disabled { color: var(--tb-ink, var(--ui-text-muted, #596078)); cursor: default; }
 .app :is(.session-group, .session-panel, .session-ask, .session-follow) :is(button, select, a):focus-visible, .app .session-ask:focus-visible { outline: 2px solid var(--ui-accent, #555a62); outline-offset: 1px; }
 
 .session-avatar {
@@ -61,9 +61,9 @@
 }
 .session-avatar.is-away { background: #64748b; }
 .app .session-group .session-faces { gap: 0; }
-.session-faces .session-avatar { box-shadow: 0 0 0 2px var(--tb-surface, #fff); }
+.session-faces .session-avatar { box-shadow: 0 0 0 2px var(--tb-surface, var(--ui-surface-solid, #fff)); }
 .session-faces .session-avatar + .session-avatar { margin-left: -6px; }
-.session-more { margin-left: 5px; color: var(--tb-ink, #596078); font-size: 11px; font-weight: 600; }
+.session-more { margin-left: 5px; color: var(--tb-ink, var(--ui-text-muted, #596078)); font-size: 11px; font-weight: 600; }
 .session-badge {
   position: absolute;
   z-index: 1;
@@ -135,8 +135,11 @@
 .session-list { min-height: 0; margin: 0; padding: 4px 0; overflow-y: auto; list-style: none; }
 .session-person { position: relative; display: flex; align-items: center; gap: 9px; min-height: 38px; box-sizing: border-box; padding: 4px 12px; }
 .session-person:is(:hover, :focus-within, .is-followed) { background: var(--s-soft); }
+.session-person.is-removing { flex-wrap: wrap; row-gap: 6px; padding-block: 8px; }
+.session-person.is-removing .session-person-name { flex-basis: calc(100% - 34px); }
+.session-person.is-removing .session-avatar + .session-person-name + .session-button { margin-left: auto; }
 .session-person.is-asking { background: rgb(37 99 235 / 9%); }
-.session-person.is-away { opacity: .65; }
+.session-person.is-away:not(.is-removing) > :is(.session-avatar, .session-person-name, .session-person-role) { opacity: .65; }
 .session-person-name { flex: 1; min-width: 0; line-height: 1.25; }
 .session-person-name > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-person-name b { font-weight: 600; }

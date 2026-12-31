@@ -335,6 +335,13 @@ export class SketchiziCollaboration {
     return this.send({ type: "permission:revoke", roomId: this.roomId, clientId: this.clientId, participantId });
   }
 
+  /** Out of the room, for as long as the session goes on. The server tells the others, and does not let this person back in. */
+  removeParticipant(participantId) {
+    if (!this.joined || this.role !== "host" || !participantId || participantId === this.clientId) return false;
+    logger.info("Collaboration participant removed", { category: "collaboration", roomId: this.roomId, clientId: this.clientId });
+    return this.send({ type: "participant:remove", roomId: this.roomId, clientId: this.clientId, participantId });
+  }
+
   sendChatMessage(text, audience = "everyone", recipientId = null) {
     if (!this.joined || !["everyone", "host"].includes(audience)) return false;
     const normalized = String(text || "").trim();

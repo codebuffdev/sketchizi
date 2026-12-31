@@ -17,8 +17,8 @@ function formatEndedAt(timestamp) {
 }
 export default function CollaborationUI({
   open, setOpen, mode, status, hostRecovery = null, draftName, setDraftName, displayName, setDisplayName, sessionName, link, participants = [], selfId, error,
-  createCollaboration, connectCollaboration, roomId, role, permission, requestState, requests = [], onRequestEditAccess, onDecideEditRequest, onRevokeEditAccess, onLeaveOrEnd, showToast, collaborationCreationState, collaborationJoinState = "idle",
-  chatMessages = [], chatError = "", sendChatMessage = () => false, onTyping = () => {}, slot = null, follow,
+  createCollaboration, connectCollaboration, roomId, role, permission, requestState, requests = [], onRequestEditAccess, onDecideEditRequest, onRevokeEditAccess, onRemoveParticipant, onLeaveOrEnd, showToast, collaborationCreationState, collaborationJoinState = "idle",
+  chatMessages = [], chatError = "", sendChatMessage = () => false, onTyping = () => {}, slot = null, follow, canFollow = true,
 }) {
   const [panel, setPanel] = useState(""); // "people", "chat" or none
   const chatOpen = panel === "chat";
@@ -291,9 +291,11 @@ export default function CollaborationUI({
           requestState={requestState}
           requests={role === "host" ? requests : []}
           followedId={follow.followed?.participantId}
+          canFollow={canFollow}
           onDecide={onDecideEditRequest}
           onAskToEdit={onRequestEditAccess}
           onStopEditing={onRevokeEditAccess}
+          onRemove={(id) => { const name = participants.find((person) => person.participantId === id)?.displayName || "They"; if (onRemoveParticipant(id)) showToast(`${name} was removed from the session.`); }}
           onGoTo={(id) => { setPanel(""); follow.goTo(id); }}
           onFollow={(id) => { setPanel(""); follow.follow(id); }}
           onStopFollowing={follow.stopFollowing}

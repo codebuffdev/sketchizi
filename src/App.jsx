@@ -39,6 +39,7 @@ import { useFollow } from "./features/collaboration/useFollow.js";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import useHudAutoFade from "./features/hud/useHudAutoFade.js";
 import { getWorkspaceTabMode } from "./features/workspace/WorkspaceModeIcon.jsx";
+import { isContentTab } from "./features/workspace/tabContent.js";
 import useOnePanel from "./features/navigation/onePanel.js";
 // These stylesheets belong to the lazy tab components below (and what they import). They stay here so the cascade order does not depend on which tab opens first.
 import "./features/thinking/BrainDumpPanel.css";
@@ -2709,6 +2710,8 @@ function App() {
         onRequestEditAccess={requestEditAccess}
         onDecideEditRequest={decideEditRequest}
         onRevokeEditAccess={revokeEditAccess}
+        onRemoveParticipant={collaboration.removeParticipant}
+        canFollow={!isContentTab(canvasTabs.find((tab) => tab.id === roomTabId))}
         onLeaveOrEnd={leaveOrEndCollaboration}
         showToast={showToast}
         chatMessages={chatMessages}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import PersonAvatar from "./PersonAvatar.jsx";
 import SessionPanel from "./SessionPanel.jsx";
 
@@ -16,8 +16,8 @@ function describe(person) {
 }
 
 export default function SessionPeople({
-  anchorRef, onClose, sessionName, participants, selfId, role, permission, requestState, requests, followedId,
-  onDecide, onAskToEdit, onStopEditing, onGoTo, onFollow, onStopFollowing, onCopyLink, onLeave, endedCount = 0, onOpenEnded,
+  anchorRef, onClose, sessionName, participants, selfId, role, permission, requestState, requests, followedId, canFollow = true,
+  onDecide, onAskToEdit, onStopEditing, onRemove, onGoTo, onFollow, onStopFollowing, onCopyLink, onLeave, endedCount = 0, onOpenEnded,
 }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -31,6 +31,13 @@ export default function SessionPeople({
       document.removeEventListener("keydown", onKeyDown, true);
     };
   }, []);
+
+  const [removing, setRemoving] = useState(""); // whom the host is asked about
+  const removeButton = (person) => (
+    <button type="button" className="session-button is-icon" onClick={() => setRemoving(person.participantId)} aria-label={`Remove ${person.displayName} from the session`} title="Remove from the session">
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="10" cy="8" r="3.5" /><path d="M3.5 20a6.5 6.5 0 0 1 13 0M16 9.5h5.5" /></svg>
+    </button>
+  );
 
   const asking = new Set(requests.map((request) => request.participantId));
   const people = inJoinOrder(participants);
@@ -59,20 +66,30 @@ export default function SessionPeople({
           const isHere = person.status === "connected";
           const doing = isSelf ? "" : describe(person);
           const isFollowed = person.participantId === followedId;
+          if (role === "host" && !isSelf && person.participantId === removing) return (
+            <li key={person.participantId} className="session-person is-removing">
+              <PersonAvatar name={person.displayName} color={person.color} away={!isHere} />
+              <span className="session-person-name"><b>Remove {person.displayName}?</b><small>They cannot come back in.</small></span>
+              <button type="button" className="session-button" autoFocus onClick={() => setRemoving("")}>Cancel</button>
+              <button type="button" className="session-button is-danger" onClick={() => { setRemoving(""); onRemove(person.participantId); }}>Remove</button>
+            </li>
+          );
           return (
             <li key={person.participantId} className={`session-person${isHere ? "" : " is-away"}${isFollowed ? " is-followed" : ""}`}>
               <PersonAvatar name={person.displayName} color={person.color} away={!isHere} />
               <span className="session-person-name"><b>{person.displayName}{isSelf && <i>you</i>}</b>{doing && <small>{doing}</small>}</span>
               <small className="session-person-role">{ROLES[person.permission]}</small>
-              {!isSelf && isHere && (
+              {!isSelf && !isHere && role === "host" && <span className="session-person-actions">{removeButton(person)}</span>}
+              {!isSelf && isHere && (canFollow || role === "host") && (
                 <span className="session-person-actions">
                   {role === "host" && person.permission === "editor" && (
                     <button type="button" className="session-button is-icon" onClick={() => onStopEditing(person.participantId)} aria-label={`Make ${person.displayName} view-only`} title="Make view-only">
                       <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m4 20 1-4 9.5-9.5 3 3L8 19l-4 1ZM16 5l1.5-1.5 3 3L19 8M4 4l16 16" /></svg>
                     </button>
                   )}
-                  <button type="button" className="session-button" onClick={() => onGoTo(person.participantId)} aria-label={`Go to ${person.displayName}`}>Go to</button>
-                  <button type="button" className="session-button" onClick={() => (isFollowed ? onStopFollowing() : onFollow(person.participantId))} aria-label={isFollowed ? `Stop following ${person.displayName}` : `Follow ${person.displayName}`}>{isFollowed ? "Stop" : "Follow"}</button>
+                  {canFollow && <button type="button" className="session-button" onClick={() => onGoTo(person.participantId)} aria-label={`Go to ${person.displayName}`}>Go to</button>}
+                  {canFollow && <button type="button" className="session-button" onClick={() => (isFollowed ? onStopFollowing() : onFollow(person.participantId))} aria-label={isFollowed ? `Stop following ${person.displayName}` : `Follow ${person.displayName}`}>{isFollowed ? "Stop" : "Follow"}</button>}
+                  {role === "host" && removeButton(person)}
                 </span>
               )}
             </li>
