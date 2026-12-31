@@ -43,3 +43,12 @@ test("blank lines around a paste are not pasted, those inside it are", () => {
   const cur = p();
   assert.deepEqual(pasteBlocks([cur], cur.id, "", "", "\n\na\n\n\nb\n\n\n").blocks.map((b) => b.md), ["a", "", "b"]);
 });
+
+test("spaces in front of a line survive, also four of them, before a dash, and in notes saved with ordinary spaces", () => {
+  const page = [p("Header"), p(" Logo"), p("    Card"), p("  - not a list"), p("a\n   b"), li(" x"), p("a  b")];
+  const text = blocksToMarkdown(page);
+  assert.deepEqual(strip(blocksFromMarkdown(text)), strip(page));
+  assert.equal(blocksToMarkdown(blocksFromMarkdown(text)), text);
+  assert.doesNotMatch(text, /^ /m, "no other Markdown program reads it as code or drops it");
+  assert.deepEqual(blocksFromMarkdown("Header\n\n Logo\n\n    Card\n").map((b) => b.md), ["Header", " Logo", "    Card"]);
+});

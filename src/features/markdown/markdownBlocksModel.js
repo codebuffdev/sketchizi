@@ -4,7 +4,7 @@
 // the whole list round-trips to ordinary Markdown through blocksFromMarkdown / blocksToMarkdown. That Markdown
 // string is what is stored on the tab, so files stay portable and the Source toggle is just a different view.
 
-import { colorMarkdown, isFontId, parseMarkdownBlocks } from "./markdownDocModel.js";
+import { colorMarkdown, isFontId, keepIndent, parseMarkdownBlocks, plainIndent } from "./markdownDocModel.js";
 import { imageToMarkdown, parseImageLine } from "./markdownImages.js";
 import { ANCHOR_LINE_RE, anchorComment, makeAnchorId } from "../links/anchors.js";
 
@@ -78,14 +78,14 @@ export function blocksFromMarkdown(text) {
     if (b.type === "heading") out.push(makeBlock("heading", { level: b.level, md: b.text }));
     else if (b.type === "paragraph") {
       const image = parseImageLine(b.text); // a line that is only an image becomes an image block
-      out.push(image ? makeBlock("image", image) : makeBlock("paragraph", { md: b.text }));
+      out.push(image ? makeBlock("image", image) : makeBlock("paragraph", { md: plainIndent(b.text) }));
     } else if (b.type === "hr") out.push(makeBlock("hr"));
     else if (b.type === "code" || b.type === "mermaid") out.push(makeBlock("code", { lang: b.lang, code: b.code, title: b.title }));
     else if (b.type === "table") {
       const width = b.header.length;
       out.push(makeBlock("table", { header: b.header, align: b.align, rows: b.rows.map((r) => Array.from({ length: width }, (_, c) => r[c] ?? "")) }));
     } else if (b.type === "list") {
-      for (const item of b.items) out.push(makeBlock("li", { ordered: item.ordered, number: item.number, checked: item.checked, depth: item.depth, md: item.text }));
+      for (const item of b.items) out.push(makeBlock("li", { ordered: item.ordered, number: item.number, checked: item.checked, depth: item.depth, md: plainIndent(item.text) }));
     } else if (b.type === "quote") {
       let current = [];
       let blank = 0;
@@ -145,11 +145,11 @@ export function blocksToMarkdown(blocks) {
   for (const b of blocks) {
     let text;
     if (isEmptyParagraph(b)) { empty += 1; continue; }
-    if (b.type === "paragraph") text = spreadBlankLines(b.md);
+    if (b.type === "paragraph") text = keepIndent(spreadBlankLines(b.md));
     else if (b.type === "heading") text = `${"#".repeat(b.level)} ${b.md.trimEnd()}`;
     else if (b.type === "li") {
       const marker = b.ordered ? labels.get(b.id) : "-";
-      text = `${"  ".repeat(b.depth)}${marker} ${b.checked === null ? "" : b.checked ? "[x] " : "[ ] "}${b.md.trimEnd()}`;
+      text = `${"  ".repeat(b.depth)}${marker} ${b.checked === null ? "" : b.checked ? "[x] " : "[ ] "}${keepIndent(b.md.trimEnd())}`;
     } else if (b.type === "quote") {
       const callout = isCalloutKind(b.callout);
       const lines = callout && !b.md ? [] : spreadBlankLines(b.md).split("\n").map((line) => (line ? `> ${line}` : ">"));

@@ -320,7 +320,7 @@ export function parseFenceInfo(first = "", rest = "") {
 const HEADING_RE = /^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$/;
 const HR_RE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 const QUOTE_RE = /^ {0,3}>[ ]?(.*)$/;
-const LIST_RE = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
+const LIST_RE = /^([ \t]*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
 const TABLE_SEP_RE = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/;
 const SETEXT_RE = /^ {0,3}(=+|-+)[ \t]*$/;
 
@@ -353,6 +353,14 @@ export const slugify = (text) => String(text).toLowerCase().trim().replace(/[^\p
  * Parses source into blocks. Every block carries `line` (0-based start line in the source) and `endLine`.
  * List items carry their own `line` so a checkbox can be flipped in the source.
  */
+/**
+ * Spaces in front of a line of text are written as no-break spaces: Markdown ignores ordinary ones, or reads four of them as
+ * code. Ordinary ones, from another editor or from the time they were saved like that, count the same when read.
+ */
+export const keepIndent = (text) => String(text ?? "").replace(/^[ \t]+(?=\S)/gm, (gap) => gap.replace(/\t/g, "    ").replace(/ /g, "\u00a0"));
+/** The other way: as it is typed and edited. */
+export const plainIndent = (text) => String(text ?? "").replace(/^[ \u00a0]+/gm, (gap) => gap.replace(/\u00a0/g, " "));
+
 export function parseMarkdownBlocks(source, lineOffset = 0) {
   const lines = String(source ?? "").replace(/\r\n?/g, "\n").split("\n");
   const blocks = [];
@@ -445,7 +453,7 @@ export function parseMarkdownBlocks(source, lineOffset = 0) {
       blocks.push({ type: "heading", level: setext, text: para.map((l) => l.trim()).join(" "), line: at, endLine: lineOffset + j });
       i = j + 1;
     } else {
-      blocks.push({ type: "paragraph", text: para.map((l) => l.replace(/^\s+/, "")).join("\n"), line: at, endLine: lineOffset + j - 1 });
+      blocks.push({ type: "paragraph", text: keepIndent(para.join("\n")), line: at, endLine: lineOffset + j - 1 });
       i = j;
     }
   }
