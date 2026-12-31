@@ -51,3 +51,26 @@ test("a closed drawing is listed under Files, opens again, and can be deleted", 
   await row.getByRole("button", { name: "Delete draft Canvas 1" }).click();
   await expect(row).toHaveCount(0);
 });
+
+for (const [name, touch] of [["with a mouse", false], ["on a touch screen", true]]) {
+  test.describe(`the + menu ${name}`, () => {
+    test.use({ hasTouch: touch, isMobile: touch, viewport: { width: 1280, height: 800 } });
+    test("has the size of the menu on the left, and every line stays on one line inside it", async ({ page }) => {
+      await page.goto("/?editor=1");
+      await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
+      await page.getByRole("button", { name: "Create new tab" }).click();
+      const plus = page.getByRole("menu", { name: "New canvas type" });
+      await expect(plus.getByRole("menuitem")).toHaveCount(11);
+      await expect(plus.getByText("New canvas", { exact: true })).toHaveCount(0);
+      const look = await plus.evaluate((box) => {
+        const outer = box.getBoundingClientRect();
+        const rows = [...box.querySelectorAll('[role="menuitem"]')].map((row) => ({ height: Math.round(row.getBoundingClientRect().height),
+          fits: row.querySelector("small").getBoundingClientRect().right < outer.right - 8 && row.querySelector("strong").getBoundingClientRect().right < row.querySelector("small").getBoundingClientRect().left }));
+        return { heights: [...new Set(rows.map((row) => row.height))], fits: rows.every((row) => row.fits), scrolls: box.scrollHeight > box.clientHeight };
+      });
+      expect(look).toEqual({ heights: [touch ? 42 : 34], fits: true, scrolls: false });
+      await page.keyboard.press("Escape");
+      await expect(plus).toHaveCount(0);
+    });
+  });
+}

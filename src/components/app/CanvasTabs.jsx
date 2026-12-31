@@ -777,7 +777,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
             </button>
             {createMenuOpen && (
               <div ref={createMenuRef} id="canvas-tabs-create-menu" className="canvas-tabs-create-menu" role="menu" aria-label="New canvas type">
-                <div className="canvas-tabs-create-eyebrow">New canvas</div>
+                {!oneBar && <div className="canvas-tabs-create-eyebrow">New canvas</div>}
                 {NEW_CANVAS_OPTIONS.map((option, index) => (
                   <button key={option.mode} type="button" role="menuitem" tabIndex={index === 0 ? 0 : -1}
                     className={`canvas-tabs-create-option canvas-tabs-create-option--${option.mode}`}
