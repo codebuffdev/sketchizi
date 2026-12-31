@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { outerBox } from "../../features/canvas/dragSnap.js";
 import { arrangeElements, applyAlignmentToSelection, notesToTidy } from "../alignElements.js";
 
 const box = (id, x, y, width = 40, height = 30, extra = {}) => ({
@@ -90,6 +91,35 @@ test("standard edge alignments align logical unit bounds without detaching bound
   assert.equal(moved(next, "label").x - moved(next, "a").x, 10);
 });
 
+
+test("a triangle, a line drawn to the left and a turned box align by what is seen of them", () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} is not ${b}`);
+  const scene = [
+    box("a", 0, 50, 100, 60),
+    { id: "t", type: "line", x: 200, y: 180, width: 120, height: 100, points: [[0, 0], [60, -100], [120, 0], [0, 0]], version: 1 },
+    { id: "l", type: "line", x: 500, y: 300, width: 80, height: 40, points: [[0, 0], [-80, -40]], version: 1 },
+    box("r", 600, 200, 100, 20, { angle: Math.PI / 2 }),
+  ];
+  const ids = scene.map(({ id }) => id);
+  const seen = (layout) => arrangeElements(scene, ids, layout).map(outerBox);
+  const all = scene.map(outerBox);
+  for (const side of ["top", "left"]) for (const one of seen(side)) near(one[side], Math.min(...all.map((other) => other[side])));
+  for (const side of ["bottom", "right"]) for (const one of seen(side)) near(one[side], Math.max(...all.map((other) => other[side])));
+  const middles = seen("centerVertical").map(({ top, bottom }) => (top + bottom) / 2);
+  middles.forEach((middle) => near(middle, middles[0]));
+  const row = seen("horizontal");
+  row.slice(1).forEach((one, i) => near(one.left - row[i].right, 24));
+});
+
+test("words on a triangle go with it, selected or not", () => {
+  const triangle = { id: "t", type: "line", x: 200, y: 280, width: 120, height: 100, points: [[0, 0], [60, -100], [120, 0], [0, 0]], version: 1, customData: { presetShape: "triangle" } };
+  const scene = [box("a", 0, 50, 100, 60), triangle, { id: "w", type: "text", x: 240, y: 240, width: 40, height: 20, text: "Go", version: 1 }];
+  for (const ids of [["a", "t"], ["a", "t", "w"]]) {
+    const next = arrangeElements(scene, ids, "top");
+    assert.equal(moved(next, "t").y, 150);
+    assert.equal(moved(next, "w").y, 110);
+  }
+});
 
 test("live alignment reads current Excalidraw selection and commits an undoable scene update", () => {
   const scene = [box("a", 0, 0), box("b", 120, 60), box("unselected", 500, 500)];

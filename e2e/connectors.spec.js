@@ -103,3 +103,26 @@ for (const kind of ["triangle", "hexagon"]) {
     await expect.poll(state).toEqual(right);
   });
 }
+
+test("a triangle and a box with an arrow between them are aligned by their edges, and the arrow follows", async ({ page }) => {
+  await press(page, "Control+a", "Delete");
+  await press(page, "Escape", "r"); await drag(page, 500, 330, 640, 430);
+  await press(page, "Escape");
+  await arrow(page); // finds the app
+  await page.evaluate(() => window.__skApp.setActiveTool({ type: "custom", customType: "sketchizi-shape-triangle" }));
+  await page.waitForTimeout(400);
+  await page.keyboard.down("Control"); await drag(page, 900, 480, 1040, 620); await page.keyboard.up("Control");
+  await press(page, "Escape", "a"); await drag(page, 575, 385, 970, 585);
+  await press(page, "Escape", "Shift+Alt+V", "Control+a");
+  await page.getByRole("button", { name: "Align & Arrange" }).click();
+  await page.getByRole("button", { name: "Align top" }).or(page.getByRole("radio", { name: "Align top" })).click();
+  const seen = () => page.evaluate(() => window.__skApp.scene.getNonDeletedElements().map((e) => {
+    const ys = e.points?.map((point) => point[1]) || [0];
+    return { type: e.type, top: Math.round(e.y + Math.min(...ys)), end: e.points && [e.x + e.points.at(-1)[0], e.y + e.points.at(-1)[1]], x: e.x, y: e.y, height: e.height };
+  }));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tri.png` });
+  await expect.poll(async () => { const all = await seen(), at = (type) => all.find((e) => e.type === type); return at("line").top - at("rectangle").top; }).toBe(0);
+  const all = await seen(), triangle = all.find((e) => e.type === "line"), tip = all.find((e) => e.type === "arrow").end;
+  expect(tip[1]).toBeGreaterThan(triangle.top - 8);
+  expect(tip[1]).toBeLessThan(triangle.top + triangle.height + 8);
+});

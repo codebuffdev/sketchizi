@@ -1,4 +1,5 @@
-import { readConnectorBindings } from "../features/canvas/connectorBinding.js";
+import { outlineLabels, readConnectorBindings } from "../features/canvas/connectorBinding.js";
+import { outerBox } from "../features/canvas/dragSnap.js";
 import { NOTE_COLORS, NOTE_DATA_KEY, paperColor } from "../features/canvas/note/noteModel.js";
 
 const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -6,14 +7,11 @@ const live = (element) => element && !element.isDeleted && !element.deleted;
 
 function boundsFor(elements) {
   return elements.reduce((bounds, element) => {
-    const x1 = finite(element.x);
-    const y1 = finite(element.y);
-    const x2 = x1 + finite(element.width);
-    const y2 = y1 + finite(element.height);
-    bounds.minX = Math.min(bounds.minX, x1, x2);
-    bounds.maxX = Math.max(bounds.maxX, x1, x2);
-    bounds.minY = Math.min(bounds.minY, y1, y2);
-    bounds.maxY = Math.max(bounds.maxY, y1, y2);
+    const { left, right, top, bottom } = outerBox(element); // of a triangle, x / y is a corner at the bottom
+    bounds.minX = Math.min(bounds.minX, left, right);
+    bounds.maxX = Math.max(bounds.maxX, left, right);
+    bounds.minY = Math.min(bounds.minY, top, bottom);
+    bounds.maxY = Math.max(bounds.maxY, top, bottom);
     return bounds;
   }, { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity });
 }
@@ -47,6 +45,7 @@ function logicalUnits(elements, selectedIds) {
       if (bound?.id && String(bound.type || "").toLowerCase() === "text") union(element.id, bound.id);
     }
   }
+  for (const [text, shape] of outlineLabels(liveElements)) union(shape, text);
   for (const ids of groups.values()) {
     for (let index = 1; index < ids.length; index += 1) union(ids[0], ids[index]);
   }
@@ -212,8 +211,9 @@ export function arrangeElements(elements, selectedIds, layout, gap = 24) {
     const y = finite(element.y) + move.dy;
     // A frame hides what lies outside it: something that has moved out of its frame no longer belongs to it.
     const frame = frames.get(element.frameId);
-    const centerX = x + finite(element.width) / 2;
-    const centerY = y + finite(element.height) / 2;
+    const box = frame && outerBox({ ...element, x, y });
+    const centerX = frame && (box.left + box.right) / 2;
+    const centerY = frame && (box.top + box.bottom) / 2;
     const left = frame && (centerX < frame.x || centerX > frame.x + frame.width || centerY < frame.y || centerY > frame.y + frame.height);
     return {
       ...element,

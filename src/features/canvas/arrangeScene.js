@@ -1,5 +1,6 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { applyAlignmentToSelection, notesToTidy } from "../../utils/alignElements.js";
+import { outerBox } from "./dragSnap.js";
 import { showElements } from "./showElements.js";
 
 const LAYOUTS = new Set(["horizontal", "vertical", "square", "rectangle", "color"]);
@@ -12,8 +13,8 @@ export function arrangeScene(api, layout, ids = Object.entries(api?.getAppState?
   const arranged = api.getSceneElements().filter((element) => wanted.has(element.id));
   const { scrollX, scrollY, zoom, width, height } = api.getAppState();
   const scale = Number(zoom?.value) || 1;
-  const outside = arranged.some((element) => element.x + scrollX < 0 || element.y + scrollY < 0
-    || (element.x + element.width + scrollX) * scale > width || (element.y + element.height + scrollY) * scale > height);
+  const outside = arranged.map(outerBox).some(({ left, right, top, bottom }) => left + scrollX < 0 || top + scrollY < 0
+    || (right + scrollX) * scale > width || (bottom + scrollY) * scale > height);
   if (outside) showElements(api, arranged);
   return true;
 }

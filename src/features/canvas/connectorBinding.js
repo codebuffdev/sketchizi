@@ -90,17 +90,18 @@ export function outlineCorners(element) {
 
 /**
  * The words on a triangle or hexagon: free text, as a line cannot hold any. An arrow dropped on them means the shape.
- * Only where nothing but text lies in the shape; otherwise it is an area with things in it.
+ * Only where nothing but text lies in the shape; otherwise it is an area with things in it. Text id -> shape id.
  */
-export function outlineLabelIds(elements) {
-  const ids = new Set();
+export function outlineLabels(elements) {
+  const labels = new Map();
   for (const shape of elements || []) {
     if (!isOutlineShape(shape) || shape.isDeleted) continue;
     const inside = (elements || []).filter((el) => liesIn(el, shape));
-    if (inside.every((el) => el.type === "text")) inside.forEach((el) => ids.add(el.id));
+    if (inside.every((el) => el.type === "text")) inside.forEach((el) => labels.set(el.id, shape.id));
   }
-  return ids;
+  return labels;
 }
+export const outlineLabelIds = (elements) => new Set(outlineLabels(elements).keys());
 
 /* ---------- normalised shape frame ---------- */
 
