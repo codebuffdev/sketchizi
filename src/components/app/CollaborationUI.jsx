@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import SessionChat from "../session/SessionChat.jsx";
 import SessionControls from "../session/SessionControls.jsx";
+import SessionStart from "../session/SessionStart.jsx";
 import SessionPeople from "../session/SessionPeople.jsx";
 import FollowBanner from "../session/FollowBanner.jsx";
 import { findNewUnreadChatMessages, removeReadChatMessageIds } from "../../chatProtocol.js";
@@ -271,13 +272,9 @@ export default function CollaborationUI({
 
   return (
     <>
-      {open && <div className="collaboration-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}><section className="collaboration-dialog" role="dialog" aria-modal="true" aria-labelledby="collaboration-title"><div className="collaboration-dialog-header"><div><strong id="collaboration-title">{mode === "create" ? "Create collaboration" : "Join collaboration"}</strong></div><button type="button" onClick={() => setOpen(false)} aria-label="Close collaboration">×</button></div>
-        {mode === "create" && collaborationCreationState === "blocked" && <div className="collaboration-copy" role="status">Hosting is currently unavailable. Close this dialog and try Start Collaboration again when sign-in is available.</div>}
-        {mode === "create" && collaborationCreationState === "creating" && <p className="collaboration-copy" role="status">Verifying your account and creating collaboration…</p>}
-        {mode === "create" && collaborationCreationState === "idle" && <form onSubmit={(event) => { event.preventDefault(); createCollaboration(); }}><label className="collaboration-field"><span>Collaboration name</span><input autoFocus value={draftName} maxLength={120} placeholder="e.g. Backend Architecture Discussion" onChange={(event) => setDraftName(event.target.value)} /></label><div className="collaboration-actions"><button type="submit" disabled={!draftName.trim()}>Create collaboration</button><button type="button" className="secondary" onClick={() => setOpen(false)}>Cancel</button></div></form>}
-        {mode === "join" && <form onSubmit={(event) => { event.preventDefault(); if (displayName.trim() && collaborationJoinState !== "joining") connectCollaboration(roomId, "", displayName); }}><p className="collaboration-copy">You were invited to join this collaboration.</p><label className="collaboration-field"><span>Your name</span><input autoFocus disabled={collaborationJoinState === "joining"} value={displayName} maxLength={48} placeholder="e.g. Alex" onChange={(event) => setDisplayName(event.target.value)} /></label><div className="collaboration-field"><span>Share link</span><input readOnly value={link || ""} /></div>{collaborationJoinState === "joining" && <div className="collaboration-join-progress" role="status" aria-live="polite"><span className="collaboration-header-spinner" aria-hidden="true" /><span>Connecting to collaboration… This may take a few seconds.</span></div>}{collaborationJoinState === "failed" && <p className="collaboration-copy" role="alert">Couldn't join the collaboration. Check the error above and try again.</p>}<div className="collaboration-actions">{collaborationJoinState !== "joining" && <button type="submit" disabled={!displayName.trim()}>{collaborationJoinState === "failed" ? "Try again" : "Join collaboration"}</button>}<button type="button" className="secondary" disabled={collaborationJoinState === "joining"} onClick={() => setOpen(false)}>Cancel</button></div></form>}
-        {error && <div className="collaboration-error" role="alert">{error}</div>}
-      </section></div>}
+      {open && <SessionStart mode={mode} selfId={selfId} draftName={draftName} setDraftName={setDraftName} displayName={displayName} setDisplayName={setDisplayName}
+        creationState={collaborationCreationState} joinState={collaborationJoinState} error={error}
+        onCreate={createCollaboration} onJoin={() => connectCollaboration(roomId, "", displayName)} onClose={() => setOpen(false)} />}
       {slot && controls && createPortal(controls, slot)}
       {isLive && panel === "people" && (
         <SessionPeople

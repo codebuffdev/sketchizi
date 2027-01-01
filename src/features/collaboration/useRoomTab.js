@@ -33,6 +33,7 @@ export function useRoomTab({ collaboration, apiRef, apiReady, activeCanvasId, ac
     const write = (id, { elements, files }) => writeTab(id, (tab) => ({ dirty: true, snapshot: { ...tab.snapshot, elements, files } }));
     return {
       activeId: () => activeCanvasIdRef.current,
+      activeName: () => find(activeCanvasIdRef.current)?.name || "",
       has: (id) => Boolean(find(id)),
       read: (id) => { const tab = find(id); return tab ? { elements: tab.snapshot?.elements || [], files: tab.snapshot?.files || {} } : null; },
       write,

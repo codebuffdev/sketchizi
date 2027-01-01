@@ -1,0 +1,36 @@
+/* Starting a live session, and joining one (SessionStart.jsx). Colours and buttons are those of the bars' panels (one-bar.css). */
+.app .collaboration-backdrop .ss-dialog.collaboration-dialog { box-sizing: border-box; width: min(420px, 100%) !important; padding: 0; border: 1px solid var(--ob-edge); border-radius: 16px; background: var(--ob-panel); color: var(--ob-ink); font: 400 15px/1.45 Inter, "Segoe UI", system-ui, sans-serif; }
+.app .ss-close { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; place-items: center; width: 34px; height: 34px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ob-soft); cursor: pointer; }
+.app .ss-close:hover { background: var(--ob-hover); color: var(--ob-ink); }
+.ss-close svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+
+.ss-preview { position: relative; height: 128px; overflow: hidden; border-bottom: 1px solid var(--ob-line); background: radial-gradient(var(--ob-dots) 1.2px, transparent 1.3px) 0 0 / 18px 18px var(--ob-ground); }
+.ss-drawing { position: absolute; top: 0; left: 50%; width: 400px; height: 128px; fill: none; stroke: var(--ob-soft); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: translateX(-50%); }
+.ss-cursor { position: absolute; display: flex; align-items: flex-start; max-width: 190px; }
+.ss-cursor svg { flex: none; fill: var(--person); stroke: #fff; stroke-width: 1.2; stroke-linejoin: round; }
+.ss-cursor b { min-width: 0; margin: 13px 0 0 -3px; padding: 2px 8px; overflow: hidden; border-radius: 4px 9px 9px; background: var(--person); color: #fff; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ss-cursor.is-other { top: 16px; left: calc(50% - 172px); }
+.ss-cursor.is-you { top: 76px; left: calc(50% + 62px); max-width: calc(50% - 74px); }
+@media (prefers-reduced-motion: no-preference) {
+  .ss-cursor { animation: ss-arrive .5s cubic-bezier(.2, .8, .3, 1) both; }
+  .ss-cursor.is-you { --from: 40px; animation-delay: .1s; }
+  @keyframes ss-arrive { from { opacity: 0; transform: translate(var(--from, -40px), 14px); } }
+}
+
+.ss-body { position: relative; padding: 18px 20px 20px; }
+.app .ss-body :is(h2, p) { margin: 0; }
+.app .ss-body h2 { color: var(--ob-ink); font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; }
+.ss-body p { margin-top: 4px; color: var(--ob-soft); font-size: 14.5px; }
+.ss-field { display: block; margin-top: 16px; }
+.ss-field > span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+.app .ss-dialog.ss-dialog.ss-dialog .ss-field .ob-input { height: 44px; padding: 0 12px; border: 1px solid var(--ob-edge); border-radius: 8px; background: transparent; color: var(--ob-ink); font-size: 16px; }
+.app .ss-dialog.ss-dialog.ss-dialog .ss-field .ob-input:focus { outline: none !important; border-color: var(--ob-gold); box-shadow: none; }
+.ss-field input::placeholder { color: var(--ob-soft); opacity: .8; }
+.app .ss-body .ss-error { margin-top: 12px; padding: 9px 12px; border-radius: 8px; background: color-mix(in srgb, var(--ob-danger) 12%, transparent); color: var(--ob-danger); font-size: 14px; }
+.ss-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.app .ss-actions :is(.ob-gold, .ob-plain) { height: 42px; }
+.app .ss-actions .ob-gold { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 128px; }
+.app .ss-actions :disabled { opacity: .55; cursor: default; }
+.ss-spinner { width: 14px; height: 14px; box-sizing: border-box; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: collaboration-status-spin .8s linear infinite; }
+.ss-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 640px) { .app .ss-actions > button { flex: 1; } }

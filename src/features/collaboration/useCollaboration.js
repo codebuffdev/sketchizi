@@ -550,7 +550,7 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
         : typeof user?.email === "string" && user.email.trim() ? user.email.trim() : "";
       if (!profileName) {
         setCollaborationCreationState("blocked");
-        setCollaborationError("Your Google account does not provide a usable display name or email address. Update your profile and try again.");
+        setCollaborationError("Your Google account gives no name or email address to show the others. Add one there and try again.");
         setCollaborationMode("create");
         setCollaborationOpen(true);
         return;
@@ -559,12 +559,12 @@ export function useCollaboration({ apiRef, showToast, closeNativeMenu, sketchRea
       setCollaborationCreationState("idle");
       setCollaborationError("");
       setCollaborationMode("create");
-      setCollaborationDraftName("");
+      setCollaborationDraftName(tabsRef.current?.activeName() || "");
       setCollaborationDisplayName(profileName);
       setCollaborationOpen(true);
     } catch (error) {
       setCollaborationCreationState("blocked");
-      setCollaborationError("Sign-in status is unavailable. Hosting is disabled until Sketchizi can verify your account. You can continue drawing or join an existing collaboration.");
+      setCollaborationError("Your sign-in could not be checked, so a session cannot start right now. Try again in a moment. You can keep drawing.");
       setCollaborationMode("create");
       setCollaborationOpen(true);
     } finally {

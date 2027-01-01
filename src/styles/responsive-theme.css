@@ -88,97 +88,6 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
   padding-top: 82px;
   background: rgba(0,0,0,.18);
 }
-.collaboration-dialog {
-  width: min(420px, calc(100vw - 32px));
-  padding: 16px;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 18px 55px rgba(0,0,0,.2);
-}
-.theme-dark .collaboration-dialog {
-  background: #242424;
-  border-color: #444;
-  color: #eee;
-}
-.collaboration-dialog-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.collaboration-dialog-header > div {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.collaboration-dialog-header > button {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 22px;
-  cursor: pointer;
-}
-.collaboration-field {
-  display: block;
-  margin-bottom: 11px;
-}
-.collaboration-field span {
-  display: block;
-  margin-bottom: 5px;
-  color: #777;
-  font-size: 11px;
-}
-.collaboration-field input {
-  width: 100%;
-  height: 36px;
-  padding: 0 9px;
-  border: 1px solid #ddd;
-  border-radius: 7px;
-  background: #fafafa;
-  color: inherit;
-  font-size: 12px;
-}
-.theme-dark .collaboration-field input {
-  border-color: #444;
-  background: #1c1c1c;
-}
-.collaboration-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-}
-.collaboration-actions button {
-  min-height: 35px;
-  padding: 0 12px;
-  border: 1px solid #ccc;
-  border-radius: 7px;
-  background: #222;
-  color: #fff;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-}
-.collaboration-actions button.secondary {
-  background: transparent;
-  color: inherit;
-}
-.collaboration-copy {
-  margin: 0;
-  color: #777;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.collaboration-error {
-  margin-top: 12px;
-  padding: 8px 9px;
-  border-radius: 7px;
-  background: #fff0f0;
-  color: #9a2c2c;
-  font-size: 11px;
-}
-
 /* v1.10.21 — collaboration creation is a non-blocking header status. */
 .collaboration-header-status {
   position: absolute;
@@ -283,10 +192,6 @@ html[data-sketchizi-theme="dark"] .diagramly-native-theme-options button.selecte
   border-color: transparent;
   background: transparent;
   color: #aaa;
-}
-.theme-dark .collaboration-error {
-  background: #3a2020;
-  color: #ffb1b1;
 }
 @media (max-width: 1024px) {
   .collaboration-header-status { display: none; }

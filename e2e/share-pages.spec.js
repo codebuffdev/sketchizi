@@ -19,13 +19,16 @@ async function share(browser, kind, prepare, { allow = true } = {}) {
   await prepare(ana);
   await ana.getByRole("button", { name: "Share", exact: true }).click();
   await ana.getByRole("button", { name: "Collab", exact: true }).click();
-  await ana.getByLabel("Collaboration name").fill("Our plan");
-  await ana.getByRole("button", { name: "Create collaboration" }).click();
+  await expect(ana.getByLabel("Session name")).not.toHaveValue(""); // the name of the tab, ready to be typed over
+  await ana.getByLabel("Session name").fill("Our plan");
+  await shoot(ana, `share-start-${kind}`);
+  await ana.getByRole("button", { name: "Start session" }).click();
   await expect.poll(() => server.only()?.clients.size).toBe(1);
   const link = `/collab/${server.only().id}`;
   await ben.goto(link);
   await ben.getByLabel("Your name").fill("Ben");
-  await ben.getByRole("button", { name: "Join collaboration" }).click();
+  await shoot(ben, "share-join");
+  await ben.getByRole("button", { name: "Join session" }).click();
   await expect.poll(() => server.only().clients.size).toBe(2);
   const letBenEdit = async () => {
     await ben.locator(".session-ask").click();
@@ -220,7 +223,7 @@ test("the host can remove someone, who keeps the page and cannot come back in", 
   await lines(ana).last().click(); await ana.keyboard.press("End"); await ana.keyboard.type(" alone");
   await ben.goto(`/collab/${server.only().id}`);
   await ben.getByLabel("Your name").fill("Ben");
-  await ben.getByRole("button", { name: "Join collaboration" }).click();
+  await ben.getByRole("button", { name: "Join session" }).click();
   await expect(ben.getByText("The host removed you from this session.").first()).toBeVisible();
   expect(server.only().clients.size).toBe(1);
   expect(problems).toEqual([]);
@@ -240,7 +243,7 @@ test("the host is told when someone leaves or loses the connection, not when the
   await shoot(ana, "share-left");
   await ben.goto(`/collab/${server.only().id}`);
   await ben.getByLabel("Your name").fill("Ben");
-  await ben.getByRole("button", { name: "Join collaboration" }).click();
+  await ben.getByRole("button", { name: "Join session" }).click();
   await expect.poll(() => server.only().clients.size).toBe(2);
   await ben.close();
   await expect(ana.getByText("Ben lost connection. They can come back with the same link.")).toBeVisible({ timeout: 9000 });

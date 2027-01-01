@@ -107,8 +107,10 @@ test("typing is told once when it starts and once when it stops", () => {
 
 test("Enter creates or joins a session, and nothing is locked or left over when it ends", async () => {
   const ui = await read("components/app/CollaborationUI.jsx");
-  assert.match(ui, /mode === "create"[^\n]*<form onSubmit=[^\n]*createCollaboration\(\)/);
-  assert.match(ui, /mode === "join"[^\n]*<form onSubmit=[^\n]*connectCollaboration\(roomId/);
+  const start = await read("components/session/SessionStart.jsx");
+  assert.match(ui, /onCreate=\{createCollaboration\} onJoin=\{\(\) => connectCollaboration\(roomId, "", displayName\)\}/);
+  assert.match(start, /<form className="ss-body" onSubmit=\{submit\}>/);
+  assert.match(start, /if \(busy \|\| !value\.trim\(\)\) return;\s*if \(create\) onCreate\(\); else onJoin\(\);/);
   assert.doesNotMatch(ui, /Return to canvas|<span>Session ended/);
   assert.match(await read("App.jsx"), /const collaborationCanEdit = !isRoomTabActive \|\| !collaborationRoom \|\|/);
 });

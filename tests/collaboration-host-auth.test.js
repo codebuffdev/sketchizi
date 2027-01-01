@@ -34,11 +34,9 @@ test("creation boundary requires a verified host authorization before creating a
   assert.match(source, /displayName: room\.hostName/);
 });
 test("host dialog omits editable name while join dialog retains guest name", async () => {
-  const source = await readFile(new URL("../src/components/app/CollaborationUI.jsx", import.meta.url), "utf8");
-  const createBlock = source.split('{mode === "create" && collaborationCreationState === "idle" && <form')[1].split('{mode === "join" && <form')[0];
-  assert.doesNotMatch(createBlock, /Your name/);
-  const joinBlock = source.split('{mode === "join" && <form')[1].split('{mode === "active" && <>')[0];
-  assert.match(joinBlock, /Your name/);
+  const source = await readFile(new URL("../src/components/session/SessionStart.jsx", import.meta.url), "utf8");
+  assert.match(source, /<span>\{create \? "Session name" : "Your name"\}<\/span>/);
+  assert.match(source, /onChange=\{\(event\) => \(create \? setDraftName : setDisplayName\)\(event\.target\.value\)\}/);
 });
 test("host authorization uses CSRF-protected same-origin API and does not persist token", async () => {
   const source = await readFile(new URL("../src/features/auth/authClient.js", import.meta.url), "utf8");

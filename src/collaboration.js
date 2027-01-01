@@ -74,7 +74,7 @@ const PRESENCE_COLORS = ["#7c3aed", "#c2410c", "#0e7490", "#be185d", "#15803d", 
 const VIEW_INTERVAL = 100;
 const TYPING_MS = 3000;
 
-function colorForParticipant(clientId) {
+export function colorForParticipant(clientId) {
   let hash = 0;
   for (const char of String(clientId || "")) hash = ((hash << 5) - hash + char.charCodeAt(0)) | 0;
   return PRESENCE_COLORS[Math.abs(hash) % PRESENCE_COLORS.length];
