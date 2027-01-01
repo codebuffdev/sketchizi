@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { BarIcon, BarPopover, SwitchRow } from "../../components/app/barParts.jsx";
-import { canFloat, closeFloat, openFloat, setFloatsOnStart, useFloatWindow, useFloatsOnStart } from "./floatWindow.js";
+import { BarIcon, BarPopover } from "../../components/app/barParts.jsx";
+import { canFloat, closeFloat, openFloat, useFloatWindow } from "./floatWindow.js";
 import { TimerLength } from "./TaskInspectorParts.jsx";
 import { minutesInWords } from "./taskModel.js";
 import { ROUNDS, timerProgress, workToday } from "./taskTimer.js";
@@ -26,9 +26,6 @@ function OutsideNotice() {
 function FloatButton() {
   const floating = Boolean(useFloatWindow()), label = floating ? "Close the small window" : "Keep on top of other windows";
   return <button type="button" className="ob-timer-float" aria-label={label} title={label} aria-pressed={floating} onClick={floating ? closeFloat : openFloat}><BarIcon name="float" /></button>;
-}
-function FloatChoice() {
-  return <SwitchRow label="Float when I press Start" on={useFloatsOnStart()} onChange={setFloatsOnStart} />;
 }
 
 /** The timer in the top bar. Its panel opens by itself when the time is up. */
@@ -58,7 +55,7 @@ export default function TimerPill({ onOpenTask }) {
           {task && (focus || phase === "over") && <button type="button" className="ob-plain" onClick={() => { if (focus) close(); taskActions.completeActiveTask(); }}>Task done</button>}
           <button type="button" className="ob-plain" onClick={() => leave(close)}>Stop</button>
         </div>
-        {focus && <div className="ob-timer-foot"><TimerLength timer={timer} />{canFloat() && <FloatChoice />}<OutsideNotice /></div>}
+        {focus && <div className="ob-timer-foot"><TimerLength timer={timer} /><OutsideNotice /></div>}
       </>}
     </BarPopover>
   );

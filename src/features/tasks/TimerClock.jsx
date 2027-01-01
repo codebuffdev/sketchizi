@@ -1,7 +1,9 @@
-import { useEffect, useRef } from "react";
-import { breakMinutes } from "./taskTimer.js";
+import { useEffect, useRef, useState } from "react";
+import { onBeat } from "./steadyInterval.js";
+import { showTabIcon } from "./tabIcon.js";
+import { breakMinutes, timerProgress } from "./taskTimer.js";
 import { playChime, readySound } from "./timerSound.js";
-import { taskActions, useNow, useTaskStore } from "./useTaskStore.js";
+import { taskActions, useTaskStore } from "./useTaskStore.js";
 import { timerWords } from "./timerWords.js";
 
 /** Later than this, nobody waits for the sound any more: the app was closed or the computer slept. */
@@ -17,8 +19,7 @@ export default function TimerClock() {
     if (!timer.running) return undefined;
     readySound();
     taskActions.tick();
-    const id = setInterval(() => taskActions.tick(), 500);
-    return () => clearInterval(id);
+    return onBeat(() => taskActions.tick());
   }, [timer.running, timer.taskId, timer.mode, timer.phase]);
 
   useEffect(() => {
@@ -42,12 +43,25 @@ export default function TimerClock() {
   return null;
 }
 
-/** The name of the browser tab, with the time left before it while the timer is on. */
+/** How many steps the ring takes to fill up: a new icon every second would be one too many. */
+const STEPS = 60;
+
+/** The browser tab is the timer while it is on: its icon a ring that fills up, its name the time and the task. */
 export function BrowserTitle({ title }) {
   const timer = useTaskStore((state) => state.timer);
-  const now = useNow(timer.running, 1000);
-  const words = timerWords(timer, now);
-  const shown = words && (timer.running || timer.phase !== "focus") ? `${words.clock} · ${title}` : title;
+  const task = useTaskStore((state) => state.tasks.find((item) => item.id === state.timer.taskId)?.title || "");
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    return timer.running ? onBeat(() => setNow(Date.now())) : undefined;
+  }, [timer]);
+  const words = timerWords(timer, now), { phase } = timer;
+  const on = Boolean(words) && (timer.running || phase !== "focus");
+  const what = phase === "break" ? "Break" : task || title;
+  const shown = on ? `${words.clock} · ${what}` : title;
+  const step = on ? Math.round(timerProgress(timer, now) * STEPS) : 0;
   useEffect(() => { document.title = shown; }, [shown]);
+  useEffect(() => { showTabIcon(on ? { phase, part: step / STEPS } : null); }, [on, phase, step]);
+  useEffect(() => () => showTabIcon(null), []);
   return null;
 }

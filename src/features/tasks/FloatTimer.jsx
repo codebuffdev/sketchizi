@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { breakMinutes, timerProgress } from "./taskTimer.js";
-import { canFloat, closeFloat, floatsOnStart, openFloat, useFloatWindow } from "./floatWindow.js";
+import { closeFloat, useFloatWindow } from "./floatWindow.js";
 import { timerWords } from "./timerWords.js";
 import { taskActions, useTaskStore } from "./useTaskStore.js";
 
@@ -59,16 +59,9 @@ function Face({ view }) {
   );
 }
 
-/** The timer in a small window above other tabs and programs. It opens as the timer is started, if that is wanted. */
+/** The timer in a small window above other tabs and programs, opened from its panel (TimerPill.jsx). */
 export default function FloatTimer() {
-  const timer = useTaskStore((state) => state.timer);
   const view = useFloatWindow();
-  const fresh = timer.running && timer.phase === "focus" && !timer.elapsedMs ? `${timer.taskId} ${timer.startedAt}` : "";
-  const seen = useRef(fresh); // one that runs already when the page opens was not started here
-  useEffect(() => {
-    if (fresh && fresh !== seen.current && canFloat() && floatsOnStart() && navigator.userActivation?.isActive !== false) openFloat();
-    seen.current = fresh;
-  }, [fresh]);
   useEffect(() => {
     if (!view) return;
     const style = view.document.createElement("style");

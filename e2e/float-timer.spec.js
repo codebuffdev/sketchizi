@@ -15,12 +15,15 @@ const open = async (page) => {
 };
 const press = async (page, title) => { await page.locator(".tm-row", { hasText: title }).hover(); await page.getByRole("button", { name: `Start focus timer for ${title}` }).click(); };
 const floating = (page) => page.evaluate(() => Boolean(window.documentPictureInPicture.window));
+const float = async (page, context) => { await page.locator(".ob-timer").click(); const [small] = await Promise.all([context.waitForEvent("page"), panel(page).getByRole("button", { name: "Keep on top of other windows" }).click()]); return small; };
+const icon = (page) => page.evaluate(() => [...document.head.querySelectorAll("link[rel='icon']")].map((link) => link.getAttribute("href")));
 const panel = (page) => page.getByRole("dialog", { name: "Timer" });
 
-test("the timer floats from Start to Stop: pause, time is up, the break and back to work", async ({ page, context }) => {
+test("the timer floats until Stop: pause, time is up, the break and back to work", async ({ page, context }) => {
   await open(page);
   expect(await floating(page)).toBe(false);
-  const [small] = await Promise.all([context.waitForEvent("page"), press(page, TASKS[0].title)]);
+  await press(page, TASKS[0].title);
+  const small = await float(page, context);
   await expect(small.locator("span")).toHaveText(TASKS[0].title);
   await expect(small.locator("b")).toHaveText(/^2[45]:\d\d$/);
   await expect(small.locator("img")).toBeVisible();
@@ -53,37 +56,43 @@ test("the timer floats from Start to Stop: pause, time is up, the break and back
   await expect.poll(() => floating(page)).toBe(false);
 });
 
-test("closed by hand it stays closed until the next Start, and the panel's button brings it back", async ({ page, context }) => {
+test("the small window opens from the panel only, and closes there too", async ({ page, context }) => {
   await open(page);
-  const [small] = await Promise.all([context.waitForEvent("page"), press(page, "Test the form")]);
-  await expect(small.locator("span")).toHaveText("Test the form");
-  await page.evaluate(() => window.documentPictureInPicture.window.close());
-  await expect.poll(() => floating(page)).toBe(false);
-  await page.locator(".ob-timer").click();
-  await panel(page).getByRole("button", { name: "Pause" }).click();
-  await panel(page).getByRole("button", { name: "Continue" }).click();
-  await page.waitForTimeout(300);
-  expect(await floating(page)).toBe(false);
-  const [again] = await Promise.all([context.waitForEvent("page"), panel(page).getByRole("button", { name: "Keep on top of other windows" }).click()]);
-  await expect(again.locator("span")).toHaveText("Test the form");
-  await panel(page).getByRole("button", { name: "Close the small window" }).click();
-  await expect.poll(() => floating(page)).toBe(false);
-});
-
-test("switched off, it does not float by itself, also after a reload", async ({ page }) => {
-  await open(page);
-  await press(page, "Test the form");
-  await expect.poll(() => floating(page)).toBe(true);
-  await page.locator(".ob-timer").click();
-  await panel(page).getByRole("switch", { name: "Float when I press Start" }).click();
-  await panel(page).getByRole("button", { name: "Stop", exact: true }).click();
-  await expect.poll(() => floating(page)).toBe(false);
-  await page.reload();
-  await expect(page.locator(".tm-root main")).toBeVisible({ timeout: 20_000 });
   await press(page, "Test the form");
   await expect(page.locator(".ob-timer")).toBeVisible();
   await page.waitForTimeout(300);
   expect(await floating(page)).toBe(false);
+  const small = await float(page, context);
+  await expect(small.locator("span")).toHaveText("Test the form");
+  await panel(page).getByRole("button", { name: "Close the small window" }).click();
+  await expect.poll(() => floating(page)).toBe(false);
+});
+
+test("the browser tab is the timer: a ring for its icon, the time and the task for its name", async ({ page }) => {
+  await open(page);
+  const own = await icon(page), title = await page.title();
+  expect(own.length).toBeGreaterThan(0);
+  await press(page, "Test the form");
+  await expect(page).toHaveTitle(/^2[45]:\d\d · Test the form$/);
+  const [first, ...more] = await icon(page);
+  expect(more).toEqual([]);
+  expect(first).toMatch(/^data:image\/png/);
+  await page.clock.fastForward("10:00");
+  await expect(page).toHaveTitle(/^1[45]:\d\d · Test the form$/);
+  await expect.poll(() => icon(page)).not.toEqual([first]);
+  await page.locator(".ob-timer").click();
+  await panel(page).getByRole("button", { name: "Pause" }).click();
+  await expect(page).toHaveTitle(title);
+  expect(await icon(page)).toEqual(own);
+  await panel(page).getByRole("button", { name: "Continue" }).click();
+  await page.clock.fastForward("15:01");
+  await expect(page).toHaveTitle("Time is up · Test the form");
+  await panel(page).getByRole("button", { name: "Take 5 minutes" }).click();
+  await expect(page).toHaveTitle(/^0?[45]:\d\d · Break$/);
+  await page.locator(".ob-timer").click();
+  await panel(page).getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page).toHaveTitle(title);
+  expect(await icon(page)).toEqual(own);
 });
 
 test("a browser without such windows offers nothing", async ({ page }) => {
@@ -93,5 +102,4 @@ test("a browser without such windows offers nothing", async ({ page }) => {
   await page.locator(".ob-timer").click();
   await expect(panel(page).getByRole("button", { name: "Pause" })).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Keep on top of other windows" })).toHaveCount(0);
-  await expect(panel(page).getByRole("switch")).toHaveCount(0);
 });
