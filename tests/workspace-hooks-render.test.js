@@ -117,7 +117,7 @@ test("useDocumentPersistence returns its full public surface with inactive cloud
     "cloudDocumentName", "setCloudDocumentName", "cloudRevisionRegistryRef", "cloudFingerprintsRef",
     "cloudConflictDismissed", "setCloudConflictDismissed", "cloudSaveStateRef", "chapterNav",
     "cloudSaveDialogOpen", "setCloudSaveDialogOpen", "saveDrawingToCloud", "queueSketchSave",
-    "saveCloudDiagramNow", "navigateToChapter", "fileManagerBridgeRef",
+    "saveCloudDiagramNow", "settleCloudSave", "navigateToChapter", "fileManagerBridgeRef",
     "downloadCanvasFile", "cloudOptimizePrompt", "confirmCloudOptimize", "keepCloudLocalOnly",
     "saveThinkingBoardToCloud", "saveMarkdownDocToCloud", "saveNetworkLabToCloud",
     "flushTabContentSave", "resumeContentSave", "showTabContent", "incomingContent",

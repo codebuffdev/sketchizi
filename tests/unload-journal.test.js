@@ -128,7 +128,7 @@ test("a diagram being saved right now is skipped, and a page brought back can fo
 test("page-level saves take over what open editors still hold before doing their own work", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  assert.match(read("src/hooks/useDocumentPersistence.js"), /const flushPendingCloudSave = \(\) => \{\s*flushOpenEditors\(\);/);
+  assert.match(read("src/hooks/useDocumentPersistence.js"), /const flushPendingCloudSave = useCallback\(\(\) => \{\s*flushOpenEditors\(\);/);
   assert.match(read("src/hooks/useWorkspaceTabs.js"), /const flushCanvasTabs = \(\) => \{\s*if \(!canvasTabsRestoredRef\.current\) return;\s*flushOpenEditors\(\);/);
   for (const editor of ["src/features/markdown/MarkdownTab.jsx", "src/features/thinking/ThinkingBoard.jsx"]) assert.match(read(editor), /useFlushOnLeave\(flushSave\)/, editor);
 });

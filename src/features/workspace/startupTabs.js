@@ -21,6 +21,8 @@ export const createFirstTab = () => ({ id: "canvas-1", name: "Canvas 1", ...crea
 
 const UNSAVED = ["pending", "saving", "conflict"];
 export const hasUnsavedCloudState = (state) => UNSAVED.includes(state);
+/** The cloud may not have everything of this file: a save is due, on its way, refused or failed. */
+export const isCloudBehind = (state) => state === "error" || UNSAVED.includes(state);
 
 /** Elements only: images arrive separately from this device's cache and are not an edit. */
 const contentOf = (elements) => sceneFingerprint(elements);

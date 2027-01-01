@@ -50,7 +50,7 @@ import { documentSignatures, mergeElements, mergeScenes } from "../features/offl
 import { withTabModeExtension } from "../features/workspace/cloudTabMode.js";
 import { contentOf, isContentTab } from "../features/workspace/tabContent.js";
 import { sceneOfTab } from "../features/workspace/tabScene.js";
-import { hasUnsavedCloudState, isSameContent, planCloudRefresh } from "../features/workspace/startupTabs.js";
+import { hasUnsavedCloudState, isCloudBehind, isSameContent, planCloudRefresh } from "../features/workspace/startupTabs.js";
 
 /** The drawing of a tab as the editor starts with it, or null when the tab has none yet. */
 const sketchOf = (snapshot, elements = snapshot?.elements) => (snapshot?.elements
@@ -119,6 +119,7 @@ export function useWorkspaceTabs({
   setCloudDetached,
   setCloudDocumentName,
   setCloudSaveState,
+  settleCloudSave,
   setCurrentFile,
   setCurrentFileRef,
   setDontAskDraftChecked,
@@ -284,7 +285,8 @@ export function useWorkspaceTabs({
       dirty: hasPersistenceChanges,
     });
     const next = canvasTabsRef.current.map((tab) => tab.id === activeCanvasIdRef.current
-      ? { ...tab, snapshot, dirty: !pristine }
+      // A cloud file is saved or not, which its save state says; panning or selecting is no change.
+      ? { ...tab, snapshot, dirty: snapshot.cloudSession.active && !snapshot.cloudDetached ? isCloudBehind(snapshot.cloudSaveState?.state) : !pristine }
       : tab);
 
     // Scene changes arrive from Excalidraw's onChange callback. Persist the
@@ -903,6 +905,33 @@ export function useWorkspaceTabs({
     return () => window.removeEventListener("sketchizi:auth-changed", onAuthChanged);
   }, [activeCanvasIdRef, canvasTabsRef, cloudSessionRef, performCloseCanvasTab, roomTabIdRef]);
 
+  // Closing a cloud file asks only when the server really does not have everything: what is still on its way is sent first.
+  const closingCloudTabsRef = useRef(new Set());
+  const closeCloudTab = useCallback(async (tabId) => {
+    if (closingCloudTabsRef.current.has(tabId)) return;
+    closingCloudTabsRef.current.add(tabId);
+    const notice = window.setTimeout(() => showToast("Saving to the cloud before closing…"), 500);
+    try {
+      let saved = tabId === activeCanvasIdRef.current && await settleCloudSave();
+      // A tab in the background is sent when it is left; its own state tells how that went.
+      for (let tries = 0; !saved && tabId !== activeCanvasIdRef.current && tries < 80; tries += 1) {
+        const tab = canvasTabsRef.current.find((item) => item.id === tabId);
+        const state = tab?.snapshot?.cloudSaveState?.state;
+        saved = Boolean(tab) && !tab.dirty && !isCloudBehind(state);
+        if (saved || !["pending", "saving"].includes(state)) break;
+        await new Promise((resolve) => { window.setTimeout(resolve, 100); });
+      }
+      const tab = canvasTabsRef.current.find((item) => item.id === tabId);
+      if (!tab) return;
+      if (saved || skipDraftPromptRef.current) { performCloseCanvasTab(tabId); return; }
+      setDontAskDraftChecked(false);
+      setCloseTabPrompt({ tabId, name: tab.name, isActive: tabId === activeCanvasIdRef.current, cloudBacked: true, fileBacked: false });
+    } finally {
+      window.clearTimeout(notice);
+      closingCloudTabsRef.current.delete(tabId);
+    }
+  }, [activeCanvasIdRef, canvasTabsRef, performCloseCanvasTab, setCloseTabPrompt, setDontAskDraftChecked, settleCloudSave, showToast, skipDraftPromptRef]);
+
   const closeCanvasTab = useCallback((tabId) => {
     if (tabId === activeCanvasIdRef.current) flushOpenEditors(); // words typed just now count as well
     const currentTabs = canvasTabsRef.current;
@@ -920,13 +949,14 @@ export function useWorkspaceTabs({
     const isActive = tabId === activeCanvasIdRef.current;
     // The live scene of the open tab, or what is stored of a background tab.
     const snapshot = isActive && apiRef.current ? captureCanvasTabSnapshot() : tab.snapshot;
+    if (snapshot?.cloudSession?.active && snapshot.cloudSession.diagramId && snapshot.cloudDetached !== true) {
+      closeCloudTab(tabId);
+      return;
+    }
     const sceneElements = isActive
       ? (apiRef.current?.getSceneElements?.() || snapshot?.elements || [])
       : (Array.isArray(snapshot?.elements) ? snapshot.elements : []);
-    const hasDocumentUnsavedChanges = Boolean(snapshot?.fileDirty || snapshot?.documentDirty || (isActive && (
-      canvasSnapshotStateRef.current?.documentDirty ||
-      ["pending", "saving", "error", "conflict"].includes(canvasSnapshotStateRef.current?.cloudSaveState?.state)
-    )));
+    const hasDocumentUnsavedChanges = Boolean(snapshot?.fileDirty || snapshot?.documentDirty || (isActive && canvasSnapshotStateRef.current?.documentDirty));
     // A persisted dirty bit can be left behind by Excalidraw's first onChange.
     // Look at the actual scene before treating it as an unsaved edit.
     const pristine = isPristineCanvas({
@@ -935,30 +965,29 @@ export function useWorkspaceTabs({
       elements: sceneElements,
       dirty: hasDocumentUnsavedChanges,
     });
-    const cloudBacked = Boolean(snapshot?.cloudSession?.active && snapshot?.cloudSession?.diagramId && snapshot?.cloudDetached !== true);
-    const fileBacked = !cloudBacked && isTabBackedByFileOrCloud(snapshot);
+    const fileBacked = isTabBackedByFileOrCloud(snapshot);
     // `tab.dirty` also means "not yet autosaved in this browser". For a tab with a file, only a difference from that file
     // counts, or closing a file that was just opened would warn about changes nobody made.
     const comparedWithFile = fileBacked && typeof snapshot?.fileDirty === "boolean";
     const hasUnsavedChanges = hasDocumentUnsavedChanges || (Boolean(tab.dirty) && !pristine && !comparedWithFile);
-    // A clean file/cloud-backed canvas can close directly. Unbacked content
+    // A clean file-backed canvas can close directly. Unbacked content
     // still needs the recovery choice even if its dirty bit has not propagated.
-    const needsCloseConfirmation = !pristine && (!fileBacked && !cloudBacked || hasUnsavedChanges);
+    const needsCloseConfirmation = !pristine && (!fileBacked || hasUnsavedChanges);
     // A tab saved in this browser has its file: that is brought up to date, and nothing needs asking.
-    if (tab.browserFileId && !cloudBacked && !snapshot?.file?.handle) {
+    if (tab.browserFileId && !snapshot?.file?.handle) {
       settleBrowserFileRef.current(tabId).then((saved) => {
         if (saved) closeSavedTab(tabId);
-        else setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked, fileBacked });
+        else setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked: false, fileBacked });
       });
       return;
     }
     if (needsCloseConfirmation && !skipDraftPromptRef.current) {
       setDontAskDraftChecked(false);
-      setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked, fileBacked });
+      setCloseTabPrompt({ tabId, name: tab.name, isActive, cloudBacked: false, fileBacked });
       return;
     }
     performCloseCanvasTab(tabId);
-  }, [captureCanvasTabSnapshot, closeSavedTab, performCloseCanvasTab, showToast]);
+  }, [captureCanvasTabSnapshot, closeCloudTab, closeSavedTab, performCloseCanvasTab, showToast]);
 
   // "Save to file" from the close prompt. Only close once the canvas is really
   // linked to a file; a cancelled picker leaves the tab open. The archive made
@@ -1449,11 +1478,9 @@ export function useWorkspaceTabs({
 
   useEffect(() => {
     if (!canvasTabsRestoredRef.current) return;
-    const dirty = Boolean(documentDirty) || (
-      cloudSessionRef.current.active
-        ? ["pending", "saving", "error", "conflict"].includes(cloudSaveState.state)
-        : ["pending", "saving", "error"].includes(saveStatus.state)
-    );
+    const dirty = cloudSessionRef.current.active
+      ? isCloudBehind(cloudSaveState.state)
+      : Boolean(documentDirty) || ["pending", "saving", "error"].includes(saveStatus.state);
     const current = canvasTabsRef.current;
     let changed = false;
     const next = current.map((tab) => {

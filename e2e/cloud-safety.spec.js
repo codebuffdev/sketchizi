@@ -170,3 +170,67 @@ test("trying again after a lost answer makes the same file, not a second one", a
   expect(lost[0]).toBeTruthy();
   expect(server.created[0].clientId).toBe(lost[0]);
 });
+
+/** My plan, open and saved, with an empty canvas beside it. */
+async function startWithTwoTabs(page) {
+  const server = await start(page, plan());
+  await page.keyboard.press("Control+n");
+  await expect(page.locator(".canvas-tab-item")).toHaveCount(2);
+  await page.waitForTimeout(600);
+  await page.locator(".canvas-tab-item").first().click();
+  await page.waitForTimeout(600);
+  return server;
+}
+async function closesWithoutAsking(page) {
+  await page.locator(".canvas-tab-item").filter({ hasText: "My plan" }).locator(".canvas-tab-close").dispatchEvent("click"); // a tab in the background hides its button
+  await expect(page.locator(".canvas-tab-item")).toHaveCount(1);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+}
+async function lookAround(page) {
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(40, 60);
+  await page.mouse.click(745, 602);
+  await page.waitForTimeout(600);
+}
+
+test("closing a saved cloud file asks nothing after it was only looked at", async ({ page }) => {
+  const server = await startWithTwoTabs(page);
+  await drawBox(page, 700, 600);
+  await expect.poll(() => server.files.d1.doc.elements.length).toBe(2);
+  await page.waitForTimeout(600);
+  await lookAround(page);
+  await closesWithoutAsking(page);
+});
+
+test("closing a cloud file from another tab asks nothing either", async ({ page }) => {
+  await startWithTwoTabs(page);
+  await lookAround(page);
+  await page.locator(".canvas-tab-item").nth(1).click();
+  await page.waitForTimeout(800);
+  await closesWithoutAsking(page);
+});
+
+test("a change of this very moment is sent before its file closes", async ({ page }) => {
+  const server = await startWithTwoTabs(page);
+  await drawBox(page, 400, 600);
+  await closesWithoutAsking(page);
+  expect(server.files.d1.doc.elements.length).toBe(2);
+});
+
+test("the only open file: a change of this very moment reaches the cloud before it closes", async ({ page }) => {
+  const server = await start(page, plan());
+  await drawBox(page, 700, 600);
+  await page.locator(".canvas-tab-item").getByRole("button", { name: /^Close/ }).click();
+  await expect(page.locator(".canvas-tab-item")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(server.files.d1.doc.elements.length).toBe(2);
+});
+
+test("closing still asks when the cloud could not take the last change", async ({ page }) => {
+  const server = await start(page, plan());
+  server.refuse = (method) => method === "PUT" && { status: 413, error: "This drawing is over the size limit." };
+  await drawBox(page, 700, 600);
+  await page.locator(".canvas-tab-item").getByRole("button", { name: /^Close/ }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Some changes aren’t synced yet.");
+  await expect(page.locator(".canvas-tab-item")).toHaveCount(1);
+});

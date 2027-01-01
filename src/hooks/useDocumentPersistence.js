@@ -1,4 +1,4 @@
-import { hasUnsavedCloudState } from "../features/workspace/startupTabs.js";
+import { hasUnsavedCloudState, isCloudBehind } from "../features/workspace/startupTabs.js";
 import { hasSavedView, showOpenedDrawing } from "../features/canvas/showElements.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushOpenEditors } from "./useFlushOnLeave.js";
@@ -41,6 +41,8 @@ import { recordWorkspaceItemOpened } from "../features/workspace/workspacePresen
  *
  * Moved verbatim out of App.jsx; declaration order (and therefore effect order) is unchanged.
  */
+const SETTLE_MS = 8000; // how long closing a file waits for its last save
+
 export function useDocumentPersistence({
   activeCanvasIdRef,
   apiReady,
@@ -864,18 +866,41 @@ export function useDocumentPersistence({
     forgetCloudLink();
   });
 
+  const flushPendingCloudSave = useCallback(() => {
+    flushOpenEditors();
+    if (!cloudSessionRef.current.active || cloudDetachedRef.current || !apiRef.current) return;
+    const api = apiRef.current;
+    cloudFlushImmediatelyRef.current = true;
+    queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
+    cloudFlushImmediatelyRef.current = false;
+    // The call above skips a scene that is already waiting for its timer, and timers do not run once the page closes.
+    if (cloudSaveTimerRef.current) { window.clearTimeout(cloudSaveTimerRef.current); waitingCloudSaveRef.current?.(); }
+    if (thinkingSaveTimerRef.current) { window.clearTimeout(thinkingSaveTimerRef.current); waitingTabContentSaveRef.current?.(); }
+  }, [apiRef, queueSketchSave]);
+
+  /** Sends what the open cloud file still has to send. True once the server has all of it, false when that did not work in time. */
+  const settleCloudSave = useCallback(async () => {
+    const session = cloudSessionRef.current;
+    const state = () => cloudSaveStateRef.current.state;
+    const waiting = () => Boolean(cloudSaveTimerRef.current || thinkingSaveTimerRef.current);
+    const unsent = () => waiting() || Boolean(unsafeCloudEditRef.current) || isCloudBehind(state());
+    if (state() === "conflict") return false; // the person decides
+    // A change of this very moment is not on its way yet: the drawing is compared with the one that was saved.
+    if (unsent() || cloudFingerprintsRef.current.has(session.diagramId)) flushPendingCloudSave();
+    const until = Date.now() + SETTLE_MS;
+    const pause = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
+    while (unsent()) {
+      if (Date.now() >= until) return false;
+      await pause(50); // the state on screen follows a moment later
+      await Promise.race([cloudSaveQueueRef.current.catch(() => {}), pause(Math.max(0, until - Date.now()))]);
+      await pause(50);
+      if (!isActiveCloudSession(session, cloudSessionRef.current)) return false;
+      if (!waiting() && ["error", "conflict"].includes(state())) return false;
+    }
+    return true;
+  }, [flushPendingCloudSave]);
+
   useEffect(() => {
-    const flushPendingCloudSave = () => {
-      flushOpenEditors();
-      if (!cloudSessionRef.current.active || cloudDetachedRef.current || !apiRef.current) return;
-      const api = apiRef.current;
-      cloudFlushImmediatelyRef.current = true;
-      queueSketchSave(api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || [], api.getAppState?.() || {});
-      cloudFlushImmediatelyRef.current = false;
-      // The call above skips a scene that is already waiting for its timer, and timers do not run once the page closes.
-      if (cloudSaveTimerRef.current) { window.clearTimeout(cloudSaveTimerRef.current); waitingCloudSaveRef.current?.(); }
-      if (thinkingSaveTimerRef.current) { window.clearTimeout(thinkingSaveTimerRef.current); waitingTabContentSaveRef.current?.(); }
-    };
     const onPageHide = () => {
       flushPendingCloudSave();
       const unsafe = unsafeCloudEditRef.current;
@@ -931,7 +956,7 @@ export function useDocumentPersistence({
       if (cloudSaveTimerRef.current) window.clearTimeout(cloudSaveTimerRef.current);
       if (cloudRetryTimerRef.current) window.clearTimeout(cloudRetryTimerRef.current);
     };
-  }, [apiRef, cloudDiagramId, queueSketchSave]);
+  }, [apiRef, cloudDiagramId, flushPendingCloudSave]);
 
   return {
     documentMetadataRef,
@@ -984,6 +1009,7 @@ export function useDocumentPersistence({
     showTabContent,
     incomingContent,
     saveCloudDiagramNow,
+    settleCloudSave,
     navigateToChapter,
     fileManagerBridgeRef,
   };

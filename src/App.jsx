@@ -507,6 +507,7 @@ function App() {
     showTabContent,
     incomingContent,
     saveCloudDiagramNow,
+    settleCloudSave,
     navigateToChapter,
     fileManagerBridgeRef,
   } = useDocumentPersistence({
@@ -671,6 +672,7 @@ function App() {
     setCloudDetached,
     setCloudDocumentName,
     setCloudSaveState,
+    settleCloudSave,
     setCurrentFile,
     setCurrentFileRef,
     setDontAskDraftChecked,
@@ -2379,7 +2381,7 @@ function App() {
         onToggleMinimap={() => setMinimapOpen((o) => !o)}
         minimapOpen={minimapOpen}
         isZenMode={isZenMode}
-        canvasTabs={canvasTabs.map((tab) => { const type = getWorkspaceTabMode(tab); return { ...tab, type, syncMeta: getTabCloudMeta(tab, tab.id === activeCanvasId ? { dirty: documentDirty, cloudSaveState } : null) }; }).flatMap((tab) => tab.todoTabOpen ? [tab, { id: `todo:${tab.id}`, name: "Todo", isTodoTab: true, canvasId: tab.id, type: "canvas", badgeCount: openTaskCount }] : [tab])}
+        canvasTabs={canvasTabs.map((tab) => { const type = getWorkspaceTabMode(tab); return { ...tab, type, syncMeta: getTabCloudMeta(tab, tab.id === activeCanvasId ? { dirty: documentDirty && !(cloudSessionRef.current.active && !cloudDetached), cloudSaveState } : null) }; }).flatMap((tab) => tab.todoTabOpen ? [tab, { id: `todo:${tab.id}`, name: "Todo", isTodoTab: true, canvasId: tab.id, type: "canvas", badgeCount: openTaskCount }] : [tab])}
         activeCanvasId={activeWorkspaceTabId}
         canvasId={activeCanvasId}
         canvasStartDate={canvasTabs.find((tab) => tab.id === activeCanvasId)?.startDate || getLocalDateString()}
