@@ -119,6 +119,11 @@
 .app .ob-timer-panel .ob-timer-task { display: block; max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; box-shadow: none; color: var(--ob-ink); font-size: 16px; font-weight: 600; line-height: 1.4; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .app .ob-timer-panel .ob-timer-task.is-next { color: var(--ob-soft); font-size: 14.5px; font-weight: 400; }
 .app .ob-timer-panel .ob-timer-task:hover { text-decoration: underline; text-underline-offset: 3px; }
+.app .ob-timer-float { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ob-soft); cursor: pointer; }
+.app .ob-timer-float:hover { background: var(--ob-hover); color: var(--ob-ink); }
+.app .ob-timer-float[aria-pressed="true"] { color: var(--ob-mark); }
+.app .ob-timer-panel .ob-timer-float + * { max-width: calc(100% - 36px); }
+.app .ob-timer-foot .ob-switch { min-height: 38px; margin-top: 6px; padding: 3px 9px; font-size: 14px; font-weight: 400; }
 .ob-timer-clock { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 12px; font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .ob-timer-clock small { letter-spacing: 0; }
 .ob-timer-rounds { display: flex; align-items: center; gap: 6px; margin: 14px 0 16px; color: var(--ob-soft); font-size: 13.5px; }
