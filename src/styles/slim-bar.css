@@ -31,8 +31,7 @@
   /* what stands at the top of a page starts under the groups */
   html:root body .app.canvas-first-header.sk-compact-hud .mdt-root { --mdt-top: calc(var(--page-top) + 10px); }
   html:root body .app.canvas-first-header.sk-compact-hud .mdt-root:has(> .nlive-bar) { --mdt-top: var(--page-top); }
-  .app .tm-workspace { top: var(--page-top); }
-  .app .desktop-canvas-region:has(> .tm-workspace), .app:has(.tm-workspace) .desktop-workspace { background: var(--tm-page, #f8f9fa); }
+  .app .tm-workspace { box-sizing: border-box; border-top: var(--page-top) solid var(--tm-page, #f8f9fa); } /* a border, so that tasks do not scroll under the groups */
   .app.theme-dark { --tm-page: #0f1115; }
   .app .page-drawing-bar { top: calc(var(--page-top) + 10px); }
   .app .page-drawing-bar.is-below { top: calc(var(--page-top) + 62px); }
