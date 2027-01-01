@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { focusVisibleCanvas } from "../../features/canvas/presetShapeInsertion.js";
 import { createPortal } from "react-dom";
 import { bestMatches, describeCommand } from "../../features/commands/commandPaletteSearch.js";
+import { canvasTexts, findTexts, showText } from "../../features/canvas/canvasText.js";
 import { useDrawerPresence } from "../../features/navigation/useDrawerPresence.js";
 
 // Palette motion: 200ms scale-blur enter, 130ms exit (see styles/smart-studio.css).
@@ -41,8 +42,8 @@ const isContextual = (command) => {
   try { return (typeof command.contextual === "function" ? command.contextual() : command.contextual) === true; } catch { return false; }
 };
 
-/** Finds files, tools and templates. `files`: [{ id, name, kind, path, mode, isOpen, open }], the open tabs first, then the newest. */
-function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
+/** Finds files, tools, templates and what is written on the canvas (`find`: only that). `files`: [{ id, name, kind, path, mode, isOpen, open }], the open tabs first, then the newest. */
+function CommandPalette({ open, onClose, commands, files = [], find = false, canvasApi = null, onExecute }) {
   const inputRef = useRef(null);
   const resultsRef = useRef(null);
   const { present, phase } = useDrawerPresence(open, COMMAND_PALETTE_EXIT_MS);
@@ -64,9 +65,15 @@ function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
   }), [commands]);
 
   const fileRows = useMemo(() => files.map((file) => ({ ...file, id: `file:${file.id}`, label: file.name, execute: file.open })), [files]);
+  const textRows = useMemo(() => (open && canvasApi ? canvasTexts(canvasApi.getSceneElements()) : [])
+    .map((row) => ({ ...row, id: `text:${row.id}`, label: row.name, kind: `${row.kind} on this canvas`, execute: () => showText(canvasApi, row.target) })), [canvasApi, open]);
   const { sections, more } = useMemo(() => {
+    if (find) {
+      const { best, more: left } = findTexts(textRows, query);
+      return { sections: best.length ? [{ category: "On this canvas", commands: best.map((row) => ({ ...row, kind: row.kind.split(" ")[0] })) }] : [], more: left };
+    }
     if (query.trim()) {
-      const { best, more: left } = bestMatches([...fileRows, ...availableCommands], query);
+      const { best, more: left } = bestMatches([...fileRows, ...availableCommands, ...findTexts(textRows, query, Infinity).best], query);
       return { sections: best.length ? [{ category: "Best matches", commands: best }] : [], more: left };
     }
     const byId = new Map(availableCommands.map((command) => [command.id, command]));
@@ -81,7 +88,7 @@ function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
       { category: "Recent files", commands: recent },
       { category: "Used often", commands: often.slice(0, room) },
     ].filter((section) => section.commands.length), more: 0 };
-  }, [availableCommands, fileRows, query, recentCommandIds]);
+  }, [availableCommands, fileRows, find, query, recentCommandIds, textRows]);
 
   const displayedCommands = useMemo(
     () => sections.flatMap((section) => section.commands),
@@ -125,7 +132,7 @@ function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
 
   const executeSelected = (command) => {
     if (!command) return;
-    if (command.id.startsWith("file:")) { onClose(); onExecute(command); return; }
+    if (/^(file|text):/.test(command.id)) { onClose(); onExecute(command); return; }
     const nextRecentIds = [command.id, ...recentCommandIds.filter((id) => id !== command.id)]
       .slice(0, MAX_RECENT_COMMANDS);
     setRecentCommandIds(nextRecentIds);
@@ -176,7 +183,7 @@ function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
               }
             }}
             type="search"
-            placeholder="Search files, tools and templates"
+            placeholder={find ? "Find on this canvas" : "Search files, tools and templates"}
             aria-label="Search commands"
             autoComplete="off"
             spellCheck="false"
@@ -187,14 +194,14 @@ function CommandPalette({ open, onClose, commands, files = [], onExecute }) {
 
         <div className="sketchizi-command-results" role="listbox" aria-label="Commands" ref={resultsRef}>
           {sections.length === 0 ? (
-            <p className="sketchizi-command-empty" role="status">Nothing matches. Try “template”, “zoom” or “kubernetes”.</p>
+            <p className="sketchizi-command-empty" role="status">{!find ? "Nothing matches. Try “template”, “zoom” or “kubernetes”." : query.trim() ? "Nothing on this canvas says that." : "Nothing is written on this canvas yet."}</p>
           ) : sections.map((group) => (
             <div className="sketchizi-command-group" key={group.category} data-category={group.category} role="group" aria-label={group.category}>
               <div className="sketchizi-command-group-title" aria-hidden="true">{group.category}</div>
               {group.commands.map((command) => {
                 const index = flattenedIndex++;
                 const selected = index === selectedIndex;
-                const { name, kind } = command.id.startsWith("file:") ? command : describeCommand(command);
+                const { name, kind } = /^(file|text):/.test(command.id) ? command : describeCommand(command);
                 return (
                   <button
                     key={command.id}

@@ -30,6 +30,17 @@ export function getSelectedShapeBounds(elements) {
   return { left, top, width, height, angle: shape.angle || 0, type: shape.type, shape };
 }
 
+const LABEL = { width: 72, height: 28 }; // px, with a little air
+/** Where along an edge (0 to 1) a label covers no arrow or line. `at(part)` is the middle of the label on screen; `lines` are on screen too. */
+export function freeSpot(at, lines) {
+  const covered = ({ x, y }) => lines.some((points) => points.some(([x2, y2], index) => {
+    const [x1, y1] = points[Math.max(0, index - 1)], steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 6));
+    for (let n = 0; n <= steps; n += 1) if (Math.abs(x1 + (x2 - x1) * n / steps - x) < LABEL.width / 2 && Math.abs(y1 + (y2 - y1) * n / steps - y) < LABEL.height / 2) return true;
+    return false;
+  }));
+  return [0.5, 0.15, 0.85, -0.2, 1.2].find((part) => !covered(at(part))) ?? 0.5;
+}
+
 // With a transparent scene background the colour on screen is whatever the canvas root (or an ancestor) paints.
 function paintedBackgroundOf(node) {
   for (let el = node; el && el.nodeType === 1; el = el.parentElement) {
@@ -64,7 +75,7 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [api, selectedElements, canvasRevision, liveTick],
   );
-  const hinting = Boolean(canEdit && !viewModeEnabled && bounds && !isLearned() && wantsHint(bounds.shape, 1));
+  const hinting = Boolean(canEdit && !viewModeEnabled && bounds && !isLearned() && wantsHint(bounds.shape, 1) && getLiveSelectedElements(api, selectedElements).length === 1);
   useEffect(() => {
     if (!hinting) return undefined;
     const onKey = (event) => { if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target?.closest?.("input, textarea, button, [contenteditable='true']")) markLearned(); };
@@ -89,6 +100,10 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
   const isEllipse = bounds.type === "ellipse";
   const radiusX = bounds.width / 2;
   const radiusY = bounds.height / 2;
+  const lines = isEllipse ? [] : (api.getSceneElements?.() || []).filter((element) => (element.type === "arrow" || element.type === "line") && element.points?.length > 1)
+    .map((element) => element.points.map(([px, py]) => [(element.x + px + scrollX) * zoom + offsetLeft, (element.y + py + scrollY) * zoom + offsetTop]));
+  const widthAt = (part) => ({ x: x + width / 2 + width * (part - 0.5), y: y + height + 21 });
+  const heightAt = (part) => ({ x: x + width + 13 + LABEL.width / 2, y: y + height / 2 + height * (part - 0.5) });
   // A true circle has one radius; an ellipse has two semi-axes.
   const isCircle = isEllipse && Math.abs(bounds.width - bounds.height) <= 0.01 * Math.max(bounds.width, bounds.height);
   return createPortal(
@@ -114,11 +129,9 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
         </>
       ) : (
         <>
-          <span className="sk-shape-measurement-width-mask" style={{ left: x + width / 2, top: y + height + 21 }}>
-            <span className="sk-shape-measurement sk-shape-measurement-width">{formatCm(bounds.width)}</span>
-          </span>
+          <span className="sk-shape-measurement sk-shape-measurement-width" style={{ left: widthAt(freeSpot(widthAt, lines)).x, top: y + height + 21 }}>{formatCm(bounds.width)}</span>
           <span className="sk-shape-measurement sk-shape-measurement-height"
-            style={{ left: x + width + 13, top: y + height / 2 }}>{formatCm(bounds.height)}</span>
+            style={{ left: x + width + 13, top: heightAt(freeSpot(heightAt, lines)).y }}>{formatCm(bounds.height)}</span>
         </>
       )}
     </div>,

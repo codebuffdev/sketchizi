@@ -139,3 +139,110 @@ test("Ctrl+D puts copies side by side, and repeats a step made by hand", async (
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await scene(page, "rectangle")).length).toBe(2);
 });
+
+const paste = async (page, text, keys = "Control+v") => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate((text) => navigator.clipboard.writeText(text), text);
+  await page.keyboard.press(keys);
+};
+
+test("labels of the selected shape lie under open menus, and beside an arrow", async ({ page }) => {
+  await draw(page, "r", 900, 110, 1050, 190);
+  await page.mouse.click(930, 111);
+  await expect(page.locator(".sk-shape-measurement")).toHaveCount(2);
+  await page.getByRole("button", { name: "Share", exact: true }).first().click();
+  await expect(page.getByText("Work together, live")).toBeVisible();
+  const layer = (selector) => page.locator(selector).first().evaluate((node) => { let z = 0; for (let n = node; n; n = n.parentElement) z = Number(getComputedStyle(n).zIndex) || z; return z; });
+  expect(await layer(".sk-shape-measurements")).toBeLessThan(await layer(".ob-share-panel"));
+  await away(page);
+  await draw(page, "a", 975, 192, 975, 400);
+  await page.mouse.click(930, 111);
+  const label = await page.locator(".sk-shape-measurement-width").boundingBox();
+  expect(label.x > 977 || label.x + label.width < 973).toBe(true);
+});
+
+test("a box held at the edge takes the canvas along", async ({ page }) => {
+  await draw(page, "r", 1000, 300, 1150, 380);
+  await page.mouse.move(1050, 301); await page.mouse.down();
+  await page.mouse.move(1200, 350, { steps: 6 }); await page.mouse.move(1355, 350, { steps: 6 });
+  await expect.poll(async () => (await state(page)).scrollX).toBeLessThan(-250);
+  await page.mouse.move(700, 350, { steps: 6 });
+  await page.waitForTimeout(100);
+  const rest = (await state(page)).scrollX;
+  await page.waitForTimeout(300);
+  expect((await state(page)).scrollX).toBe(rest);
+  await page.mouse.up();
+  const [box] = await scene(page, "rectangle");
+  expect(box.x + rest).toBeGreaterThan(630); expect(box.x + rest).toBeLessThan(670); // still under the pointer
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => Math.round((await scene(page, "rectangle"))[0].x)).toBe(1000);
+});
+
+test("Ctrl+F finds words on the canvas and Ctrl+K finds them too", async ({ page }) => {
+  await draw(page, "r", 300, 250, 450, 330);
+  await page.mouse.dblclick(375, 290);
+  await page.keyboard.type("Ledger API"); await away(page);
+  await page.mouse.move(700, 400);
+  for (let n = 0; n < 6; n += 1) await page.mouse.wheel(0, 500);
+  await page.keyboard.press("Control+f");
+  const list = page.getByRole("listbox", { name: "Commands" });
+  await expect(page.getByPlaceholder("Find on this canvas")).toBeFocused();
+  await page.keyboard.type("api");
+  await expect(list.getByRole("option")).toHaveText([/Ledger API\s*Box/]);
+  await page.keyboard.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await state(page)).scrollY)).toBeLessThan(400);
+  expect((await state(page)).selected).toBe(1);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("ledger");
+  await expect(list.getByRole("option", { name: /Ledger API/ })).toBeVisible();
+});
+
+test("arranged boxes leave room for their arrows", async ({ page }) => {
+  await draw(page, "r", 200, 200, 350, 280); await draw(page, "r", 500, 330, 650, 410);
+  await draw(page, "a", 352, 240, 498, 370);
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Align & Arrange" }).click();
+  await page.getByText("Horizontal line").click();
+  await expect.poll(async () => { const [a, b] = (await scene(page, "rectangle")).sort((p, q) => p.x - q.x); return Math.round(b.x - a.x - a.width); }).toBe(96);
+});
+
+test("pasted lines stay one text; Ctrl+Shift+V puts each on its own", async ({ page }) => {
+  await page.mouse.click(700, 300);
+  await paste(page, "First line\nSecond line\n\nLast line");
+  await expect.poll(async () => (await scene(page, "text")).map(({ text }) => text)).toEqual(["First line\nSecond line\n\nLast line"]);
+  await expect(page.locator(".Toast")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await scene(page, "text")).length).toBe(0);
+  await paste(page, "First line\nSecond line\n\nLast line", "Control+Shift+V");
+  await expect.poll(async () => (await scene(page, "text")).map(({ text }) => text)).toEqual(["First line", "Second line", "Last line"]);
+  expect(new Set((await scene(page, "text")).map(({ x }) => Math.round(x))).size).toBe(1);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await scene(page, "text")).length).toBe(0);
+});
+
+test("Ctrl+Shift+L only locks; Ctrl+Shift+K opens the links", async ({ page }) => {
+  await draw(page, "r", 400, 250, 550, 330);
+  await page.mouse.click(430, 251);
+  await page.keyboard.press("Control+Shift+l");
+  await expect.poll(() => page.evaluate(() => window.__skApp.scene.getNonDeletedElements()[0].locked)).toBe(true);
+  await expect(page.getByRole("dialog", { name: "Link to" })).toHaveCount(0);
+  await page.keyboard.press("Control+Shift+k");
+  await expect(page.getByRole("dialog", { name: "Link to" })).toBeVisible();
+});
+
+test("the writing hint shows for one box, not for a box with its arrow", async ({ page }) => {
+  await draw(page, "r", 400, 250, 550, 330); await draw(page, "a", 552, 290, 800, 290);
+  await page.mouse.click(430, 251);
+  await expect(page.locator(".sk-write-hint")).toBeVisible();
+  await page.keyboard.press("Control+a");
+  await expect(page.locator(".sk-write-hint")).toHaveCount(0);
+});
+
+test("numbers from a spreadsheet and Mermaid still become a chart and a diagram", async ({ page }) => {
+  await page.mouse.click(700, 300);
+  await paste(page, "graph TD\n  A[Web] --> B[API]");
+  await expect.poll(async () => (await scene(page, "rectangle")).length, { timeout: 15_000 }).toBe(2);
+  await paste(page, "Month\tUsers\nJan\t10\nFeb\t24\nMar\t31");
+  await expect(page.locator(".Modal, .Dialog").first()).toBeVisible();
+});

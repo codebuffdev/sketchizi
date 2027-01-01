@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { isCommandPaletteShortcut } from "../commands/platformShortcut.js";
+import { isCommandPaletteShortcut, isFindShortcut } from "../commands/platformShortcut.js";
 
-export function useCommandPalette({ closeNativeMenu }) {
+export function useCommandPalette({ closeNativeMenu, canFindRef }) {
+  const [finding, setFinding] = useState(false); // opened with Ctrl+F: only what is written on the canvas
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
-  const openCommandPalette = useCallback(() => {
+  const openCommandPalette = useCallback((how) => {
     closeNativeMenu?.();
+    setFinding(how === "find");
     setCommandPaletteOpen(true);
   }, [closeNativeMenu]);
 
@@ -17,6 +19,13 @@ export function useCommandPalette({ closeNativeMenu }) {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
+      if (isFindShortcut(event) && canFindRef?.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation?.();
+        if (!document.querySelector('[aria-modal="true"]:not(.sketchizi-command-palette)')) openCommandPalette("find");
+        return;
+      }
       const isLegacyShortcut = !event.altKey
         && event.shiftKey
         && (event.ctrlKey || event.metaKey)
@@ -43,7 +52,7 @@ export function useCommandPalette({ closeNativeMenu }) {
 
     document.addEventListener("keydown", handleKeyDown, true);
     return () => document.removeEventListener("keydown", handleKeyDown, true);
-  }, [toggleCommandPalette]);
+  }, [canFindRef, openCommandPalette, toggleCommandPalette]);
 
-  return { commandPaletteOpen, openCommandPalette, closeCommandPalette, toggleCommandPalette };
+  return { commandPaletteOpen, finding, openCommandPalette, closeCommandPalette, toggleCommandPalette };
 }

@@ -239,6 +239,22 @@ export function notesToTidy(api) {
   return (chosen.length ? chosen : notes).map(({ id }) => id);
 }
 
+const GAP = 24;
+const ARROW_GAP = 96;
+const WORDS_ROOM = 64; // the arrow on both sides of its words
+/** Room between arranged things: more when an arrow joins two of them, so the arrow and its words can still be seen. */
+export function layoutGap(scene, selectedIds, layout) {
+  const ids = new Set(selectedIds), all = scene.filter(live), byId = new Map(all.map((element) => [element.id, element]));
+  const joined = all.filter((element) => {
+    const { start, end } = readConnectorBindings(element);
+    return start && end && start.elementId !== end.elementId && ids.has(start.elementId) && ids.has(end.elementId);
+  });
+  if (!joined.length) return GAP;
+  const across = layout !== "vertical";
+  const words = all.filter(({ containerId }) => joined.includes(byId.get(containerId))).map((text) => finite(across ? text.width : text.height));
+  return Math.min(280, Math.max(ARROW_GAP, ...words.map((size) => Math.ceil(size) + WORDS_ROOM)));
+}
+
 /**
  * Apply a layout using the current Excalidraw selection and scene at click time.
  * This intentionally avoids React selection props, which may be one render stale.
@@ -250,7 +266,7 @@ export function applyAlignmentToSelection(api, layout, { ids, ...updateOptions }
   if (selectedIds.length < 2) return false;
   // With the deleted ones: undo and collaboration still need them.
   const scene = api.getSceneElementsIncludingDeleted?.() || api.getSceneElements() || [];
-  const updatedElements = arrangeElements(scene, selectedIds, layout, 24);
+  const updatedElements = arrangeElements(scene, selectedIds, layout, layoutGap(scene, selectedIds, layout));
   if (updatedElements === scene) return false;
   api.updateScene({ elements: updatedElements, commitToHistory: true, ...updateOptions });
   return true;

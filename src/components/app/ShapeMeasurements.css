@@ -1,7 +1,7 @@
 .sk-shape-measurements {
   position: fixed;
   inset: 0;
-  z-index: 2147483000;
+  z-index: 200; /* over the drawing, under the bars and every menu */
   pointer-events: none;
   overflow: hidden;
 }
@@ -20,20 +20,6 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 8px rgb(0 0 0 / 15%);
-}
-/* A single opaque replacement region hides the native pixel badge and
-   displays only the width in centimeters, above Excalidraw's stacking context. */
-.sk-shape-measurement-width-mask {
-  position: absolute;
-  width: 100px;
-  height: 26px;
-  transform: translate(-50%, -50%);
-  background: var(--sk-measure-canvas-bg);
-  border-radius: 5px;
-}
-.sk-shape-measurement-width {
-  left: 50%;
-  top: 50%;
 }
 .sk-shape-measurement-height { transform: translate(0, -50%); }
 

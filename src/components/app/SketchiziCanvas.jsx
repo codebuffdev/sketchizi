@@ -31,6 +31,8 @@ import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "../../features/canv
 import { insertNote } from "../../features/canvas/note/noteScene.js";
 import { createCopyPlacer } from "../../features/canvas/duplicateBeside.js";
 import { followCaret } from "../../features/canvas/caretPan.js";
+import { attachEdgePan } from "../../features/canvas/edgePan.js";
+import { createTextPaste } from "../../features/canvas/pasteText.js";
 import CanvasContextMenu from "./CanvasContextMenu.jsx";
 import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
 import { attachNudgeHistory } from "../../features/canvas/nudgeHistory.js";
@@ -93,6 +95,14 @@ export default function SketchiziCanvas({
   copyPlacerRef.current ||= createCopyPlacer();
   const handleDuplicate = useCallback((next, previous) => withoutNoteDates(copyPlacerRef.current(next, previous, apiRef.current?.getAppState?.())), [apiRef]);
   useEffect(() => (canvasRootRef.current ? followCaret(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef]);
+  useEffect(() => (canvasRootRef.current && canEdit && !viewModeEnabled ? attachEdgePan(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef, canEdit, viewModeEnabled]);
+  const textPasteRef = useRef(null);
+  useEffect(() => {
+    const paste = createTextPaste(() => apiRef.current);
+    textPasteRef.current = paste;
+    return paste.detach;
+  }, [apiRef]);
+  const handlePaste = useCallback((data) => textPasteRef.current?.onPaste(data) ?? true, []);
   const containerAutoExpand = useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled });
   const imageImport = useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled, showToast, storageMode });
   const collaborationCursorFrameRef = useRef(0);
@@ -1235,6 +1245,7 @@ export default function SketchiziCanvas({
         aiEnabled={true}
         onChange={handleSceneChange}
         onDuplicate={handleDuplicate}
+        onPaste={handlePaste}
         onScrollChange={handleViewportChange}
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} dockToolId={dockToolId} />}

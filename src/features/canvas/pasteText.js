@@ -1,0 +1,70 @@
+import { CaptureUpdateAction } from "@excalidraw/excalidraw";
+import { convertToExcalidrawElements } from "./convertElements.js";
+import { wrapToWidth } from "./containerAutoExpand/textMeasure.js";
+
+/**
+ * Pasted lines stay one text. The editor makes a text of every line; here that is what Ctrl+Shift+V does, in a tidy column.
+ * What the editor turns into something else is left to it: a chart from numbers, a diagram from Mermaid, a picture from SVG, web pages.
+ */
+const LINE_GAP = 10;
+const MERMAID = /^(?:%%\{.*?\}%%\s*)?(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|C4Context|mindmap|timeline|zenuml|sankey|xychart|block)(?:-beta)?\b/;
+const isNumber = (cell) => /^[\s$€£₹%+-]*\d[\d\s.,]*%?\s*$/.test(cell);
+const linesOf = (text) => String(text).replace(/\r\n?/g, "\n").split("\n").map((line) => line.trim()).filter(Boolean);
+
+/** Rows of a table with numbers in it, as copied from a spreadsheet. */
+export function looksLikeNumbers(text) {
+  const lines = linesOf(text);
+  if (lines.length < 2) return false;
+  const cells = ["\t", ",", ";"].map((mark) => lines.map((line) => line.split(mark))).find((rows) => rows[0].length > 1 && rows.every((row) => row.length === rows[0].length));
+  return cells ? cells.slice(1).every((row) => row.slice(1).some(isNumber)) : lines.slice(1).every(isNumber);
+}
+
+export function belongsToEditor(text) {
+  const trimmed = text.trim(), lines = linesOf(text);
+  return MERMAID.test(trimmed) || (trimmed.startsWith("<svg") && trimmed.endsWith("</svg>")) || lines.every((line) => /^https?:\/\/\S+$/.test(line)) || looksLikeNumbers(text);
+}
+
+/** A text for each line that has words, one under the other with the same left edge, the whole around `at`. */
+export function linePieces(text, at, style, maxWidth) {
+  const skeletons = linesOf(text).map((line) => ({ type: "text", x: 0, y: 0, ...style, originalText: line, text: wrapToWidth({ text: line, ...style, maxWidth }) }));
+  const pieces = convertToExcalidrawElements(skeletons);
+  const width = Math.max(...pieces.map((piece) => piece.width)), height = pieces.reduce((sum, piece) => sum + piece.height + LINE_GAP, -LINE_GAP);
+  let y = at.y - height / 2;
+  return pieces.map((piece, index) => {
+    const placed = { ...piece, x: at.x - width / 2, y, originalText: skeletons[index].originalText, autoResize: skeletons[index].text === skeletons[index].originalText };
+    y += piece.height + LINE_GAP;
+    return placed;
+  });
+}
+
+/** `{ onPaste, detach }`: `onPaste` is for the editor, which asks it before it puts anything down. */
+export function createTextPaste(getApi, win = window) {
+  let apart = false, pointer = { x: 0, y: 0 };
+  const onKey = (event) => { if ((event.ctrlKey || event.metaKey) && event.code === "KeyV") apart = event.shiftKey; };
+  const onMove = (event) => { pointer = { x: event.clientX, y: event.clientY }; };
+  win.addEventListener("keydown", onKey, true);
+  win.addEventListener("pointermove", onMove, { capture: true, passive: true });
+  const onPaste = (data) => {
+    const inPieces = apart;
+    apart = false;
+    if (!data || data.elements || data.errorMessage || typeof data.text !== "string" || linesOf(data.text).length < 2) return true;
+    if (!inPieces) {
+      // The editor cuts at line feeds and reads a carriage return as a new line within one text: so it measures, wraps and places the whole.
+      if (!belongsToEditor(data.text)) data.text = data.text.trim().replace(/\r\n?|\n/g, "\r");
+      return true;
+    }
+    const api = getApi(), state = api?.getAppState?.();
+    if (!state) return true;
+    const zoom = state.zoom?.value || 1;
+    const at = { x: (pointer.x - state.offsetLeft) / zoom - state.scrollX, y: (pointer.y - state.offsetTop) / zoom - state.scrollY };
+    const style = { fontSize: state.currentItemFontSize, fontFamily: state.currentItemFontFamily, strokeColor: state.currentItemStrokeColor, opacity: state.currentItemOpacity };
+    const pieces = linePieces(data.text, at, style, Math.max(200, Math.min(800, state.width / zoom / 2)));
+    api.updateScene({
+      elements: [...api.getSceneElementsIncludingDeleted(), ...pieces],
+      appState: { selectedElementIds: Object.fromEntries(pieces.map((piece) => [piece.id, true])) },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    });
+    return false;
+  };
+  return { onPaste, detach: () => { win.removeEventListener("keydown", onKey, true); win.removeEventListener("pointermove", onMove, true); } };
+}

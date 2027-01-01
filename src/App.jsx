@@ -356,7 +356,8 @@ function App() {
   }, []);
 
   const panelState = usePanelState({ apiRef, nativeMenuOpen, closeNativeMenu });
-  const commandPalette = useCommandPalette({ closeNativeMenu });
+  const canFindRef = useRef(false); // a drawing is in front, so Ctrl+F looks for words on it
+  const commandPalette = useCommandPalette({ closeNativeMenu, canFindRef });
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [linkPickerTick, setLinkPickerTick] = useState(0);
   const [linkPickerMode, setLinkPickerMode] = useState("link"); // "link" | "diagram" (pick a canvas to embed)
@@ -380,11 +381,11 @@ function App() {
   const linkPickerOpenRef = useRef(false);
   linkPickerOpenRef.current = linkPickerOpen;
   useEffect(() => {
-    // Ctrl/Cmd+Shift+L opens "Link to…"; Ctrl/Cmd+Shift+\ toggles the split view next to a document.
+    // Ctrl/Cmd+Shift+K opens "Link to…"; Ctrl/Cmd+Shift+\ toggles the split view next to a document.
     const onKey = (event) => {
       if (!event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();
-      if (key === "l") {
+      if (key === "k") {
         event.preventDefault();
         if (linkPickerOpenRef.current) setLinkPickerOpen(false); else openLinkPickerNow("link");
       } else if (key === "\\" || key === "|") {
@@ -990,7 +991,7 @@ function App() {
     openDesignTemplates: () => setDesignStudioOpen(true),
     openTemplate: (template) => openTemplateRef.current?.(template),
   });
-  useNativeSketchiziMenu({ apiRef, fileActionsRef, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
+  useNativeSketchiziMenu({ apiRef, canFindRef, fileActionsRef, closedTabs, reopenClosedTab, deleteClosedTab, clearClosedTabs, currentFolder, currentFolderFiles, recentFiles, recentFolders, refreshCurrentFolderFiles, handleFileError, useThemeDefaultBackground: preferences.useThemeDefaultBackground, markCanvasBackgroundCustom: preferences.markCanvasBackgroundCustom });
   const handleExcalidrawChange = useExcalidrawScene({
     apiRef, nativeMenuOpenRef, setNativeMenuOpen, onNativeMenuOpen: closeLeftPanel, lastSelectionSignature,
     setSelectedCount, setSelectedElements, setSelectedConnector, queueSketchSave,
@@ -2044,6 +2045,7 @@ function App() {
   );
   // Frames can be presented from a storyboard and from a normal canvas.
   const frameTabMode = !isWelcomeOrDashboardOpen && !isTodoTabActive && canvasTabsReady ? getWorkspaceTabMode(canvasTabs.find((tab) => tab.id === activeCanvasId)) : "";
+  canFindRef.current = ["canvas", "frames", "system-design"].includes(frameTabMode);
   const canPresentFrames = frameTabMode === "frames" || frameTabMode === "canvas";
 
   useEffect(() => {
@@ -2728,6 +2730,8 @@ function App() {
         onClose={closeCommandPalette}
         commands={commands}
         files={searchFiles}
+        find={commandPalette.finding}
+        canvasApi={canFindRef.current ? apiRef.current : null}
         onExecute={(command) => command.execute()}
       />
 

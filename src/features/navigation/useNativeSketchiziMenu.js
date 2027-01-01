@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { describeClosedAt, describeClosedContent } from "../workspace/closedTabs.js";
 import { getRecentFileActivityLabel, getRecentFileAvailability, getRecentFileOriginLabel, getRecentFileTypeLabel } from "../files/recentFilePresentation.js";
 import { getRecentFolderActivityLabel, getRecentFolderAvailability, getRecentFolderTypeLabel } from "../files/recentFolderPresentation.js";
+import { isFindShortcut } from "../commands/platformShortcut.js";
 import { askWhereToSave } from "../files/saveWhere.js";
 import { hasNonCanvasMutation } from "../canvas/canvasMutationChurn.js";
 
@@ -27,6 +28,7 @@ function placeMenuUnderButton() {
 
 export function useNativeSketchiziMenu({
   apiRef,
+  canFindRef,
   fileActionsRef,
   currentFolder,
   currentFolderFiles,
@@ -77,6 +79,7 @@ export function useNativeSketchiziMenu({
       const key = event.key.toLowerCase();
       // Disable Excalidraw Find globally. Ctrl/Cmd+Shift+E is routed to the custom Export Studio handler.
       if (key === "f") {
+        if (isFindShortcut(event) && canFindRef?.current) return; // the search of Sketchizi, see useCommandPalette
         event.preventDefault(); event.stopPropagation(); event.stopImmediatePropagation?.();
         return;
       }

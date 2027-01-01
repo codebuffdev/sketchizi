@@ -21,6 +21,8 @@ export function shortcutColumns(mac) {
       { title: "Everywhere", rows: [
         row("Search", "Ctrl+K"),
         row("Search, second key", "Ctrl+Shift+P"),
+        row("Find on the canvas", "Ctrl+F"),
+        row("Link to…", "Ctrl+Shift+K"),
         row("Save", "Ctrl+S"),
         row("Undo", "Ctrl+Z"),
         row("Redo", redoCombo(mac)),
@@ -60,6 +62,8 @@ export function shortcutColumns(mac) {
         row("Write in it", "Enter"),
         row("Connected shape beside it", "Ctrl+Arrow"),
         row("Copy beside it", "Ctrl+D"),
+        row("Lock or unlock", "Ctrl+Shift+L"),
+        row("Paste line by line", "Ctrl+Shift+V"),
       ] },
       { title: "While you draw an arrow", rows: [
         row("Finish it", "Enter", "Double-click"),

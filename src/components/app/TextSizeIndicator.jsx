@@ -4,6 +4,7 @@ import {
   getElementMeasurement,
   isLinearElementType,
 } from "../../features/canvas/elementMeasurement";
+import { getSelectedShapeBounds } from "./ShapeMeasurements";
 
 export default function TextSizeIndicator({
   apiRef,
@@ -127,6 +128,10 @@ export default function TextSizeIndicator({
         pushUnique(el);
       }
     }
+
+    // A plain shape has its size in cm beside it (ShapeMeasurements), not a second one in px.
+    const shapeBounds = getSelectedShapeBounds([...selectedIds].map((id) => byId.get(id)).filter(Boolean));
+    if (shapeBounds && Math.abs(shapeBounds.angle) <= 0.001 && elementsToIndicate.length === 1 && elementsToIndicate[0].id === shapeBounds.shape.id) { elementsToIndicate.length = 0; addedIds.clear(); }
 
     // The size of one thing is useful; a label under each of many only covers the board.
     if (elementsToIndicate.length > 1) { elementsToIndicate.length = 0; addedIds.clear(); }

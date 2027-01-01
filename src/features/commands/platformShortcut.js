@@ -26,3 +26,6 @@ export function isCommandPaletteShortcut(event) {
   if (!(event.ctrlKey || event.metaKey)) return false;
   return String(event.key || "").toLowerCase() === "k";
 }
+
+/** True for Ctrl+F / Cmd+F (no Shift or Alt). */
+export const isFindShortcut = (event) => Boolean(event && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && String(event.key || "").toLowerCase() === "f");

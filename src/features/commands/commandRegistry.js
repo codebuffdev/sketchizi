@@ -489,7 +489,7 @@ export function createSketchiziCommandRegistry(context) {
     {
       id: "links.linkTo",
       label: "Link to…",
-      description: "Link to a tab, heading, code block, shape or card (Ctrl/Cmd+Shift+L)",
+      description: "Link to a tab, heading, code block, shape or card (Ctrl/Cmd+Shift+K)",
       keywords: ["link", "backlink", "reference", "connect", "anchor"],
       category: "Tools",
       shortcut: "",

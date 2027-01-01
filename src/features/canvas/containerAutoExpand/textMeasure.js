@@ -33,6 +33,11 @@ export function measureTextBlock({ text, fontSize, fontFamily, lineHeight }) {
   return { width: Math.ceil(width), height: lines.length * fontSize * lineHeight };
 }
 
+/** The text with line breaks where it would be wider than `maxWidth`. */
+export function wrapToWidth({ text, fontSize, fontFamily, maxWidth }) {
+  return wrapText(String(text), fontString(fontSize, fontFamily), maxWidth);
+}
+
 /** The text with the line breaks the editor itself gives it in a container of this width. */
 export function wrapForContainer({ text, fontSize, fontFamily, container, textElement }) {
   return wrapText(String(text), fontString(fontSize, fontFamily), getBoundTextMaxWidth(container, textElement));

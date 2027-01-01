@@ -308,8 +308,8 @@ test("the list: one cap per key, a Mac's own names, and a search over names and 
   assert.deepEqual(keysOf("Ctrl++", false), ["Ctrl", "+"]);
   const names = (query, mac = false) => findShortcuts([...shortcutColumns(mac).flat(), everyTool()], query, mac).flatMap((group) => group.rows.map((row) => row.name));
   assert.deepEqual(names("focus"), ["Focus mode"]);
-  assert.deepEqual(names("ctrl k"), ["Search"]);
-  assert.deepEqual(names("cmd+k", true), ["Search"]);
+  assert.deepEqual(names("ctrl k"), ["Search", "Link to…"]); // Ctrl+K and Ctrl+Shift+K
+  assert.deepEqual(names("cmd+k", true), ["Search", "Link to…"]);
   assert.ok(names("r").includes("Rectangle"));
   assert.deepEqual(names("nothing like this"), []);
 });
