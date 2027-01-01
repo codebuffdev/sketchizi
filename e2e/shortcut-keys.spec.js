@@ -118,7 +118,8 @@ test("everywhere, view and panels", async ({ page }) => {
   await page.keyboard.press("Control+0"); await expect(zoom).toHaveText("100%");
   await page.keyboard.press("m");
   await expect(page.locator(".ob-view-bar").getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("1"); await expect.poll(async () => parseInt(await zoom.textContent(), 10)).toBeGreaterThan(100);
+  await page.keyboard.press("Control+-"); await expect(zoom).not.toHaveText("100%");
+  await page.keyboard.press("1"); await expect(zoom).toHaveText("100%");
   await page.waitForTimeout(600);
   await page.keyboard.press("m");
   await expect(page.locator(".ob-view-bar").getByRole("button", { name: "Map" })).toHaveAttribute("aria-pressed", "false");
