@@ -5,7 +5,7 @@ import { filterPalette } from "./features/system-design/primitives.js";
 import { PaletteBadge } from "./features/system-design/PrimitiveIcon.jsx";
 import { catalogKey } from "./features/icon-library/catalog/iconCatalog.js";
 import { getIconSource, sourceIdOf } from "./features/icon-library/catalog/iconSources.js";
-import { MORE_PACKS, PACK_TABS, isMorePack, packLabel } from "./features/icon-library/packs/iconPacks.js";
+import { MORE_PACKS, PACK_TABS, isMorePack, packLabel, shapesOf } from "./features/icon-library/packs/iconPacks.js";
 import { searchPacks } from "./features/icon-library/packs/searchPacks.js";
 import { iconNamesShown, showIconNames } from "./features/icon-library/iconNameChoice.js";
 import { iconPicture, loadIconPicture } from "./features/icon-library/iconArt.js";
@@ -107,8 +107,8 @@ export default function IconLibraryPanel({
   const best = results?.[0]?.icons[0] || null;
 
   const packIcons = view === "saved" ? saved : packs[view] || [];
-  const categories = useMemo(() => (["aws", "kubernetes", "sketch"].includes(view) ? [...new Set(packIcons.map(categoryOf))].filter(Boolean).sort() : []), [view, packIcons]);
-  const listed = category ? packIcons.filter((icon) => categoryOf(icon) === category) : packIcons;
+  const categories = useMemo(() => (view === "basic" ? ["Shapes"] : ["aws", "kubernetes", "sketch"].includes(view) ? [...new Set(packIcons.map(categoryOf))].filter(Boolean).sort() : []), [view, packIcons]);
+  const listed = category && view === "basic" ? shapesOf(packIcons) : category ? packIcons.filter((icon) => categoryOf(icon) === category) : packIcons;
 
   const card = (icon) => {
     const favorite = isFavorite(icon);
@@ -204,9 +204,9 @@ export default function IconLibraryPanel({
       <>
         <header className="icon-lib-heading is-pack">
           <h3>{packLabel(view)}</h3>
-          {categories.length > 1 && (
+          {categories.length > (view === "basic" ? 0 : 1) && (
             <select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Category">
-              <option value="">All categories</option>
+              <option value="">{view === "basic" ? "All icons" : "All categories"}</option>
               {categories.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           )}

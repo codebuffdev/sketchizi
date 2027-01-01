@@ -6,7 +6,8 @@ import { kubernetesIcons } from "../src/kubernetesArchitectureLibrary.js";
 import { umlIcons } from "../src/umlLibrary.js";
 import { mindMapIcons } from "../src/mindMapLibrary.js";
 import { sketchIcons } from "../src/features/icon-library/sketch/sketchIconCatalog.js";
-import { MORE_PACKS, PACK_TABS, awsShortName, basicIcons, buildPacks, eraserPack, gcpIcons, logoIcons } from "../src/features/icon-library/packs/iconPacks.js";
+import { recolorSvgMonochrome } from "../src/features/icon-library/styling/svgRecolorEngine.js";
+import { MORE_PACKS, PACK_TABS, awsShortName, basicIcons, buildPacks, eraserPack, gcpIcons, logoIcons, shapesOf } from "../src/features/icon-library/packs/iconPacks.js";
 import { searchPacks } from "../src/features/icon-library/packs/searchPacks.js";
 import { catalogKey, indexByKey, refreshStoredIcon } from "../src/features/icon-library/catalog/iconCatalog.js";
 import { iconFile, iconNamesOf, withSize, wrapIconName } from "../src/features/icon-library/iconFile.js";
@@ -159,4 +160,19 @@ test("no logo is drawn all in white: it would be invisible on a light canvas", (
     const paints = [...read(`public/icon-packs/logos/${file}.svg`).matchAll(/(?:fill|stroke|stop-color)[=:]\s*"?(#[0-9a-f]{3,6}|white)\b/gi)].map((m) => m[1].toLowerCase());
     assert.ok(!paints.length || paints.some((paint) => !["#fff", "#ffffff", "white"].includes(paint)), file);
   }
+});
+
+test("the Basic pack has the shapes, the usual ones first, most of them filled as well", () => {
+  const shapes = shapesOf(packs.basic);
+  const all = new Map(shapes.map((icon) => [icon.name, icon]));
+  assert.deepEqual(shapes.slice(0, 8).map((icon) => icon.name), ["Rectangle", "Rounded Rectangle", "Square", "Circle", "Ellipse", "Triangle", "Triangle Right", "Star"]);
+  for (const name of ["Trapezoid", "Heptagon", "Semicircle", "Ring", "Six Point Star", "Cube", "Star Filled", "Rectangle Filled"]) assert.ok(all.has(name), name);
+  assert.equal(all.size, shapes.length, "every name once");
+  assert.equal(all.get("Star").id, "lucide-star", "what was there keeps its id");
+  assert.ok(shapes.every((icon) => icon.category === "Shapes" && !/NaN|undefined/.test(icon.src)));
+  for (const query of ["rectangle", "triangle", "star", "hexagon"]) assert.equal(leading(query).toLowerCase(), `basic: ${query}`);
+  const filled = decodeURIComponent(all.get("Star Filled").src.split(",")[1]);
+  const red = recolorSvgMonochrome(filled, "#ff0000");
+  assert.ok(red.ok); assert.ok(!red.svg.replace(/<(svg|g)[^>]*>/g, "").includes("#1e1e1e"));
+  assert.match(red.svg, /<path[^>]*fill="#ff0000"/);
 });

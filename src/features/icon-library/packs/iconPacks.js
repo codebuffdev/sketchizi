@@ -4,6 +4,7 @@
 // Pure (no DOM, no React).
 
 import { normalizeSearchValue } from "../catalog/iconSearchIndex.js";
+import { shapeRows } from "./shapeIcons.js";
 
 /** The row of packs at the top of the panel. */
 export const PACK_TABS = Object.freeze([
@@ -39,21 +40,27 @@ export const PACK_IDS = Object.freeze([...PACK_TABS.map((p) => p.id).filter((id)
 
 const readable = (value) => String(value).replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-/* ---- Basic (Lucide) ---- */
+/* ---- Basic (Lucide, and the shapes it does not have) ---- */
 export const BASIC_STROKE = "#1e1e1e";
 export function basicSvg(markup) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="${BASIC_STROKE}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${markup}</svg>`;
 }
+/** The shapes among the icons, the usual ones first. */
+export const shapesOf = (icons) => icons.filter((icon) => icon.shape !== undefined).sort((a, b) => a.shape - b.shape);
 export function basicIcons(rows) {
-  return rows.map(([name, markup, tags]) => ({
-    id: `lucide-${name}`,
+  const { own, order } = shapeRows(rows);
+  const entry = (from) => ([name, markup, tags]) => ({
+    id: `${from}-${name}`,
     name: readable(name),
-    category: "Basic",
+    category: order.has(name) ? "Shapes" : "Basic",
+    ...(order.has(name) ? { shape: order.get(name) } : {}),
     source: "basic",
     tags: tags ? tags.split("|") : [],
     dark: true,
     src: `data:image/svg+xml,${encodeURIComponent(basicSvg(markup))}`,
-  }));
+  });
+  const icons = [...own.map(entry("shape")), ...rows.map(entry("lucide"))];
+  return [...shapesOf(icons), ...icons.filter((icon) => icon.shape === undefined)];
 }
 
 /* ---- Logos (Devicon, Simple Icons) ---- */

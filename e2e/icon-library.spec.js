@@ -62,6 +62,19 @@ test("everything in one view: basic icons, logos and the clouds, and a pack by i
   await expect(page.locator(PANEL).getByRole("button", { name: "Add Class to canvas" })).toBeVisible();
 });
 
+test("the shapes of the Basic pack are one choice away and can be put on the canvas", async ({ page }) => {
+  await openLibrary(page, "dark");
+  await pack(page, "Basic");
+  await page.getByRole("combobox", { name: "Category" }).selectOption("Shapes");
+  await expect(page.locator(`${CARD} .icon-lib-name`).first()).toHaveText("Rectangle");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/shapes-panel.png` });
+  await search(page, "star filled");
+  await expect(page.locator(`${CARD}.is-best .icon-lib-name`)).toHaveText("Star Filled");
+  await add(page, "Star Filled");
+  await expect.poll(async () => (await savedScene(page)).filter((element) => element.type === "image").length, { timeout: 8000 }).toBe(1);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/shapes-canvas.png` });
+});
+
 test("a big pack renders a bounded window of icons and scrolls to the end", async ({ page }) => {
   await openLibrary(page);
   await pack(page, "Basic");
