@@ -210,6 +210,7 @@ test("the other shapes of the dock hold arrows too: cloud, drum, person, funnel"
     await empty(page);
     await press(page, "r"); await drag(page, 400, 330, 540, 430); await press(page, "Escape");
     await page.evaluate((kind) => window.__skApp.setActiveTool({ type: "custom", customType: `sketchizi-shape-${kind}` }), kind);
+    await page.waitForTimeout(80); // the app takes up the tool in its next frames; no hand is faster than that
     await drag(page, 860, 300, 1020, 460); await press(page, "Escape", "Escape");
     await press(page, "a"); await drag(page, 470, 380, x, 380); await press(page, "Escape");
     await expect.poll(async () => { const all = await items(page), one = all.find((e) => e.type === "arrow"); return [all.find((e) => e.id === one?.from)?.type, all.find((e) => e.id === one?.to)?.type]; }, kind).toEqual(["rectangle", lead]);

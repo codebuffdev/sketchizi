@@ -241,6 +241,19 @@ export function getMarkdownListEdit({ value, selectionStart, selectionEnd, key, 
       };
     }
     if (afterCursor.length) return null;
+    // The next line of a list has its marker already. Typing one anyway ("● - ", "2. 2. ", "● [] ") puts the typed one in its place.
+    const again = beforeCursor.match(/^(\s*)(?:●|☐|☑|(\d+)[.)․])\s+([-*]|\[[ xX]?\]|\d+\.)$/);
+    if (again && (again[2] !== undefined || !/\d/.test(again[3]))) {
+      const [, indent, number, typed] = again;
+      const box = typed.match(/^\[([ xX]?)\]$/);
+      if (box) return { start: lineStart, end: selectionStart, text: `${indent}${CHECKBOX} `, checkbox: true, done: box[1].toLowerCase() === "x" };
+      if (/\d/.test(typed)) {
+        if (`${number}.` !== typed) return null; // "2. 5. floor" is meant that way
+        return { start: selectionStart - typed.length, end: selectionStart, text: "" };
+      }
+      if (!beforeCursor.trimStart().startsWith("●")) return { start: lineStart, end: selectionStart, text: `${indent}● ` };
+      return { start: selectionStart - typed.length, end: selectionStart, text: "" };
+    }
     // "[] " / "[ ] " / "[x] " -> checklist item (the marker char never changes; ticked state is an attr).
     const checkbox = beforeCursor.match(/^(\s*)\[([ xX]?)\]$/);
     if (checkbox) {

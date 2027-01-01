@@ -44,6 +44,10 @@
   box-shadow: none;
   background: transparent;
 }
+/* textEditorFrame.js. On the parts: moved as a whole, the container would slip under the canvas. */
+.excalidraw-textEditorContainer > * {
+  translate: var(--sk-block-shift, none);
+}
 .excalidraw-textEditorContainer .sketchizi-text-editor-frame {
   --pd-border: rgba(100, 116, 139, 0.45);
   --pd-ring: rgba(100, 116, 139, 0.08);

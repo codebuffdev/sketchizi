@@ -80,7 +80,8 @@ export function attachPasteCentering({ apiRef, neverCapture, doc = document, can
   const stagger = createPasteStagger();
   let poll = null;
   let pointer = null; // last pointer position in the window, null once the mouse has left it
-  const onPointer = (event) => { pointer = { x: event.clientX, y: event.clientY }; };
+  // canvasClipboard.js tells the editor of a free spot when the mouse is over a card or a bar: that is not where the mouse is.
+  const onPointer = (event) => { if (event.isTrusted !== false) pointer = { x: event.clientX, y: event.clientY }; };
   const onPointerOut = (event) => { if (event.pointerType === "mouse" && !event.relatedTarget) pointer = null; };
   const cursorOnCanvas = () => (pointer && doc.elementFromPoint(pointer.x, pointer.y)?.matches?.("canvas.excalidraw__canvas") ? { ...pointer } : null);
   const stop = () => { if (poll !== null) { clearInterval(poll); poll = null; } };

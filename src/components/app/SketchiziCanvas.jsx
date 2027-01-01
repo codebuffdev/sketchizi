@@ -34,6 +34,9 @@ import { createCopyPlacer } from "../../features/canvas/duplicateBeside.js";
 import { followCaret } from "../../features/canvas/caretPan.js";
 import { attachEdgePan } from "../../features/canvas/edgePan.js";
 import { createTextPaste } from "../../features/canvas/pasteText.js";
+import { frameOfArrow } from "../../features/canvas/arrowFrame.js";
+import { alignListInBox } from "../../features/canvas/listInBox.js";
+import { gripEmptyShapes } from "../../features/canvas/emptyShapeGrip.js";
 import { attachCanvasClipboard } from "../../features/canvas/canvasClipboard.js";
 import CanvasContextMenu from "./CanvasContextMenu.jsx";
 import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
@@ -93,12 +96,14 @@ export default function SketchiziCanvas({
   const dashboardOpen = useDashboardOpen(); // the Postgres dashboard covers the canvas; its dock must not overlap the sidebar
   const canvasRootRef = useRef(null);
   useViewportCenteredModals(canvasRootRef);
+  const [editorReady, setEditorReady] = useState(0); // counts up when the editor starts anew
   const copyPlacerRef = useRef(null);
   copyPlacerRef.current ||= createCopyPlacer();
   const handleDuplicate = useCallback((next, previous) => withoutNoteDates(copyPlacerRef.current(next, previous, apiRef.current?.getAppState?.())), [apiRef]);
   useEffect(() => (canvasRootRef.current ? followCaret(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef]);
   useEffect(() => (canvasRootRef.current && canEdit && !viewModeEnabled ? attachEdgePan(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef, canEdit, viewModeEnabled]);
   useEffect(() => (canvasRootRef.current ? attachCanvasClipboard({ root: canvasRootRef.current, getApi: () => apiRef.current, canEdit: canEdit && !viewModeEnabled }) : undefined), [apiRef, canEdit, viewModeEnabled]);
+  useEffect(() => (canEdit && !viewModeEnabled && editorReady ? gripEmptyShapes(canvasRootRef.current) : undefined), [canEdit, viewModeEnabled, editorReady]);
   const textPasteRef = useRef(null);
   useEffect(() => {
     const paste = createTextPaste(() => apiRef.current);
@@ -691,6 +696,14 @@ export default function SketchiziCanvas({
     // Reconcile the live scene (not the onChange snapshot) so patches are never computed from stale
     // geometry and then applied over newer elements.
     const sceneElements = connectorApi.getSceneElementsIncludingDeleted?.() || elements || [];
+    // The arrow being drawn out of a frame shows its whole way while it is drawn. It is changed in place: the editor holds on to it.
+    const drawn = appState?.newElement || appState?.multiElement;
+    if (drawn?.type === "arrow" && drawn.frameId && connectorApi.mutateElement) {
+      const frame = sceneElements.find((element) => element.id === drawn.frameId);
+      if (frame && frameOfArrow(drawn, drawn.points.map(([x, y]) => ({ x: drawn.x + x, y: drawn.y + y })), [], new Map([[frame.id, frame]])) === null) {
+        connectorApi.mutateElement(drawn, { frameId: null }, false);
+      }
+    }
     const activeIds = [
       appState?.newElement?.id, appState?.multiElement?.id, appState?.editingLinearElement?.elementId,
       linear?.isDragging ? linear.elementId : null, connectorActivity.dragId,
@@ -814,6 +827,7 @@ export default function SketchiziCanvas({
   }, [apiRef, onViewportChange]);
   const registerExcalidrawAPI = useCallback((api) => {
     handleExcalidrawAPI?.(api);
+    if (api) setEditorReady((count) => count + 1);
     setCanvasRevision((revision) => revision + 1);
   }, [handleExcalidrawAPI]);
   // The dock looks again: it holds back a tool that was picked while the canvas was loading.
@@ -1084,6 +1098,7 @@ export default function SketchiziCanvas({
       event.stopPropagation();
       applyMarkdownListEdit(textarea, edit);
       if (edit.headingFontSize) applyHeadingStyle(edit);
+      else if (event.key === " ") alignListInBox(apiRef?.current, getEditingElement());
     };
     // Fallback for keyboards/IMEs where keydown does not report " ".
     const handleMarkdownHeadingInput = (event) => {

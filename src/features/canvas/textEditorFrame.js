@@ -11,6 +11,9 @@
 // The wrapper is inflated around the textarea (never the other way round), so the text and the
 // top-left (x, y) anchor never move while the box grows.
 
+import { computeBoundTextPosition } from "@excalidraw/element";
+import { isFitted } from "./containerAutoExpand/containerFit.js";
+
 export const FRAME_CLASS = "sketchizi-text-editor-frame";
 export const FRAME_PAD_X = 8;
 export const FRAME_PAD_Y = 4;
@@ -116,6 +119,19 @@ export function enforceDraftingEditorStyle(node) {
   }
 }
 
+/**
+ * Finished words stand in the middle of their shape as one block, however their lines are aligned (containerFit.js). The
+ * editor writes lines that are not centred at the edge of the shape, so they would jump when it closes: this moves it there.
+ */
+function blockShift(element, api) {
+  if (!element?.containerId || element.textAlign === "center") return "";
+  const elements = new Map(api.getSceneElements().map((one) => [one.id, one])), shape = elements.get(element.containerId);
+  if (!shape || shape.locked || !isFitted(shape)) return "";
+  const { x } = computeBoundTextPosition({ ...shape, angle: 0 }, element, elements), angle = Number(shape.angle) || 0;
+  const by = (shape.x + shape.width / 2 - x - element.width / 2) * (api.getAppState().zoom?.value || 1);
+  return Math.abs(by) < 0.5 ? "" : `${(by * Math.cos(angle)).toFixed(1)}px ${(by * Math.sin(angle)).toFixed(1)}px`;
+}
+
 function sync(root, apiRef) {
   const textarea = root.querySelector(EDITOR_SELECTOR);
   if (!textarea) {
@@ -128,6 +144,7 @@ function sync(root, apiRef) {
     ? (api.getSceneElementsIncludingDeleted?.() || api.getSceneElements?.() || []).find((candidate) => candidate.id === editingId)
     : null;
   const ink = safeInk(element?.strokeColor ?? textarea.style.color);
+  setStyle(textarea.parentElement, "--sk-block-shift", blockShift(element, api) || "none");
   const frame = ensureFrame(textarea);
   enforceDraftingEditorStyle(textarea);
   enforceDraftingEditorStyle(textarea.parentElement);

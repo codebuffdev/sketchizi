@@ -9,6 +9,7 @@
 // All tolerances are expressed in SCREEN pixels and divided by zoom, so snapping feels
 // identical at 50 %, 100 % and 200 %. Anchors are always projected onto the exact outer
 // border (gap 0): arrowheads and line ends touch the shape, they never float.
+import { frameOfArrow } from "./arrowFrame.js";
 import { NOTE_DATA_KEY, outlineOf } from "./note/noteModel.js";
 import { TABLE_DATA_KEY } from "./table/tableModel.js";
 import { MARKDOWN_BOX_DATA_KEY } from "./markdownBox/markdownBoxModel.js";
@@ -1319,8 +1320,11 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
       if (bends) { points = [ends[0], ...bends, ends[1]]; pointsChanged = true; }
     }
 
-    if (pointsChanged || dirty) {
-      const patch = {};
+    const frameId = connector.type === "arrow"
+      ? frameOfArrow(connector, points, ["start", "end"].map((which) => bindings[which] && byIdAll.get(bindings[which].elementId)), byIdAll) : undefined;
+    if (pointsChanged || dirty || frameId !== undefined) {
+      const patch = frameId === undefined ? {} : { frameId };
+      if (frameId !== undefined) for (const { id, type } of connector.boundElements || []) if (type === "text" && byIdAll.get(id)) patches.set(id, { frameId });
       for (const key of ["startBinding", "endBinding", "customData"]) if (current[key] !== connector[key]) patch[key] = current[key];
       if (pointsChanged) Object.assign(patch, absolutePointsToPatch(points));
       patches.set(connector.id, patch);

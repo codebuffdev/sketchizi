@@ -1,6 +1,7 @@
 import { useOneBar } from "../../../features/hud/useOneBar.js";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { applyDarkModeFilter } from "@excalidraw/common";
+import { alignListInBox, listInBox } from "../../../features/canvas/listInBox.js";
 import { TEXT_CASES, TEXT_WRAP_MODES, transformCase } from "../../../features/canvas/textFormatting.js";
 import {
   charsFor, clearInline, elementWithBadge, elementWithChars, flagState, getBadge, normalizeColor, setColor, textOf, toggleFlag,
@@ -189,10 +190,18 @@ export default function TextContextDock({
     if (session) {
       const { start, end } = session.getRange();
       const result = rangeMode ? applyListTypeToText(session.getText(), session.getChars(), type, start, end) : applyListTypeToText(session.getText(), session.getChars(), type);
-      if (result) session.replaceModel(result.text, result.chars);
+      if (!result) return;
+      session.replaceModel(result.text, result.chars);
+      const api = apiRef?.current;
+      if (type !== "none") alignListInBox(api, api?.getSceneElementsIncludingDeleted?.().find((element) => element.id === api.getAppState().editingTextElement?.id));
+      notifyRichChanged();
       return;
     }
-    mapTextTargets((element) => applyListType(element, type, { measure: measureTextBlock, wrap }));
+    const elements = new Map((apiRef?.current?.getSceneElements?.() || []).map((element) => [element.id, element]));
+    mapTextTargets((element) => {
+      const next = applyListType(element, type, { measure: measureTextBlock, wrap });
+      return type !== "none" && next !== element ? listInBox(next, elements) : next;
+    });
   };
 
   const setCase = (mode) => {

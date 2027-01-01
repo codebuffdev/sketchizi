@@ -40,16 +40,16 @@ export function getBoundTextElement(container, elementsById) {
 }
 
 /** Notes drawn before they became Excalidraw's own kind are rectangles. Their text wraps; it must not stretch the paper. */
-const fits = (element) => FIT_SHAPE_TYPES.has(element.type) && element.customData?.isNote !== true;
+export const isFitted = (element) => FIT_SHAPE_TYPES.has(element.type) && element.customData?.isNote !== true;
 
 /** Container id for a selected / edited element, or null when it has none. */
 export function getContainerIdOf(element, elementsById) {
   if (!element || element.isDeleted) return null;
   if (element.type === "text") {
     const container = element.containerId ? elementsById.get(element.containerId) : null;
-    return container && fits(container) ? container.id : null;
+    return container && isFitted(container) ? container.id : null;
   }
-  if (!fits(element)) return null;
+  if (!isFitted(element)) return null;
   return getBoundTextElement(element, elementsById) ? element.id : null;
 }
 
@@ -134,7 +134,7 @@ export function planContainerExpansion({ elements, containerIds, measure, wrap =
 
   for (const id of containerIds) {
     const container = byId.get(id);
-    if (!container || container.locked || !fits(container)) continue;
+    if (!container || container.locked || !isFitted(container)) continue;
     const textElement = getBoundTextElement(container, byId);
     if (!textElement) continue;
     // While text is written the editor sets the height too, from the top edge. Fitting around the centre of that box would push

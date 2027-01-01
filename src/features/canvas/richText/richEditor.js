@@ -24,6 +24,7 @@ import { caretRect, getOffsets, pointToOffset, readModel, renderModel, sameChars
 import { RICH_CHANGED_EVENT, editorBridge, IDLE_SELECTION, IDLE_SLASH, selectionStore, slashStore } from "./editorStore.js";
 import { detectInlineMarkdown, isInlineTrigger } from "./inlineMarkdown.js";
 import { applySlashCommand, detectSlash, filterSlashCommands } from "./slashCommands.js";
+import { alignListInBox } from "../listInBox.js";
 import { BODY_FONT_SIZE, MARKDOWN_HEADING_SIZES, getListPasteEdit, getMarkdownListEdit } from "../markdownListShortcuts.js";
 import { FONT_IDS } from "./textDockModel.js";
 
@@ -363,7 +364,11 @@ export function attachRichTextEditor({ apiRef }) {
         value: s.text, selectionStart: start, selectionEnd: end, key, shiftKey: event.shiftKey,
         isHeading: Boolean(editingElement()?.customData?.markdownHeading),
       });
-      if (edit) { event.preventDefault(); event.stopPropagation(); applyTextEdit(edit); return; }
+      if (edit) {
+        event.preventDefault(); event.stopPropagation(); applyTextEdit(edit);
+        if (key === " " && !edit.headingLevel) { alignListInBox(apiRef.current, editingElement()); syncStyles(); }
+        return;
+      }
     }
     if (key === "Enter") { event.preventDefault(); event.stopPropagation(); document.execCommand("insertLineBreak"); return; }
     if (key === "Tab") { event.preventDefault(); event.stopPropagation(); document.execCommand("insertText", false, event.shiftKey ? "" : "    "); return; }
