@@ -242,8 +242,9 @@ function App() {
     try {
       const stored = window.localStorage.getItem("sketchizi-grid-style");
       // "ruled" (Ruled Paper) was retired; a stored value falls back to the plain Grid.
+      if (stored === null) return "dots"; // a first visit; everyone else keeps the pattern they have
       return ["normal", "focus", "local", "dots"].includes(stored) ? stored : "normal";
-    } catch { return "normal"; }
+    } catch { return "dots"; }
   });
   useEffect(() => {
     try { window.localStorage.setItem("sketchizi-grid-style", gridStyle); } catch { /* Private browsing. */ }

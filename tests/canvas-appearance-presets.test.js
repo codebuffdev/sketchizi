@@ -19,7 +19,7 @@ const {
   getCanvasAppearanceRoughness,
   getCanvasAppearanceTheme,
 } = await import("../src/features/navigation/canvasAppearance.js");
-const { getCanvasBackground } = await import("../src/features/navigation/canvasTheme.js");
+const { applyCanvasThemeBackground, getCanvasBackground, newCanvasBackground } = await import("../src/features/navigation/canvasTheme.js");
 
 test("Clean follows the existing Day/Night canvas defaults", () => {
   assert.equal(getCanvasAppearanceBackground("clean", false), getCanvasBackground(false));
@@ -144,4 +144,23 @@ test("opening a canvas leaves the style of the saved shapes alone", async () => 
   assert.equal(update.appState.currentItemRoughness, 2);
   const preferences = await readFile(new URL("../src/features/navigation/useSketchiziPreferences.js", import.meta.url), "utf8");
   assert.match(preferences, /canvasAppearance, isDarkTheme, CaptureUpdateAction\.NEVER, \{ restyleShapes: false \}/);
+});
+
+test("the new dark default is for new canvases; one that has the earlier dark keeps it", () => {
+  const swap = (viewBackgroundColor, theme, isDark) => {
+    let state = { viewBackgroundColor, theme };
+    applyCanvasThemeBackground({ getAppState: () => state, updateScene: ({ appState }) => { state = { ...state, ...appState }; } }, isDark);
+    return state.viewBackgroundColor;
+  };
+  const [dark, light] = [getCanvasBackground(true), getCanvasBackground(false)];
+  assert.equal(swap("#ffffff", "dark", true), "#ffffff");
+  assert.equal(swap("#ffffff", "dark", false), light);
+  assert.equal(swap(light, "light", true), dark);
+  assert.equal(swap(dark, "dark", false), light);
+  assert.equal(swap("#abcdef", "light", true), "#abcdef");
+
+  assert.equal(newCanvasBackground({ viewBackgroundColor: "#ffffff", theme: "dark" }), dark);
+  assert.equal(newCanvasBackground({ viewBackgroundColor: light, theme: "light" }), light);
+  assert.equal(newCanvasBackground({ viewBackgroundColor: "#ABCDEF", theme: "dark" }), "#abcdef");
+  assert.equal(newCanvasBackground(undefined), light);
 });

@@ -49,6 +49,53 @@ export function workspaceCoarseGridPattern(state) {
 }
 
 /**
+ * The dot pattern is part of the drawing: its dots sit on the canvas's own steps, so they move and grow with the shapes.
+ * Zooming doubles or halves the step before the dots get crowded or sparse. Every fourth dot is a stronger one.
+ * A dot is drawn in the middle of its tile, hence the half steps.
+ */
+export function dotGridPattern(state) {
+  const zoom = Math.max(0.01, finite(state?.zoom?.value ?? state?.zoom, 1));
+  let spacing = clamp(finite(state?.gridSize, 20), 5, 100) * zoom;
+  while (spacing < 14) spacing *= 2;
+  while (spacing >= 28) spacing /= 2;
+  const strong = spacing * 4;
+  const [x, y] = [finite(state?.scrollX) * zoom, finite(state?.scrollY) * zoom];
+  return {
+    spacing, offsetX: modulo(x + spacing / 2, spacing), offsetY: modulo(y + spacing / 2, spacing),
+    strong, strongX: modulo(x + strong / 2, strong), strongY: modulo(y + strong / 2, strong),
+  };
+}
+
+/** Puts the pattern's layer where the canvas is. */
+export function placeGridPattern(node, state, style) {
+  const px = (name, value) => node.style.setProperty(name, `${value}px`);
+  if (style === "dots") {
+    const dots = dotGridPattern(state);
+    px("--sk-dot-size", dots.spacing); px("--sk-dot-x", dots.offsetX); px("--sk-dot-y", dots.offsetY);
+    px("--sk-dot-strong-size", dots.strong); px("--sk-dot-strong-x", dots.strongX); px("--sk-dot-strong-y", dots.strongY);
+    return;
+  }
+  const fine = spotlightGridPattern(state);
+  const coarse = workspaceCoarseGridPattern(state);
+  px("--sk-grid-size", fine.spacing); px("--sk-grid-offset-x", fine.offsetX); px("--sk-grid-offset-y", fine.offsetY);
+  px("--sk-grid-coarse-size", coarse.spacing); px("--sk-grid-coarse-offset-x", coarse.offsetX); px("--sk-grid-coarse-offset-y", coarse.offsetY);
+}
+
+/**
+ * Dot colours for a canvas colour as it is seen (#rrggbb). They are solid and blended by "lighten" or "darken", so a filled
+ * shape hides most of a dot that would show through it if it were see-through.
+ */
+export function dotColors(background) {
+  const hex = /^#[\da-f]{6}$/i.test(background || "") ? background : "#f8f9fa";
+  const base = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const dark = base[0] * 0.2126 + base[1] * 0.7152 + base[2] * 0.0722 < 128;
+  const mix = (ink, share) => `rgb(${base.map((value, index) => Math.round(value + (ink[index] - value) * share)).join(" ")})`;
+  return dark
+    ? { dot: mix([210, 224, 245], 0.12), strong: mix([210, 224, 245], 0.29), blend: "lighten" }
+    : { dot: mix([46, 68, 96], 0.2), strong: mix([46, 68, 96], 0.4), blend: "darken" };
+}
+
+/**
  * The fine grid is a softly edged RECTANGLE surrounding drawing content.
  * The outer coarse grid always fills the entire canvas, including empty scenes.
  * Focus favors the currently selected elements, otherwise visible scene bounds.

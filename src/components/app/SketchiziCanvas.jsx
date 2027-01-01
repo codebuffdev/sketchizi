@@ -40,8 +40,8 @@ import { attachBeforeDraw } from "../../features/canvas/beforeDraw.js";
 import { applyReconcile, connectorActivity, connectorReconcileKey, createConnectorMemory, reconcileConnectors } from "../../features/canvas/connectorBinding.js";
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
-import { workspaceFocusRect, spotlightGridPattern, workspaceCoarseGridPattern } from "../../features/canvas/gridSpotlight.js";
-import { getLiveSelectedElements } from "../../features/canvas/liveSelection.js";
+import { dotColors, placeGridPattern, workspaceFocusRect } from "../../features/canvas/gridSpotlight.js";
+import { getDisplayedCanvasBackground, getLiveSelectedElements } from "../../features/canvas/liveSelection.js";
 import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpand/useContainerAutoExpand.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "../../features/canvas/textEditCoalescing.js";
 import { isTransformGestureActive } from "../../features/canvas/transformGesture.js";
@@ -200,14 +200,13 @@ export default function SketchiziCanvas({
       node.classList.remove("has-focus");
       return;
     }
-    const fine = spotlightGridPattern(state);
-    const coarse = workspaceCoarseGridPattern(state);
-    node.style.setProperty("--sk-grid-size", `${fine.spacing}px`);
-    node.style.setProperty("--sk-grid-offset-x", `${fine.offsetX}px`);
-    node.style.setProperty("--sk-grid-offset-y", `${fine.offsetY}px`);
-    node.style.setProperty("--sk-grid-coarse-size", `${coarse.spacing}px`);
-    node.style.setProperty("--sk-grid-coarse-offset-x", `${coarse.offsetX}px`);
-    node.style.setProperty("--sk-grid-coarse-offset-y", `${coarse.offsetY}px`);
+    placeGridPattern(node, state, gridStyle);
+    if (gridStyle === "dots") {
+      const colors = dotColors(getDisplayedCanvasBackground(state));
+      node.style.setProperty("--sk-dot", colors.dot);
+      node.style.setProperty("--sk-dot-strong", colors.strong);
+      node.style.setProperty("--sk-dot-blend", colors.blend);
+    }
 
     const editor = root.querySelector(".excalidraw-textEditorContainer textarea");
     const textActive = textEditingRef.current && !!editor;
@@ -258,6 +257,7 @@ export default function SketchiziCanvas({
     let detachStrokeWidth = null;
     let detachRigidGuard = null;
     let followedApi = null;
+    let paintedSurface = "";
     const followScene = () => {
       const api = apiRef?.current;
       if (api === followedApi || !api?.onChange) return; // already following this editor instance
@@ -265,6 +265,8 @@ export default function SketchiziCanvas({
       followedApi = api;
       unsubscribeScene = api.onChange((_elements, appState) => {
         if (appState?.newElement?.type === "freedraw") return;
+        const surface = `${appState?.theme} ${appState?.viewBackgroundColor}`; // the dots take their colour from it
+        if (surface !== paintedSurface) { paintedSurface = surface; schedulePaint(); }
         const ids = appState?.selectedElementIds || {};
         if (Object.keys(ids).some((id) => ids[id])) schedulePaint();
       });
@@ -776,6 +778,12 @@ export default function SketchiziCanvas({
     };
   }, []);
   const handleViewportChange = useCallback((...args) => {
+    // The pattern moves together with the drawing; waiting for React's next render would leave it a frame or two behind.
+    const grid = gridPaintInputsRef.current;
+    if (grid.gridEnabled && spotlightNodeRef.current) {
+      const [scrollX, scrollY, zoom] = args;
+      placeGridPattern(spotlightNodeRef.current, { scrollX, scrollY, zoom, gridSize: apiRef?.current?.getAppState?.()?.gridSize }, grid.gridStyle);
+    }
     if (!canvasRevisionFrameRef.current) {
       canvasRevisionFrameRef.current = requestAnimationFrame(() => {
         canvasRevisionFrameRef.current = 0;
@@ -783,7 +791,7 @@ export default function SketchiziCanvas({
       });
     }
     onViewportChange?.(...args);
-  }, [onViewportChange]);
+  }, [apiRef, onViewportChange]);
   const registerExcalidrawAPI = useCallback((api) => {
     handleExcalidrawAPI?.(api);
     setCanvasRevision((revision) => revision + 1);

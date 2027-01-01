@@ -70,3 +70,33 @@ test("a card puts its drawing on this canvas, and drawing sends the cards away",
   await page.mouse.move(500, 300); await page.mouse.down(); await page.mouse.move(700, 420, { steps: 5 }); await page.mouse.up();
   await expect(page.getByRole("toolbar", { name: /options$/ })).toBeVisible();
 });
+
+test("a first visit has dots that stay with the drawing, on the softer dark", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagram-app-theme", "dark"));
+  await page.goto("/?editor=1");
+  const canvas = page.locator(".excalidraw canvas.interactive");
+  await expect(canvas).toBeVisible();
+  const layer = page.locator(".sketchizi-grid-spotlight.is-dots-style");
+  await expect(layer).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => {
+    const board = document.querySelector(".excalidraw canvas.static");
+    return [...board.getContext("2d").getImageData(board.width / 2, board.height / 2, 1, 1).data.slice(0, 3)].join(" ");
+  })).toBe("22 24 29");
+
+  await page.keyboard.press("r");
+  await page.mouse.move(600, 300);
+  await page.mouse.down();
+  await page.mouse.move(700, 360, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("h");
+  // The same piece of canvas, shape and dots, looks the same after it was dragged somewhere else.
+  const piece = (x, y) => page.screenshot({ clip: { x, y, width: 260, height: 160 } });
+  await page.mouse.move(560, 280);
+  await page.waitForTimeout(400);
+  const before = await piece(540, 250);
+  await page.mouse.down();
+  await page.mouse.move(597, 303, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await piece(577, 273)).equals(before)).toBe(true);
+});

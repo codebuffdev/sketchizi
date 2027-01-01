@@ -2,10 +2,15 @@
    Hide the inherited fine-grid layer for decorative patterns to avoid overlap. */
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before {
   inset: 0;
-  background-image: radial-gradient(circle, rgb(105 122 145 / 20%) 0.8px, transparent 1.2px);
-  background-size: 20px 20px;
-  background-position: var(--sk-grid-offset-x) var(--sk-grid-offset-y);
+  background-image:
+    radial-gradient(circle, var(--sk-dot-strong) 1.1px, transparent 1.6px),
+    radial-gradient(circle, var(--sk-dot) 0.9px, transparent 1.4px);
+  background-size: var(--sk-dot-strong-size) var(--sk-dot-strong-size), var(--sk-dot-size) var(--sk-dot-size);
+  background-position: var(--sk-dot-strong-x) var(--sk-dot-strong-y), var(--sk-dot-x) var(--sk-dot-y);
 }
+/* The pattern lies over the drawing, so a dot only shows where it is lighter (dark canvas) or darker (light canvas) than
+   what is under it: filled shapes stay clean. */
+.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style { mix-blend-mode: var(--sk-dot-blend, normal); }
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::after,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::after,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-coordinates-style::after {
@@ -25,9 +30,6 @@
     linear-gradient(90deg, rgb(100 125 155 / 23%) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
   background-position: center, center, center, center;
-}
-.app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before {
-  background-image: radial-gradient(circle, rgb(180 198 220 / 24%) 0.8px, transparent 1.2px);
 }
 .app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::before {
   background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(8.333333% - 1px), rgb(145 185 220 / 48%) calc(8.333333% - 1px), rgb(145 185 220 / 48%) 8.333333%);

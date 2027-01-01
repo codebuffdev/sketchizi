@@ -3,6 +3,10 @@
    around editing content. Neither grid follows ordinary pointer hover.
    Purely visual; Excalidraw snapping, scene data and export are untouched. */
 
+/* What is selected on a drawing is blue, as elsewhere in the app. While text is edited it is hidden (alignment-guides.css). */
+.excalidraw { --color-selection: #2f7de1; }
+.excalidraw.theme--dark { --color-selection: #62a8ff; }
+
 .app.theme-dark .desktop-canvas-region,
 .app.theme-light .desktop-canvas-region {
   /* Replace the former decorative dotted pattern, not the canvas fill. */

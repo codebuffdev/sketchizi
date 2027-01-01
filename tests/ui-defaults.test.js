@@ -83,7 +83,7 @@ test("hamburger removes duplicate Help and labels the file action Open file", as
 test("canvas follows Day/Night and hamburger menu has no pin control", async () => {
   const source = await readFile(new URL("../src/features/navigation/canvasTheme.js", import.meta.url), "utf8");
   assert.match(source, /const LIGHT_CANVAS_BACKGROUND = "#f8f9fa"/);
-  assert.match(source, /const DARK_CANVAS_BACKGROUND = "#ffffff"/);
+  assert.match(source, /const DARK_CANVAS_BACKGROUND = "#f5f8fe"/);
   assert.match(source, /invert\(93%\) hue-rotate\(180deg\)/);
   assert.match(source, /isDarkTheme/);
   const menuSource = await readFile(new URL("../src/features/navigation/useNativeSketchiziMenu.js", import.meta.url), "utf8");
@@ -130,6 +130,6 @@ test("new canvases default to a visible grid while saved grid preferences win", 
   assert.match(app, /stored === null \? true : stored === "true"/);
   assert.match(app, /catch \{ return true; \}/);
   assert.match(app, /includes\(stored\) \? stored : "normal"/);
-  assert.match(app, /catch \{ return "normal"; \}/);
+  assert.match(app, /if \(stored === null\) return "dots";/);
   assert.match(app, /stored === null \? true : stored === "true"/);
 });

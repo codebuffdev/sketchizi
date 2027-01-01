@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { closeOnEscape } from "../features/hud/popoverEscape.js";
 import { sanitizeTabAppState, createCanvasTabId } from "../features/workspace/tabSnapshot.js";
 import { saveCanvasTabs, saveClosedTabs, loadClosedTabs, saveCanvasTabsPagehideBackup, clearSketch } from "../persistence.js";
+import { newCanvasBackground } from "../features/navigation/canvasTheme.js";
 import { tabWithoutPages } from "../features/workspace/pagesToFrames.js";
 import { logger } from "../logging/logger";
 import { isValidCanvasStartDate, createTabDates } from "../features/canvas/canvasStartDate.js";
@@ -583,7 +584,7 @@ export function useWorkspaceTabs({
       ...(extra && typeof extra === "object" ? extra : {}),
       snapshot: {
         elements: framesScaffold?.elements || [],
-        appState: { viewBackgroundColor: apiRef.current?.getAppState?.().viewBackgroundColor || "#ffffff", ...(framesScaffold?.appState || {}) },
+        appState: { viewBackgroundColor: newCanvasBackground(apiRef.current?.getAppState?.()), ...(framesScaffold?.appState || {}) },
         files: {}, metadata: {}, extensions: {}, format: "excalidraw",
         systemDesign: { ...DEFAULT_SYSTEM_DESIGN_TAB_STATE, ...(isSystemDesignTab ? { active: true } : {}) },
         file: null, cloudSession: { active: false, diagramId: "", projectId: "", revision: null, name: "" },
