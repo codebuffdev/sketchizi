@@ -37,13 +37,11 @@ test("the pin on a pinned tab is a line glyph, not the colour emoji", () => {
   assert.doesNotMatch(pinButton, /📌/);
 });
 
-test("the chapter badge is rendered in the top-controls row, outside the tab dock", () => {
+test("the place of a file in its project is told in the tab's menu, under its size, not in the top bar", () => {
   const header = read("src/components/app/DesktopAppHeader.jsx");
-  const controls = header.indexOf('className="desktop-app-top-controls"');
-  const badge = header.indexOf('className="desktop-app-chapter-badge"');
-  const tabsEnd = header.indexOf("showAddButton");
-  assert.ok(badge > controls && controls > tabsEnd);
-  assert.equal(header.split('className="desktop-app-chapter-badge"').length - 1, 1);
+  assert.doesNotMatch(header, /chapter-badge/);
+  assert.match(header, /<SavePanel [^]*?place=\{isCloudDocument && chapterNav \? `File \$\{chapterNav\.index \+ 1\} of \$\{chapterNav\.total\}` : ""\}/);
+  assert.match(read("src/components/app/SavePanel.jsx"), /<span>In this project<\/span><b>\{place\}<\/b>/);
 });
 
 test("the new-canvas menu opens rightwards and is clamped inside the window", () => {

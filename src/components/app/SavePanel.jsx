@@ -6,7 +6,7 @@ import { useDocumentSize } from "./useDocumentSize.js";
  * Under the save state in the top bar: where the open tab is kept, and what belongs to the tab itself. `places` are the
  * other places a copy can go: { id, icon, label, note, name, state, disabled, run }.
  */
-export default function SavePanel({ close, name, status, savedAt = 0, places, onRename, pin, history, measure, onSlides, onBackup, children }) {
+export default function SavePanel({ close, name, status, savedAt = 0, places, onRename, pin, history, measure, place = "", onSlides, onBackup, children }) {
   const [draft, setDraft] = useState(null);
   const size = useDocumentSize(measure);
   const done = () => { const next = draft?.trim(); setDraft(null); if (next && next !== name) onRename(next); };
@@ -23,6 +23,7 @@ export default function SavePanel({ close, name, status, savedAt = 0, places, on
       )}
       <p className="ob-save-line">{status}{savedAt > 0 && ` Last saved at ${new Date(savedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.`}</p>
       {measure && <p className="ob-save-size"><span>Size</span><b>{size || "…"}</b></p>}
+      {place && <p className="ob-save-size"><span>In this project</span><b>{place}</b></p>}
     </div>
     <div className="ob-group">
       <PanelHead>Keep a copy in</PanelHead>

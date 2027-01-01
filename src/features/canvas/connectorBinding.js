@@ -10,6 +10,8 @@
 // identical at 50 %, 100 % and 200 %. Anchors are always projected onto the exact outer
 // border (gap 0): arrowheads and line ends touch the shape, they never float.
 import { NOTE_DATA_KEY, outlineOf } from "./note/noteModel.js";
+import { TABLE_DATA_KEY } from "./table/tableModel.js";
+import { MARKDOWN_BOX_DATA_KEY } from "./markdownBox/markdownBoxModel.js";
 import { rigidShapeKind } from "./presetShapes.js";
 import { absolutePointsToPatch, getAbsolutePoints } from "./arrowRouting.js";
 
@@ -37,8 +39,21 @@ const NAME_EDGE = 10;      // px at the foot of the name that count as the lower
 /** An icon from the library, or a small picture brought in as one. Not the pictures inside a Kubernetes card. */
 export const isIcon = (element) => {
   const data = element?.type === "image" ? element.customData : null;
-  return Boolean(data && (data.diagramIcon || data.iconId || data.iconMetadata) && !data.kubernetesManifestResource && !data.kubernetesPracticeResource);
+  if (!data || data.kubernetesManifestResource || data.kubernetesPracticeResource) return false;
+  return Boolean(data.diagramIcon || data.iconId || (data.iconMetadata && isIconSized(element)));
 };
+const ICON_MOST = 160;     // px: a picture brought in from a file is an icon up to this size, when it is also about as wide as high
+const isIconSized = ({ width, height }) => {
+  const [short, long] = [Math.abs(width), Math.abs(height)].sort((a, b) => a - b);
+  return long <= ICON_MOST && long <= short * 2;
+};
+
+/**
+ * A photo or a screenshot. What one points at is somewhere in it, so an arrow is attached to that very spot and not to
+ * the border. Pictures that are a part of something else (a diagram card, a table, a text box) carry its data.
+ */
+const PICTURE_DATA = new Set(["iconMetadata", "iconStyle"]);
+export const isPicture = (element) => element?.type === "image" && !isIcon(element) && Object.keys(element.customData || {}).every((key) => PICTURE_DATA.has(key));
 /** The name under an icon belongs to it: arrows go to the icon, not to the words. */
 export const isIconName = (element) => element?.type === "text" && element.customData?.iconLabel === true;
 
@@ -135,7 +150,8 @@ export function isConnectableShape(element) {
   // inside a container (`containerId`) is part of that container and binds through it, like Excalidraw does.
   const ok = t === "rectangle" || t === "stickynote" || t === "diamond" || t === "ellipse" || FRAME_TYPES.has(t)
     || (t === "text" && !element.containerId) || isOutlineShape(element)
-    || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY] || element.customData?.[NOTE_DATA_KEY] || isIcon(element)));
+    || (t === "image" && Boolean(element.customData?.[CODE_BLOCK_KEY] || element.customData?.[NOTE_DATA_KEY] || element.customData?.[TABLE_DATA_KEY] || element.customData?.[MARKDOWN_BOX_DATA_KEY]
+      || isIcon(element) || isPicture(element)));
   return ok && Boolean(normalizeBounds(element));
 }
 
@@ -168,6 +184,7 @@ function frameOf(element) {
     kind: corners ? "corners" : element.type === "ellipse" ? "ellipse" : element.type === "diamond" ? "diamond" : "rect",
     r: cornerRadius(element, b),
     icon: isIcon(element),
+    picture: isPicture(element),
     room: nameRoom.get(element.id) || 0,
   };
 }
@@ -271,10 +288,18 @@ function projectToPerimeter(f, local) {
   return projectRoundedRect(local.x, local.y, f.a, f.b, f.r);
 }
 
+/** An offset inside a picture, off its border: the arrow ends right there. */
+const isSpot = (f, offset) => Boolean(f.picture) && offset.x > 0 && offset.x < 1 && offset.y > 0 && offset.y < 1;
+/** Where an end at `local` stands: on the border, or in a picture exactly there. */
+const placeOn = (f, local) => {
+  const onBorder = projectToPerimeter(f, local);
+  return f.picture && onBorder.signed < 0 ? { x: local.x, y: local.y, signed: onBorder.signed } : onBorder;
+};
+
 /** Nearest point on the shape's outer border for a WORLD point. Returns { x, y, signed } (signed < 0 inside). */
 export function projectOntoBorder(element, point) {
   const f = frameOf(element);
-  const proj = projectToPerimeter(f, toLocal(f, point));
+  const proj = placeOn(f, toLocal(f, point));
   return { ...toWorld(f, proj), signed: proj.signed };
 }
 
@@ -310,7 +335,7 @@ export function resolveSmartBinding(point, elements, { zoom = 1, bypass = false,
   const stickyReach = SNAP_RADIUS_PX / z;
   const magnet = PORT_MAGNET_PX / z;
   const excluded = new Set(excludeIds);
-  let edge = null; let contain = null; let sticky = null;
+  let edge = null; let contain = null; let sticky = null; let picture = null;
   for (const el of elements || []) {
     if (!el || excluded.has(el.id) || !isConnectableShape(el)) continue;
     const f = frameOf(el);
@@ -318,6 +343,10 @@ export function resolveSmartBinding(point, elements, { zoom = 1, bypass = false,
     const absD = Math.abs(proj.signed);
     const area = f.width * f.height;
     const cand = { el, f, proj, absD, area };
+    if (f.picture && proj.signed < 0) {
+      if (!picture || area <= picture.area) picture = cand;
+      continue;
+    }
     if (absD <= reach) {
       if (!edge || absD < edge.absD - 1e-9 || (Math.abs(absD - edge.absD) <= 1e-9 && area < edge.area)) edge = cand;
     } else if (proj.signed < 0 && fillsArea(el)) {
@@ -325,10 +354,20 @@ export function resolveSmartBinding(point, elements, { zoom = 1, bypass = false,
     }
     if (el.id === stickyId && absD <= stickyReach) sticky = cand;
   }
-  const pick = edge ?? sticky ?? contain;
+  let pick = edge ?? sticky ?? contain;
+  // A picture lying on a filled box is what one points at, unless it is a part of that box.
+  if (picture && (!pick || (pick === contain && picture.area < contain.area && !sharesGroup(picture.el, contain.el)))) return spotIn(picture.el, picture.f, toLocal(picture.f, point), picture.proj);
   if (!pick) return null;
 
   return snapAt(pick.el, pick.f, pick.proj, pick.proj.signed, magnet);
+}
+
+const sharesGroup = (a, b) => (a.groupIds || []).some((id) => (b.groupIds || []).includes(id));
+
+/** Snap record for a spot inside a picture: exactly there, at no side. */
+function spotIn(el, f, local, { signed }) {
+  const at = toWorld(f, local);
+  return { shapeId: el.id, shape: el, side: null, spot: true, portSnapped: false, normalizedOffset: offsetOf(f, local), point: at, x: at.x, y: at.y, distance: signed };
 }
 
 /** Snap record for a point on the border of `el` (local coordinates), pulled onto a port when one is close. */
@@ -374,7 +413,7 @@ function borderCrossing(f, inside, outside) {
 
 /** Drops or corrects a snap according to the direction the connector arrives from (`neighbor` = the next point on it). */
 function refineByDirection(snap, raw, neighbor, z) {
-  if (!snap || !neighbor) return snap;
+  if (!snap || !neighbor || snap.spot) return snap;
   const f = frameOf(snap.shape);
   const p = toLocal(f, raw); const n = toLocal(f, neighbor);
   const at = projectToPerimeter(f, p);
@@ -423,6 +462,7 @@ function resolveByIntent(raw, neighbor, elements, { zoom = 1, excludeIds = [], s
     const p = toLocal(f, raw); const n = toLocal(f, neighbor);
     const depth = projectToPerimeter(f, p).signed;
     if (depth <= 0) {
+      if (f.picture) continue;
       const area = f.width * f.height;
       if (projectToPerimeter(f, n).signed > 0 && (!inside || area < inside.area) && !holdsSomething(el, scene)) inside = { el, f, area, depth, at: borderCrossing(f, p, n) };
     } else if (type === "arrow" && depth <= AIM_PX / z) {
@@ -445,11 +485,16 @@ function resolveByIntent(raw, neighbor, elements, { zoom = 1, excludeIds = [], s
 const isDivider = (a, b, z) => a.shape.type !== "text" && OPPOSITE[a.side] === b.side
   && Math.abs(a.distance) <= EXIT_DEPTH_PX / z && Math.abs(b.distance) <= EXIT_DEPTH_PX / z;
 
+/** In a picture: a box drawn on it that the end was put into, or stops short of, comes before the picture itself. */
+const spotOrShape = (spot, raw, neighbor, elements, options) => resolveByIntent(raw, neighbor, elements.filter((el) => !isPicture(el)), options) || spot;
+
 /** Binding for ONE end that is being dragged; `other` is the shape id the opposite end is attached to. */
 export function resolveConnectorEnd(raw, neighbor, elements, { otherShapeId = null, ...options } = {}) {
   const z = Math.max(Number(options.zoom) || 1, 0.01);
   const direct = resolveSmartBinding(raw, elements, options);
-  const snap = direct || options.bypass ? refineByDirection(direct, raw, neighbor, z) : resolveByIntent(raw, neighbor, elements, options);
+  const snap = direct?.spot ? spotOrShape(direct, raw, neighbor, elements, options)
+    : direct || options.bypass ? refineByDirection(direct, raw, neighbor, z) : resolveByIntent(raw, neighbor, elements, options);
+  if (snap?.shape && isPicture(snap.shape) && options.type === "line" && !otherShapeId) return null;
   if (snap?.pulled > MAX_NATIVE_EXIT_PX / z && !otherShapeId) return null;
   if (snap && otherShapeId && snap.shapeId === otherShapeId && Math.abs(snap.distance) > EXIT_DEPTH_PX / z) return null;
   return snap;
@@ -469,6 +514,7 @@ export function resolveConnectorEnds(points, elements, { nativeIds = {}, ...opti
   if (closed) return none;
   const resolve = (raw, neighbor, nativeId) => {
     const direct = resolveSmartBinding(raw, elements, options);
+    if (direct?.spot) return { direct: null, snap: null, spot: spotOrShape(direct, raw, neighbor, elements, options) };
     if (direct) return { direct, snap: refineByDirection(direct, raw, neighbor, z) };
     const shape = nativeId && (elements || []).find((el) => el.id === nativeId);
     if (!shape || !isConnectableShape(shape) || isFrameType(shape)) return { direct: null, snap: null };
@@ -486,17 +532,19 @@ export function resolveConnectorEnds(points, elements, { nativeIds = {}, ...opti
     return isDivider(start.direct, end.direct, z) ? { start: start.direct, end: end.direct } : none;
   }
   const intent = {
-    start: start.direct || start.snap ? null : resolveByIntent(points[0], points[1], elements, options),
-    end: end.direct || end.snap ? null : resolveByIntent(points[last], points[last - 1], elements, options),
+    start: start.direct || start.snap ? null : start.spot || resolveByIntent(points[0], points[1], elements, options),
+    end: end.direct || end.snap ? null : end.spot || resolveByIntent(points[last], points[last - 1], elements, options),
   };
   // A plain line that only starts inside a box may be part of a sketch; from one shape to another it is a connection.
   if (options.type !== "line" || ((start.snap || intent.start) && (end.snap || intent.end))) {
-    const near = (snap, other) => (snap && (other || snap.pulled <= MAX_NATIVE_EXIT_PX / z) ? snap : null);
+    const near = (snap, other) => (snap && (other || snap.spot || snap.pulled <= MAX_NATIVE_EXIT_PX / z) ? snap : null);
     const [first, second] = [start.snap || intent.start, end.snap || intent.end];
     start.snap = start.snap || near(intent.start, second);
     end.snap = end.snap || near(intent.end, first);
   }
   if (start.snap && start.snap.shapeId === end.snap?.shapeId) return none;
+  // A plain line over or beside a picture is drawn there, not attached; from a shape to a picture it is a connection.
+  if (options.type === "line") for (const [one, other] of [[start, end], [end, start]]) if (one.snap && isPicture(one.snap.shape) && !other.snap) one.snap = null;
   return { start: start.snap, end: end.snap };
 }
 
@@ -505,7 +553,7 @@ export function anchorFromBinding(shape, binding) {
   const f = frameOf(shape);
   const o = binding.normalizedOffset;
   const local = { x: -f.a + clamp(o.x, 0, 1) * 2 * f.a, y: -f.b + clamp(o.y, 0, 1) * 2 * f.b };
-  return toWorld(f, projectToPerimeter(f, local));
+  return toWorld(f, placeOn(f, local));
 }
 
 /* ---------- the way between two shapes ---------- */
@@ -539,6 +587,7 @@ function placeOf(f, side, local) {
 /** The place a person chose, then the middles of the other sides. */
 function placesFor({ shape, offset }) {
   const f = frameOf(shape);
+  if (isSpot(f, offset)) return [{ world: toWorld(f, { x: (offset.x * 2 - 1) * f.a, y: (offset.y * 2 - 1) * f.b }) }]; // a spot in a picture has no sides
   const local = projectToPerimeter(f, { x: (offset.x * 2 - 1) * f.a, y: (offset.y * 2 - 1) * f.b });
   const [ax, ay] = [Math.abs(local.x) / f.a, Math.abs(local.y) / f.b];
   const side = ax >= ay ? (local.x < 0 ? "left" : "right") : (local.y < 0 ? "top" : "bottom");
@@ -595,7 +644,7 @@ export function settleSnaps(points, snaps, shapes) {
   if (!ends[0].shape || !ends[1].shape) return snaps;
   const routed = routeConnector(ends[0], ends[1], { keepSides: true });
   const move = (snap, to, { shape, offset }) => {
-    if (samePlace(to.offset, snap.normalizedOffset)) return snap;
+    if (!to || samePlace(to.offset, snap.normalizedOffset)) return snap;
     const at = anchorFromBinding(shape, { normalizedOffset: to.offset });
     return { ...snap, side: to.side, normalizedOffset: to.offset, home: offset, point: at, x: at.x, y: at.y };
   };
@@ -1039,7 +1088,7 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
           const d = Math.hypot(local.x - x, local.y - y);
           if (d < bestD) { bestD = d; side = s; }
         }
-        const snap = { shapeId: shape.id, side, normalizedOffset };
+        const snap = { shapeId: shape.id, side: isSpot(f, normalizedOffset) ? null : side, normalizedOffset };
         const changes = getBindingChanges(current, which, snap, all);
         current = { ...current, ...changes.patch }; dirty = true;
         points[index] = { x: projected.x, y: projected.y }; pointsChanged = true;

@@ -91,11 +91,12 @@ test("unfilled containers only bind at the border; filled shapes bind from insid
   assert.equal(resolveSmartBinding({ x: 603, y: 200 }, [frame]).shapeId, "Fr");
 });
 
-test("code blocks (image + customData.codeBlock) are connectable, plain images are not", () => {
-  const code = { ...box("K", 0, 0, 300, 120), type: "image", customData: { codeBlock: {} } };
-  const photo = { ...box("P", 0, 0, 300, 120), type: "image" };
-  assert.ok(resolveSmartBinding({ x: 302, y: 60 }, [code]));
-  assert.equal(resolveSmartBinding({ x: 302, y: 60 }, [photo]), null);
+test("code blocks, tables and text boxes are connectable at their border", () => {
+  for (const key of ["codeBlock", "sketchiziTable", "markdownBox"]) {
+    const block = { ...box("K", 0, 0, 300, 120), type: "image", customData: { [key]: {} } };
+    const snap = resolveSmartBinding({ x: 302, y: 60 }, [block]);
+    assert.deepEqual([snap.shapeId, snap.side, snap.spot], ["K", "right", undefined], key);
+  }
 });
 
 test("line and arrow share one pipeline: identical binding and recompute result", () => {

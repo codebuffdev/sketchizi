@@ -17,6 +17,7 @@ import {
   getShapeCornerRadius,
   isConnectableShape,
   isIcon,
+  isPicture,
   isIconName,
   outlineCorners,
   outlineLabelIds,
@@ -217,7 +218,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     writePoints(api, element.id, next, { binding });
     setHint({
       shape: snap?.shape || null,
-      ports: snap ? getConnectionPorts(snap.shape) : [],
+      ports: snap && !snap.spot ? getConnectionPorts(snap.shape) : [],
       snapPort: snap,
     });
   }, [apiRef]);
@@ -348,7 +349,9 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
         : resolveSmartBinding(raw, shapes, options);
       drawRef.current.stickyId = snap?.shapeId ?? null;
       // Without a snap, still preview the ports of the shape the cursor is approaching (~3x reach).
-      const nearby = snap ? snap.shape : shapes.find((shape) => {
+      // A picture shows none: every spot in it will do.
+      const nearby = snap ? (snap.spot ? null : snap.shape) : shapes.find((shape) => {
+        if (isPicture(shape)) return false;
         const b = normalizeBounds(shape);
         const pad = 42 / view.zoom;
         return raw.x >= b.minX - pad && raw.x <= b.maxX + pad && raw.y >= b.minY - pad && raw.y <= b.maxY + pad;

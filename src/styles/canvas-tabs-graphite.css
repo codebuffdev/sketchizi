@@ -421,38 +421,6 @@
 }
 .canvas-tab-hover-card.is-dark .canvas-tab-hover-card-meta { color: #8b90a0; }
 
-/* ---------- not a tab rule: the chapter badge in the top-right controls.
-   It lived in canvas-tab-unified.css; moved here unchanged when that file was retired. ---------- */
-@media (min-width: 1025px) {
-  .app.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    flex: 0 0 auto;
-    height: var(--top-control-size) !important;
-    margin: 0;
-    padding: 0 11px;
-    border: 1px solid var(--ui-border, #d8dce5);
-    border-radius: var(--top-control-radius);
-    background: var(--ui-surface-solid, #fff);
-    color: var(--ui-text-muted, #5b6070);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: .01em;
-    opacity: 1;
-    cursor: default;
-    user-select: none;
-  }
-  .app.theme-dark.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge {
-    border-color: rgb(148 163 184 / 18%);
-    background: #161a22;
-    color: #aab1c0;
-  }
-}
-@media (max-width: 1024px) {
-  .app.canvas-first-header .desktop-app-top-controls .desktop-app-chapter-badge { display: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .app .canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar.canvas-tabs-bar .canvas-tab-item { transition: none !important; }
 }

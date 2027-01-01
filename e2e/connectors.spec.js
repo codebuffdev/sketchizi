@@ -126,3 +126,45 @@ test("a triangle and a box with an arrow between them are aligned by their edges
   expect(tip[1]).toBeGreaterThan(triangle.top - 8);
   expect(tip[1]).toBeLessThan(triangle.top + triangle.height + 8);
 });
+
+test("an arrow ends at the very spot of a pasted screenshot it was put on, and stays there when the picture moves", async ({ page }) => {
+  await press(page, "Control+a", "Delete");
+  await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 900, height: 60 }), pen = canvas.getContext("2d");
+    pen.fillStyle = "#223"; pen.fillRect(0, 0, 900, 60); pen.fillStyle = "#fff"; pen.fillRect(660, 15, 30, 30);
+    const data = new DataTransfer();
+    data.items.add(new File([await new Promise((done) => canvas.toBlob(done, "image/png"))], "strip.png", { type: "image/png" }));
+    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await arrow(page); // finds the app
+  const picture = () => page.evaluate(() => {
+    const { state, scene } = window.__skApp, e = scene.getNonDeletedElements().find((one) => one.type === "image");
+    return e && { x: e.x + state.scrollX + state.offsetLeft, y: e.y + state.scrollY + state.offsetTop, width: e.width, height: e.height };
+  });
+  await expect.poll(async () => Boolean(await picture())).toBe(true);
+  await page.waitForTimeout(300);
+  const at = await picture(), spot = { x: at.x + at.width * 0.75, y: at.y + at.height / 2 };
+  // Where the tip stands in the picture, in shares of it, and on the screen.
+  const tip = () => page.evaluate(() => {
+    const { state, scene } = window.__skApp, all = scene.getNonDeletedElements(), a = all.find((one) => one.type === "arrow"), e = all.find((one) => one.type === "image");
+    const x = a.x + a.points.at(-1)[0], y = a.y + a.points.at(-1)[1];
+    return { share: [(x - e.x) / e.width, (y - e.y) / e.height].map((v) => Math.round(v * 50) / 50), x: x + state.scrollX + state.offsetLeft, y: y + state.scrollY + state.offsetTop, bound: a.endBinding?.elementId === e.id };
+  });
+  await press(page, "Escape", "a"); await drag(page, spot.x - 260, spot.y - 220, spot.x, spot.y);
+  await expect.poll(async () => (await tip()).bound).toBe(true);
+
+  expect(Math.hypot((await tip()).x - spot.x, (await tip()).y - spot.y)).toBeLessThan(3);
+  const share = (await tip()).share;
+  await press(page, "Escape", "Shift+Alt+V"); await page.mouse.click(1300, 820);
+  await page.mouse.move(at.x + 60, at.y + 30); await page.mouse.down(); await page.mouse.move(at.x + 120, at.y + 150, { steps: 6 });
+  expect((await tip()).share, "also while it is dragged").toEqual(share);
+  await page.mouse.up();
+  await page.waitForTimeout(1200);
+  expect((await tip()).share).toEqual(share);
+  expect((await picture()).y).toBeGreaterThan(at.y + 80);
+  await page.reload();
+  await expect(page.locator(".sketchizi-tool-sidebar")).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(800);
+  await arrow(page);
+  expect(await tip()).toMatchObject({ share, bound: true });
+});

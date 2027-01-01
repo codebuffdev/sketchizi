@@ -1246,7 +1246,7 @@ export default function DesktopAppHeader({
           activeRenameField={activeTabRenameField}
           activeMenu={{ state: saveNote[0], tone: saveTone, icon: saveIcon, panel: ({ close, foldBar }) => (
             <SavePanel key={activeCanvasId} close={close} name={activeCanvasTabName} status={saveSentence} savedAt={isCloudDocument ? cloudSavedAt : saveIcon === "browser" && saveTone !== "none" ? tabsSavedAt() : 0} places={savePlaces} onRename={activeIsTodoTab ? null : (next) => onRenameDocument?.(next)} pin={savePin}
-              onSlides={canShowSlides && !activeIsTodoTab ? showSlides : null} onBackup={onDownloadRecoveryBackup} measure={activeIsTodoTab ? null : measureDocument}
+              onSlides={canShowSlides && !activeIsTodoTab ? showSlides : null} onBackup={onDownloadRecoveryBackup} measure={activeIsTodoTab ? null : measureDocument} place={isCloudDocument && chapterNav ? `File ${chapterNav.index + 1} of ${chapterNav.total}` : ""}
               history={historyProps && <VersionHistoryRow {...historyProps} onOpen={() => { close(); openHistoryRef.current?.(); }} />}>
               {foldBar && <PanelRow icon="tabs" label={foldBar.folded ? "Show all tabs in the bar" : "Show only the open tab"} onClick={foldBar.toggle} />}
             </SavePanel>
@@ -1259,13 +1259,6 @@ export default function DesktopAppHeader({
       <div className="desktop-app-top-controls">
         {/* A shared session puts its people, chat and invite buttons here (see CollaborationUI). */}
         <div className="session-slot" ref={sessionSlotRef} />
-        {/* Chapter position lives with the view controls, not inside the tab track. */}
-        {chapterNav && (
-          <span className="desktop-app-chapter-badge" title={`File ${chapterNav.index + 1} of ${chapterNav.total} in this project`}>
-            <span aria-hidden="true">{chapterNav.index + 1}/{chapterNav.total}</span>
-            <span className="desktop-app-chapter-badge-sr">File {chapterNav.index + 1} of {chapterNav.total}</span>
-          </span>
-        )}
         <DeveloperModeTrigger onClick={() => { setOpenMenu(null); onBeforeOpenPanel?.(); onOpenByodbModal?.(); }} />
         {oneBar && <>
           {offline && saveTone !== "bad" && <span className="ob-offline" role="status"><i className="ob-dot" aria-hidden="true" />Offline, still saved</span>}

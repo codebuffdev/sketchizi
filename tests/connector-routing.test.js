@@ -114,11 +114,53 @@ test("drawn between nearly level boxes it is level at once; round and diamond si
 const icon = (id, x, y, extra = {}) => ({ ...rect(id, x, y, 64, 64), type: "image", groupIds: [`g-${id}`], customData: { diagramIcon: true, iconId: "aws-s3" }, ...extra });
 const named = (id, x, y, height = 20) => [icon(id, x, y), { ...text(`${id}-name`, x - 18, y + 72, 100, height), groupIds: [`g-${id}`], customData: { iconLabel: true } }];
 
-test("icons can be connected; photos and the pictures inside a Kubernetes card cannot", () => {
+test("icons can be connected; the pictures inside a Kubernetes card cannot", () => {
   assert.ok(isConnectableShape(icon("i1", 0, 0)));
   assert.ok(isConnectableShape(icon("i2", 0, 0, { customData: { iconMetadata: { source: "custom" } } })));
-  assert.equal(isConnectableShape(icon("i3", 0, 0, { customData: undefined })), false);
   assert.equal(isConnectableShape(icon("i4", 0, 0, { customData: { diagramIcon: true, kubernetesManifestResource: {} } })), false);
+});
+
+const photo = (id, x, y, width, height, extra = {}) => ({ ...rect(id, x, y, width, height), type: "image", customData: undefined, ...extra });
+const imported = { customData: { iconMetadata: { source: "custom" }, iconStyle: {} } }; // what a small PNG file is marked with
+
+test("a screenshot is not an icon, however small its file: an arrow ends at the spot it was put on", () => {
+  for (const extra of [{}, imported]) {
+    const strip = photo("s", 0, 300, 1000, 60, extra);
+    for (const at of [P(740, 330), P(740, 302), P(8, 355)]) {
+      const { start, end } = resolveConnectorEnds([P(300, 20), P(600, 100), at], [strip], { scene: [strip] });
+      assert.equal(start, null);
+      assert.deepEqual([end.shapeId, end.side, Math.round(end.x), Math.round(end.y)], ["s", null, at.x, at.y]);
+      const one = resolveConnectorEnd(at, P(600, 100), [strip], { scene: [strip], type: "arrow" });
+      assert.deepEqual([one.shapeId, one.x, one.y], ["s", at.x, at.y]);
+    }
+    const short = resolveConnectorEnds([P(700, 100), P(740, 294)], [strip], { scene: [strip] }).end;
+    assert.deepEqual([Math.round(short.x), Math.round(short.y)], [740, 300], "just short of it: on the border, where it points");
+  }
+});
+
+test("the spot in a picture is kept when the picture moves, grows or the other end moves", () => {
+  const a = rect("a", 0, 0, 100, 60), strip = photo("s", 300, 300, 1000, 60);
+  const ed = createEditor([a, strip, { ...connector("c", "arrow", a, strip, BOTTOM, { side: null, normalizedOffset: { x: 0.75, y: 0.5 } }) }]);
+  ed.move?.("s", 50, 40);
+  const end = () => ends(ed)[1];
+  assert.deepEqual(end(), [1100, 370]);
+  ed.move?.("a", 2000, 500);
+  assert.deepEqual(end(), [1100, 370], "no change of side: it has none");
+});
+
+test("on a picture: shapes drawn on it come first, arrows within it stay free, and plain lines are not attached", () => {
+  const strip = photo("s", 0, 0, 800, 400), mark = rect("m", 500, 100, 120, 80), all = [strip, mark];
+  assert.match(snaps([P(900, 600), P(560, 140)], all)[1], /^m (bottom|right)$/);
+  assert.deepEqual(snaps([P(900, 600), P(560, 140)], all), snaps([P(900, 600), P(560, 140)], [mark]), "as if the picture were not there");
+  assert.deepEqual(snaps([P(50, 300), P(300, 350)], [strip]), [null, null]);
+  assert.deepEqual(snaps([P(-200, 300), P(300, 350)], [strip], { type: "line" }), [null, null]);
+  assert.deepEqual(snaps([P(-200, -3), P(780, -3)], [strip], { type: "line" }), [null, null]);
+  const far = rect("r", -400, 250, 100, 60);
+  assert.equal(snaps([P(-300, 280), P(300, 350)], [strip, far], { type: "line" })[1], "s null");
+  const card = rect("card", -50, -50, 900, 500, { backgroundColor: "#fff" });
+  assert.equal(snaps([P(1000, 100), P(400, 200)], [card, strip])[1], "s null", "a picture on a filled box");
+  const part = { groupIds: ["g"] };
+  assert.equal(snaps([P(1000, 100), P(400, 200)], [{ ...card, ...part }, { ...strip, ...part }])[1]?.split(" ")[0], "card", "but not when it is a part of that box");
 });
 
 test("an arrow meets an icon at the middle of a side, just short of the picture, also when dropped on it", () => {

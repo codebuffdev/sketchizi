@@ -136,10 +136,10 @@ import { readFile } from "node:fs/promises";
 import { readAppSource } from "./helpers/app-source.js";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-test("editor header shows the chapter badge (no prev/next rail) and app wires navigation", async () => {
+test("the tab's menu tells the place in the project (no prev/next rail) and app wires navigation", async () => {
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
   const app = await readAppSource();
-  assert.match(header, /File \{chapterNav\.index \+ 1\} of \{chapterNav\.total\}/);
+  assert.match(header, /`File \$\{chapterNav\.index \+ 1\} of \$\{chapterNav\.total\}`/);
   assert.doesNotMatch(header, /desktop-app-chapter-rail/, "prev/next chevron rail is intentionally removed from the right rail");
   assert.match(app, /useChapterNavigation/);
   assert.match(app, /onNavigateChapter=\{navigateToChapter\}/);

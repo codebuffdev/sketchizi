@@ -234,3 +234,11 @@ test("closing still asks when the cloud could not take the last change", async (
   await expect(page.getByRole("alertdialog")).toContainText("Some changes aren’t synced yet.");
   await expect(page.locator(".canvas-tab-item")).toHaveCount(1);
 });
+
+test("the place of a file in its project is told in the tab's menu, and the top bar is free of it", async ({ page }) => {
+  const other = (name) => ({ name, rev: 1, doc: drawing(shape("a", "rectangle", 100, { index: "a0" })) });
+  await start(page, { ...plan(), d2: other("Second"), d3: other("Third") });
+  await expect(page.locator(".desktop-app-top-controls")).not.toContainText("/3");
+  await page.locator(".canvas-tab-item.is-active .ob-save").click();
+  await expect(page.locator(".ob-save-size").filter({ hasText: "In this project" })).toContainText(/File [1-3] of 3/);
+});
