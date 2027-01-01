@@ -133,6 +133,7 @@ function drawElement(ctx, element, tf, isDark, selected) {
 
 export default function CanvasMapRadar({
   apiRef,
+  api,
   isDarkTheme = true,
   onClose,
   onFit,
@@ -313,10 +314,10 @@ export default function CanvasMapRadar({
     };
   }, [schedule]);
 
-  // Stay live with the canvas: scene edits, pan and zoom all arrive via onChange.
+  // Stay live with the canvas: scene edits, pan and zoom all arrive via onChange. Every tab has an editor of its own (`api`).
   useEffect(() => {
-    const api = apiRef.current;
     const L = live.current;
+    L.drag = null;
     L.elements = api?.getSceneElements?.() || [];
     L.appState = api?.getAppState?.() || null;
     schedule();
@@ -332,7 +333,7 @@ export default function CanvasMapRadar({
       if (L.trailingRebuild) clearTimeout(L.trailingRebuild);
       L.trailingRebuild = 0;
     };
-  }, [apiRef, schedule]);
+  }, [api, schedule]);
 
   useEffect(() => { schedule(); }, [isDarkTheme, schedule]);
 

@@ -302,3 +302,32 @@ test("a box with text shows only its own size, and no mark stays behind a pulled
   await page.mouse.up();
   expect((await scene(page, "arrow"))[0].points).toBe(2);
 });
+
+test("the open map follows to another tab and back, and moves the view of that tab", async ({ page }) => {
+  const map = page.locator(".sk-map-canvas");
+  const picture = () => map.evaluate((canvas) => canvas.toDataURL());
+  const fresh = async () => { await page.evaluate(() => { window.__skApp = null; }); await app(page); };
+  await draw(page, "r", 300, 200, 450, 280);
+  await draw(page, "r", 900, 500, 1050, 580);
+  await page.keyboard.press("m");
+  await expect(map).toBeVisible();
+  await page.waitForTimeout(400);
+  const first = await picture();
+  await page.locator('[aria-label*="ew tab"]').first().click();
+  await page.getByText("Infinity", { exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "What are you drawing?" })).toBeVisible();
+  await expect(page.locator(".sk-map-empty")).toBeVisible();
+  await page.waitForTimeout(400);
+  await fresh();
+  await page.keyboard.press("o"); // without Escape, which closes the map
+  await page.mouse.move(600, 300); await page.mouse.down(); await page.mouse.move(700, 400, { steps: 5 }); await page.mouse.up();
+  await expect(page.locator(".sk-map-empty")).toHaveCount(0);
+  await page.waitForTimeout(400);
+  expect(await picture()).not.toBe(first);
+  const before = await state(page), box = await map.boundingBox();
+  await page.mouse.click(box.x + 15, box.y + 15);
+  await expect.poll(async () => (await state(page)).scrollX).not.toBe(before.scrollX);
+  await page.getByRole("tab", { name: /Canvas 1/ }).first().click();
+  await page.mouse.move(600, 650);
+  await expect.poll(picture).toBe(first);
+});

@@ -27,6 +27,7 @@ function isTypingTarget(target) {
  */
 export default function MapDock({
   apiRef,
+  api,
   pinned,
   onTogglePinned,
   onClose,
@@ -146,6 +147,7 @@ export default function MapDock({
         >
           <CanvasMapRadar
             apiRef={apiRef}
+            api={api}
             isDarkTheme={isDarkTheme}
             onClose={close}
             onFit={fit}

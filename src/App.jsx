@@ -2287,7 +2287,7 @@ function App() {
     if (!libraryOpen) requestAnimationFrame(() => searchRef.current?.focus());
   };
   // Tabs with a canvas of the drawing editor have its map and view controls.
-  const mapProps = isThinkingTabActive || activeMarkdownTab || isNetworkTabActive || isTodoTabActive ? null : { apiRef, pinned: minimapOpen, onTogglePinned: toggleMapPinned, onClose: closeMap, isDarkTheme };
+  const mapProps = isThinkingTabActive || activeMarkdownTab || isNetworkTabActive || isTodoTabActive ? null : { apiRef, api: apiRef.current, pinned: minimapOpen, onTogglePinned: toggleMapPinned, onClose: closeMap, isDarkTheme };
   const sideListShown = tabStyle.style === "side" && tabStyle.sideOpen && canvasTabs.length > 0 && !isZenMode && !isWelcomeOrDashboardOpen && !startupChooserOpen;
 
   const appearance = { themeMode, setThemeMode, isDarkTheme, canvasAppearance, onCanvasAppearanceChange: handleCanvasAppearanceChange, api: apiRef.current, canEdit: collaborationCanEdit, isPage: isTodoTabActive || isThinkingTabActive || isMarkdownTabActive || isNetworkTabActive };
