@@ -33,6 +33,7 @@ import { createCopyPlacer } from "../../features/canvas/duplicateBeside.js";
 import { followCaret } from "../../features/canvas/caretPan.js";
 import { attachEdgePan } from "../../features/canvas/edgePan.js";
 import { createTextPaste } from "../../features/canvas/pasteText.js";
+import { attachCanvasClipboard } from "../../features/canvas/canvasClipboard.js";
 import CanvasContextMenu from "./CanvasContextMenu.jsx";
 import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
 import { attachNudgeHistory } from "../../features/canvas/nudgeHistory.js";
@@ -96,6 +97,7 @@ export default function SketchiziCanvas({
   const handleDuplicate = useCallback((next, previous) => withoutNoteDates(copyPlacerRef.current(next, previous, apiRef.current?.getAppState?.())), [apiRef]);
   useEffect(() => (canvasRootRef.current ? followCaret(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef]);
   useEffect(() => (canvasRootRef.current && canEdit && !viewModeEnabled ? attachEdgePan(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef, canEdit, viewModeEnabled]);
+  useEffect(() => (canvasRootRef.current ? attachCanvasClipboard({ root: canvasRootRef.current, getApi: () => apiRef.current, canEdit: canEdit && !viewModeEnabled }) : undefined), [apiRef, canEdit, viewModeEnabled]);
   const textPasteRef = useRef(null);
   useEffect(() => {
     const paste = createTextPaste(() => apiRef.current);

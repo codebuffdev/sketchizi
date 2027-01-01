@@ -20,10 +20,10 @@ test("Capability 1: Canvas Mini-Map Navigator is integrated with header toggle a
   assert.match(appSource, /const \[minimapOpen, setMinimapOpen\] = useState\(false\);/);
   assert.match(appSource, /onToggleMinimap=\{\(\) => setMinimapOpen\(\(o\) => !o\)\}/);
 
-  assert.ok(mapDockCss.includes(".app.theme-dark {"), "Map defines Dark Mode variables");
-  assert.ok(mapDockCss.includes(".app.theme-light {"), "Map defines Day Mode variables");
-  assert.ok(mapDockCss.includes("rgba(24, 27, 32, 0.88)"), "Dark popover surface");
-  assert.ok(mapDockCss.includes("rgba(255, 255, 255, 0.92)"), "Day popover surface");
+  const barCss = readFileSync(new URL("../src/styles/one-bar.css", import.meta.url), "utf8");
+  assert.ok(mapDockCss.includes("--map-bg: var(--ob-panel);"), "The map has the surface of the other panels");
+  assert.match(barCss, /\.app \{[^}]*--ob-panel: #fff;/, "Day surface");
+  assert.match(barCss, /\.app\.theme-dark \{[^}]*--ob-panel: #1d2128;/, "Dark surface");
 });
 
 test("Capability 2: Export Studio is available in the Share menu while native image export and find stay disabled", () => {

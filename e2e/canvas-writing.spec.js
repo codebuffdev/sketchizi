@@ -246,3 +246,59 @@ test("numbers from a spreadsheet and Mermaid still become a chart and a diagram"
   await paste(page, "Month\tUsers\nJan\t10\nFeb\t24\nMar\t31");
   await expect(page.locator(".Modal, .Dialog").first()).toBeVisible();
 });
+
+test("pasting works in a fresh tab, over its cards, after a menu and with the pointer on a bar", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const count = () => page.evaluate(() => window.__skApp.scene.getNonDeletedElements().length);
+  const fresh = async () => { await page.evaluate(() => { window.__skApp = null; }); await app(page); };
+  await page.evaluate(() => navigator.clipboard.writeText("first words"));
+  await page.keyboard.press("Control+v");
+  await expect.poll(count).toBe(1);
+  await draw(page, "r", 300, 250, 450, 330);
+  await page.mouse.click(301, 290);
+  await page.getByRole("button", { name: "Share", exact: true }).first().click();
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await state(page)).selected).toBe(1);
+  await page.keyboard.press("Control+c");
+  await page.mouse.move(700, 18);
+  await page.keyboard.press("Control+v");
+  await expect.poll(count).toBe(3);
+  await page.locator('[aria-label*="ew tab"]').first().click();
+  await page.getByText("Infinity", { exact: true }).first().click();
+  await expect(page.getByRole("heading", { name: "What are you drawing?" })).toBeVisible();
+  await fresh();
+  await expect.poll(count).toBe(0);
+  const card = await page.getByRole("button", { name: /^Process flow/ }).boundingBox();
+  await page.mouse.move(card.x + 50, card.y + 50);
+  await page.keyboard.press("Control+v");
+  await expect.poll(() => scene(page, "rectangle").then((all) => all.map(({ width }) => Math.round(width)))).toEqual([150]);
+  await expect(page.getByRole("heading", { name: "What are you drawing?" })).toHaveCount(0);
+});
+
+test("words pasted in the search field stay out of the drawing", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(() => navigator.clipboard.writeText("orders"));
+  await page.keyboard.press("Control+k");
+  const field = page.locator(".sketchizi-command-palette-overlay input");
+  await field.fill("");
+  await page.keyboard.press("Control+v");
+  await expect(field).toHaveValue("orders");
+  await page.waitForTimeout(500);
+  expect(await scene(page, "text")).toHaveLength(0);
+});
+
+test("a box with text shows only its own size, and no mark stays behind a pulled arrow end", async ({ page }) => {
+  await draw(page, "r", 300, 250, 450, 330);
+  await page.mouse.dblclick(375, 290);
+  await page.keyboard.type("Web"); await away(page);
+  await page.mouse.click(301, 290);
+  const labels = page.locator(".sk-shape-measurement, .sketchizi-text-size-indicator");
+  await expect(labels).toHaveText(["3.97 cm", "2.12 cm"]);
+  await away(page);
+  await draw(page, "a", 600, 300, 800, 300);
+  await page.mouse.click(700, 300);
+  await page.mouse.move(800, 300); await page.mouse.down(); await page.mouse.move(850, 480, { steps: 8 });
+  expect(await page.evaluate(() => { const { segmentMidPointHoveredCoords, hoverPointIndex } = window.__skApp.state.selectedLinearElement; return [segmentMidPointHoveredCoords, hoverPointIndex]; })).toEqual([null, -1]);
+  await page.mouse.up();
+  expect((await scene(page, "arrow"))[0].points).toBe(2);
+});

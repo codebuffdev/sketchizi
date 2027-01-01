@@ -11,6 +11,7 @@ import {
   parseColor,
   pointInRect,
   radarFill,
+  radarLens,
   radarStroke,
   radarToWorld,
   scrollForCenter,
@@ -161,14 +162,12 @@ test("dock: Map sits left of Zen in the bottom-right corner with an 8px gap", ()
   assert.match(zenHud, /!isZenMode && mapProps && <MapDock/);
 });
 
-test("popover: 224x156, anchored 12px above the pill, glass surface in both themes", () => {
+test("popover: 224x156, anchored 12px above the pill, in the colours of the other panels", () => {
   assert.match(css, /\.sk-map-popover \{[^}]*bottom: calc\(100% \+ 12px\);[^}]*width: 224px;[^}]*height: 156px;/s);
   assert.match(css, /\.sk-map-popover \{[^}]*right: 0;/s);
-  assert.match(css, /border-radius: 14px;/);
-  assert.match(css, /backdrop-filter: blur\(14px\)/);
+  assert.match(css, /border-radius: 12px;/);
   assert.match(css, /border: 1px solid var\(--map-border\)/);
-  assert.match(css, /rgba\(24, 27, 32, 0\.88\)/);
-  assert.match(css, /rgba\(255, 255, 255, 0\.92\)/);
+  assert.match(css, /--map-bg: var\(--ob-panel\);\s*--map-border: var\(--ob-line\);/);
 });
 
 test("hover wrapper is position:relative with a 14px ::after bridge and a 200ms grace timer", () => {
@@ -201,11 +200,12 @@ test("Zen Mode hides Map and unpins it", () => {
   assert.match(app, /if \(isZenMode && minimapOpen\) setMinimapOpen\(false\);/);
 });
 
-test("radar: DPR-scaled canvas, violet 1.5px lens, pointer-captured drag, header readouts", () => {
+test("radar: DPR-scaled canvas, quiet 1.5px lens in both themes, pointer-captured drag, header readouts", () => {
   assert.match(radar, /window\.devicePixelRatio/);
   assert.match(radar, /ctx\.setTransform\(dpr, 0, 0, dpr, 0, 0\)/);
   assert.match(radar, /ctx\.lineWidth = 1\.5/);
-  assert.match(radar, /rgba\(139, 92, 246, 0\.14\)/);
+  assert.match(radar, /radarLens\(live\.current\.dark\)/);
+  assert.notDeepEqual(radarLens(true), radarLens(false));
   assert.match(radar, /setPointerCapture/);
   assert.match(radar, /captureUpdate: CaptureUpdateAction\.NEVER/);
   assert.match(radar, /sk-map-zoom/);

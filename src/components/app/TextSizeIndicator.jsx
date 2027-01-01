@@ -110,22 +110,8 @@ export default function TextSizeIndicator({
 
       if (el.type === "text") {
         pushUnique(el);
-      } else if (Array.isArray(el.boundElements) && el.boundElements.length > 0) {
-        let hasBoundText = false;
-        for (const bound of el.boundElements) {
-          if (bound?.type === "text" && bound.id) {
-            const boundEl = byId.get(bound.id);
-            if (boundEl && !boundEl.isDeleted && !boundEl.deleted) {
-              pushUnique(boundEl);
-              hasBoundText = true;
-            }
-          }
-        }
-        if (!hasBoundText) {
-          pushUnique(el);
-        }
-      } else {
-        pushUnique(el);
+      } else if (!(el.boundElements || []).some((bound) => bound?.type === "text" && bound.id === editingId)) {
+        pushUnique(el); // for what has text in it, its own size: the text's is in the options bar
       }
     }
 

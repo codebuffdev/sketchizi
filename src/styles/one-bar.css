@@ -194,6 +194,7 @@
 .app .sk-map-wrap.is-corner { position: fixed; z-index: 60; right: calc(12px + var(--safe-right, 0px)); bottom: calc(12px + var(--safe-bottom, 0px)); }
 .app .sk-map-wrap.is-corner::after { content: none; }
 .app .sk-map-wrap.is-corner .sk-map-popover { position: static; }
+.app .sk-map-wrap.is-corner .sk-map-fit { display: none; } /* the view bar has the percentage and Fit */
 
 @media (display-mode: window-controls-overlay), (min-width: 768px) {
   /* The tools stand in the middle of the left edge, between the two bars. */

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import {
-  RADAR_VIOLET,
+  RADAR_SELECTED,
   clampCenterToWorld,
   computeRadarTransform,
   getContentBounds,
@@ -10,6 +10,7 @@ import {
   isDrawable,
   pointInRect,
   radarFill,
+  radarLens,
   radarStroke,
   radarToWorld,
   scrollForCenter,
@@ -39,7 +40,7 @@ function drawElement(ctx, element, tf, isDark, selected) {
   const w = Math.max(1.4, box.w * tf.scale);
   const h = Math.max(1.4, box.h * tf.scale);
   const opacity = Math.min(1, Math.max(0.35, (Number(element.opacity) || 100) / 100));
-  const stroke = selected ? RADAR_VIOLET : radarStroke(element.strokeColor, isDark);
+  const stroke = selected ? RADAR_SELECTED : radarStroke(element.strokeColor, isDark);
   const fill = radarFill(element.backgroundColor, isDark);
 
   ctx.save();
@@ -265,8 +266,9 @@ export default function CanvasMapRadar({
     const lensW = Math.max(6, viewport.w * tf.scale);
     const lensH = Math.max(5, viewport.h * tf.scale);
     ctx.save();
-    ctx.fillStyle = "rgba(139, 92, 246, 0.14)";
-    ctx.strokeStyle = RADAR_VIOLET;
+    const lensLook = radarLens(live.current.dark);
+    ctx.fillStyle = lensLook.fill;
+    ctx.strokeStyle = lensLook.stroke;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     roundRectPath(ctx, topLeft.x, topLeft.y, lensW, lensH, 3);
@@ -445,12 +447,7 @@ export default function CanvasMapRadar({
   return (
     <>
       <div className="sk-map-head">
-        <svg className="sk-map-title-icon" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
-          <path d="M2 12h20" />
-        </svg>
-        <span className="sk-map-title">Canvas Overview</span>
+        <span className="sk-map-title">Map</span>
         <button
           type="button"
           className="sk-map-fit"
@@ -466,8 +463,8 @@ export default function CanvasMapRadar({
           type="button"
           className="sk-map-esc"
           onClick={onClose}
-          title="Close overview (Esc)"
-          aria-label="Close overview"
+          title="Close map (Esc)"
+          aria-label="Close map"
         >
           <span aria-hidden="true">×</span>
         </button>

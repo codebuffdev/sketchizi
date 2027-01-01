@@ -177,6 +177,13 @@ function TargetOutline({ shape, view }) {
   );
 }
 
+/** The editor marks the handle the pointer last passed. It hears nothing of a drag made here and would leave the mark where it was. */
+function forgetHover(api) {
+  const linear = api?.getAppState?.().selectedLinearElement;
+  if (!linear || (!linear.segmentMidPointHoveredCoords && !(linear.hoverPointIndex >= 0))) return;
+  api.updateScene({ appState: { selectedLinearElement: { ...linear, segmentMidPointHoveredCoords: null, hoverPointIndex: -1 } }, captureUpdate: CaptureUpdateAction.NEVER });
+}
+
 export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRef, canEdit = true, viewModeEnabled = false }) {
   const [, setTick] = useState(0);
   const [hint, setHint] = useState(null); // { shape, ports: [], snapPort }
@@ -201,6 +208,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       return void onWindowMove(event);
     }
     drag.moved = true;
+    forgetHover(api);
     const points = getAbsolutePoints(element);
     const raw = toScene(view, event.clientX, event.clientY);
     const isEnd = drag.index === 0 || drag.index === points.length - 1;
@@ -257,6 +265,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     event.preventDefault();
     event.stopPropagation();
     dragRef.current = { elementId, index, pointerId: event.pointerId, moved: false, inserted: false, pull, stickyId: null };
+    forgetHover(apiRef?.current);
     connectorActivity.dragId = elementId; // reconcile leaves a connector alone while its handle is dragged
     window.addEventListener("pointermove", onWindowMove, true);
     window.addEventListener("pointerup", endDrag, true);
@@ -264,7 +273,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     // Releasing outside the window or losing focus must still end the drag.
     endDragOnBlurRef.current = () => endDrag(null);
     window.addEventListener("blur", endDragOnBlurRef.current);
-  }, [endDrag, onWindowMove]);
+  }, [apiRef, endDrag, onWindowMove]);
 
   const deleteBend = useCallback((elementId, index) => {
     const api = apiRef?.current;

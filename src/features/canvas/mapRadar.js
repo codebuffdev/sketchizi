@@ -10,7 +10,9 @@ import { barRoom } from "./barRoom.js";
 // (canvasWidth / zoom) x (canvasHeight / zoom).
 
 export const MAP_WORLD_PAD = 0.15;
-export const RADAR_VIOLET = "#8B5CF6";
+/** What is selected, as on the canvas itself, and the frame around what is in view. */
+export const RADAR_SELECTED = "#5b8def";
+export const radarLens = (isDark) => (isDark ? { fill: "rgba(255, 255, 255, 0.07)", stroke: "#b4bcc8" } : { fill: "rgba(23, 27, 34, 0.05)", stroke: "#545e6d" });
 
 const FINITE = Number.isFinite;
 
