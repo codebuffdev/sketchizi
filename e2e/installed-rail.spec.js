@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test.use({ serviceWorkers: "block", viewport: { width: 1600, height: 850 } });
 
+// A stylesheet still on its way when a test ends would fail the test after it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 // The installed app's title bar, imitated: its stylesheet rules are made to apply, with 260px for the window's own buttons.
 async function installed(page) {
   await page.route(/\.css(\?|$)/, async (route) => {

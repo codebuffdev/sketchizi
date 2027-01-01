@@ -134,8 +134,8 @@ const drop = (page, target) => page.evaluate(([selector, words]) => {
 
 test("a .md file opens in a Notebook tab: with Ctrl+O, and dropped on another page", async ({ page }) => {
   await page.addInitScript(() => { delete window.showOpenFilePicker; });
-  await start(page);
-  await page.waitForTimeout(800); // the canvas behind the tools
+  page.on("filechooser", () => {}); // listened for from the start: the browser takes a moment to begin reporting it
+  await start(page); // at once: the canvas behind the tools may still be on its way
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Control+o");
   await (await chooser).setFiles(md);
@@ -167,4 +167,43 @@ test("a .md file opens from the welcome page, picked or dropped", async ({ page 
   await page.keyboard.press("Escape");
   await drop(page, ".startup-canvas-chooser");
   await isOpen(page);
+});
+
+// Pressed inside the page as soon as the tools appear: from outside, a press comes too late to be early. The file is chosen at once.
+const pressEarly = (page) => page.addInitScript((drawing) => {
+  delete window.showOpenFilePicker;
+  HTMLInputElement.prototype.click = function () {
+    const data = new DataTransfer(); data.items.add(new File([drawing], "Early.excalidraw", { type: "application/json" }));
+    this.files = data.files; this.dispatchEvent(new Event("change"));
+  };
+  const watch = new MutationObserver(() => {
+    if (!document.querySelector(".sketchizi-tool-sidebar")) return;
+    watch.disconnect();
+    setTimeout(() => {
+      window.canvasWasThere = Boolean(document.querySelector(".excalidraw canvas.interactive"));
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true, bubbles: true, cancelable: true }));
+    });
+  });
+  watch.observe(document, { childList: true, subtree: true });
+}, JSON.stringify({ type: "excalidraw", version: 2, elements: [{ id: "box", type: "rectangle", x: 0, y: 0, width: 90, height: 60 }], appState: {}, files: {} }));
+
+test("Ctrl+O pressed before the canvas is there still opens the file", async ({ page }) => {
+  await pressEarly(page);
+  await start(page);
+  await expect(page.getByText("Opened Early.excalidraw")).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => window.canvasWasThere)).toBe(false);
+  await shot(page, "early");
+});
+
+test("Ctrl+O pressed that early still asks before it replaces a drawing", async ({ page }) => {
+  await start(page);
+  await page.locator(".excalidraw canvas.interactive").waitFor();
+  await page.keyboard.press("r");
+  await page.mouse.move(500, 300); await page.mouse.down(); await page.mouse.move(700, 420, { steps: 5 }); await page.mouse.up();
+  await page.waitForTimeout(1500); // kept in the browser
+  await pressEarly(page);
+  await page.reload();
+  await expect(page.getByText("Replace the current canvas?")).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => window.canvasWasThere)).toBe(false);
+  await expect(page.getByText("Opened Early.excalidraw")).toHaveCount(0);
 });

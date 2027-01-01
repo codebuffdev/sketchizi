@@ -337,15 +337,22 @@ export function useFileManager({ apiRef, closeNativeMenu, showToast, queueSketch
     }
   };
 
+  /** The tools show before the canvas behind them is there. A file chosen that early waits for it; false when it stays away. */
+  const canvasArrives = async () => {
+    const isThere = () => Boolean(apiRef.current) && !apiRef.current.getAppState().isLoading; // with what the tab holds, which is asked about
+    for (const end = Date.now() + 10000; !isThere() && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 50));
+    return isThere();
+  };
+
   // OPEN: native picker (browse folders) -> read -> validate -> load. Answers whether a file was opened.
   const openDrawingFromDisk = async ({ newTab = false, picked = null } = {}) => {
     closeNativeMenu();
-    if (!apiRef.current) return false;
     const file = picked || await pickDrawingFromDisk();
     if (!file) return false;
     const { handle, name, text, stamp } = file;
     // Text becomes a page in a tab of its own; it is a copy, as a page holds more than the file can (drawings, sizes).
     if (isMarkdownFile(name)) return Boolean(recentFileTabsRef?.current?.openMarkdown?.(name, text));
+    if (!(await canvasArrives())) { showToast("The canvas is still loading. Open the file again in a moment", "error"); return false; }
     try {
       if (!(await placeFile(name, text, newTab))) return false;
       if (handle) {
