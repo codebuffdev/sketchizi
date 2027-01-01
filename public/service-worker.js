@@ -41,14 +41,32 @@ async function pruneOldAssets() {
   await cache.put(DEPLOYMENT_URL, new Response(JSON.stringify(current), { headers: { "Content-Type": "application/json" } }));
 }
 
-async function cacheAll(cache, urls) {
-  await Promise.allSettled(urls.map(async (url) => {
+// Nearly two hundred files at once filled the connection: a click that needed one more file waited for all of them. So they
+// come a few at a time, at a low priority, and the background ones (`patient`) stop while the page itself is fetching.
+const AT_ONCE = 4;
+let pageFetches = 0;
+let pageIsServed = [];
+async function forThePage(work) {
+  pageFetches += 1;
+  try { return await work(); } finally {
+    pageFetches -= 1;
+    if (!pageFetches) { pageIsServed.forEach((go) => go()); pageIsServed = []; }
+  }
+}
+
+async function cacheAll(cache, urls, { patient = false } = {}) {
+  const store = async (url) => {
     // Already downloaded on an earlier launch or deployment: do not fetch it again.
     if (isImmutablePath(url) && isUsableAsset(await cache.match(url, { ignoreVary: true }))) return;
+    while (patient && pageFetches) await new Promise((resolve) => pageIsServed.push(resolve));
     // The page has usually just downloaded its own bundles. "no-cache" asks the server whether that copy is still
     // current (a 304 without a body) instead of downloading megabytes a second time, as "reload" would.
-    const response = await fetch(url, { cache: isImmutablePath(url) ? "no-cache" : "reload" });
+    const response = await fetch(url, { cache: isImmutablePath(url) ? "no-cache" : "reload", priority: "low" });
     if (isImmutablePath(url) ? isUsableAsset(response) : response.ok) await cache.put(url, response);
+  };
+  const waiting = [...urls];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
+    while (waiting.length) await store(waiting.shift()).catch(() => {}); // one missing file does not stop the rest
   }));
 }
 
@@ -72,7 +90,7 @@ self.addEventListener("message", (event) => {
   const type = event.data && event.data.type;
   if (type === "SKIP_WAITING") self.skipWaiting();
   if (type === "WARM_CACHE") {
-    event.waitUntil(caches.open(APP_CACHE).then((cache) => cacheAll(cache, PRECACHE.lazy)));
+    event.waitUntil(caches.open(APP_CACHE).then((cache) => cacheAll(cache, PRECACHE.lazy, { patient: true })));
   }
 });
 
@@ -145,9 +163,15 @@ self.addEventListener("fetch", (event) => {
       const cache = await caches.open(APP_CACHE);
       const cached = await cache.match(event.request, { ignoreVary: true });
       if (isUsableAsset(cached)) return cached;
-      const response = await fetch(event.request);
-      if (isUsableAsset(response)) event.waitUntil(cache.put(event.request, response.clone()).catch(() => {}));
-      return response;
+      // Held until the whole file is in (it is being stored then), not only until the first byte.
+      let stored;
+      const served = new Promise((resolve) => { stored = resolve; });
+      event.waitUntil(forThePage(() => served));
+      try {
+        const response = await fetch(event.request);
+        if (isUsableAsset(response)) cache.put(event.request, response.clone()).catch(() => {}).then(stored); else stored();
+        return response;
+      } catch (error) { stored(); throw error; }
     })());
     return;
   }

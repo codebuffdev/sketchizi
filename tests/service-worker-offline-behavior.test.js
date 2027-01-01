@@ -36,6 +36,7 @@ function boot({ online = true, lists = LISTS, stores = new Map() } = {}) {
     requested.push(url);
     modes.set(new URL(url).pathname, init?.cache);
     if (!state.online) throw new TypeError("Failed to fetch");
+    await state.hold?.(new URL(url).pathname);
     // Files fetched by the install step (it always names a cache mode) are labelled so tests can tell them from live responses.
     return makeResponse(`${init?.cache ? "installed" : "network"}:${new URL(url).pathname}`);
   };
@@ -54,7 +55,7 @@ function boot({ online = true, lists = LISTS, stores = new Map() } = {}) {
   };
   const get = (path) => {
     let answer = null;
-    handlers.fetch({ request: { method: "GET", url: `https://app.test${path}`, mode: "cors", destination: "script" }, respondWith: (p) => { answer = p; } });
+    handlers.fetch({ request: { method: "GET", url: `https://app.test${path}`, mode: "cors", destination: "script" }, respondWith: (p) => { answer = p; }, waitUntil: () => {} });
     return answer;
   };
   const install = () => new Promise((resolve, reject) => { handlers.install({ waitUntil: (p) => p.then(resolve, reject) }); });
@@ -176,4 +177,45 @@ test("activation deletes nothing when the previous deployment is unknown", async
   cache.set("https://app.test/assets/older.js", { ok: true, body: "older" });
   await sw.activate();
   assert.ok(cache.has("https://app.test/assets/older.js"));
+});
+
+test("the background download goes a few files at a time, and waits while the page fetches a file of its own", async () => {
+  const lazy = Array.from({ length: 30 }, (_, index) => `/assets/part-${index}.js`);
+  const sw = boot({ lists: { static: [], lazy } });
+  await sw.install();
+  const open = new Map(); // path -> lets the download end
+  let most = 0;
+  sw.state.hold = (path) => new Promise((resolve) => { open.set(path, () => { open.delete(path); resolve(); }); most = Math.max(most, open.size); });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  let done = false;
+  const warm = new Promise((resolve) => sw.handlers.message({ data: { type: "WARM_CACHE" }, waitUntil: (p) => p.then(resolve) })).then(() => { done = true; });
+  await settle();
+  assert.equal(open.size, 4);
+
+  const clicked = sw.get("/assets/dialog.js");
+  await settle();
+  assert.ok(open.has("/assets/dialog.js"), "the page's own file is asked for at once");
+  for (const [path, end] of [...open]) if (path !== "/assets/dialog.js") end();
+  await settle();
+  assert.deepEqual([...open.keys()], ["/assets/dialog.js"], "nothing else starts until the page has its file");
+  open.get("/assets/dialog.js")();
+  assert.ok(await clicked);
+  await settle();
+  assert.equal(open.size, 4);
+
+  while (!done) { [...open.values()].forEach((end) => end()); await settle(); }
+  await warm;
+  assert.equal(most, 5, "four in the background and the page's one");
+  const cached = [...sw.stores.values()][0];
+  for (const path of lazy) assert.ok(cached.has(`https://app.test${path}`), path);
+});
+
+test("a page file that fails to load does not hold the background download for ever", async () => {
+  const sw = boot();
+  await sw.install();
+  sw.state.online = false;
+  await assert.rejects(sw.get("/assets/gone.js"), /Failed to fetch/);
+  sw.state.online = true;
+  await new Promise((resolve) => sw.handlers.message({ data: { type: "WARM_CACHE" }, waitUntil: (p) => p.then(resolve) }));
+  assert.ok([...sw.stores.values()][0].has("https://app.test/assets/studio-abc.js"));
 });
