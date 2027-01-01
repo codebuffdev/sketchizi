@@ -13,7 +13,7 @@ import { NOTE_DATA_KEY, outlineOf } from "./note/noteModel.js";
 import { TABLE_DATA_KEY } from "./table/tableModel.js";
 import { MARKDOWN_BOX_DATA_KEY } from "./markdownBox/markdownBoxModel.js";
 import { rigidShapeKind } from "./presetShapes.js";
-import { absolutePointsToPatch, getAbsolutePoints, normalizeOrthogonalPath } from "./arrowRouting.js";
+import { absolutePointsToPatch, curveBend, getAbsolutePoints, normalizeOrthogonalPath } from "./arrowRouting.js";
 import { isPathTarget, nearestOnPath, pointOnPath } from "./pathTarget.js";
 
 export const SNAP_RADIUS_PX = 22;   // stickiness of the shape currently being targeted
@@ -602,14 +602,22 @@ function resolveShapeEnd(raw, neighbor, elements, { otherShapeId = null, ...opti
     : direct || options.bypass ? refineByDirection(direct, raw, neighbor, z) : resolveByIntent(raw, neighbor, elements, options);
   if (snap?.shape && isPicture(snap.shape) && options.type === "line" && !otherShapeId) return null;
   if (snap?.pulled > MAX_NATIVE_EXIT_PX / z && !otherShapeId) return null;
-  if (snap && otherShapeId && snap.shapeId === otherShapeId && Math.abs(snap.distance) > EXIT_DEPTH_PX / z) return null;
+  if (snap && otherShapeId && snap.shapeId === otherShapeId && Math.abs(snap.distance) > EXIT_DEPTH_PX / z
+    && !(options.type !== "line" && leavesShape([raw, neighbor, raw], snap.shape, z))) return null;
   return snap;
 }
+
+const LOOP_OUT_PX = 10;
+/** True when the way between the two ends goes outside of `shape`. */
+const leavesShape = (points, shape, z) => {
+  const f = frameOf(shape);
+  return points.slice(1, -1).some((point) => projectToPerimeter(f, toLocal(f, point)).signed > LOOP_OUT_PX / z);
+};
 
 /**
  * Bindings for both ends of a drawn line / arrow (absolute points), or null where an end stays exactly as drawn.
  * Both ends on the same object are not a connection: an underline, a strike-through, a bracket or a sketch inside a box
- * keeps its shape. `nativeIds` are the shapes Excalidraw itself bound the ends of an arrow to.
+ * keeps its shape. An arrow that goes out of a shape and back to it is one: "try again". `nativeIds` are the shapes Excalidraw itself bound the ends of an arrow to.
  */
 export function resolveConnectorEnds(points, elements, options = {}) {
   const last = points.length - 1;
@@ -645,6 +653,7 @@ function resolveShapeEnds(points, elements, { nativeIds = {}, ...options } = {})
   const start = resolve(points[0], points[1], nativeIds.start);
   const end = resolve(points[last], points[last - 1], nativeIds.end);
   if (start.direct && end.direct && start.direct.shapeId === end.direct.shapeId) {
+    if (options.type !== "line" && leavesShape(points, start.direct.shape, z)) return { start: start.direct, end: end.direct };
     return isDivider(start.direct, end.direct, z) ? { start: start.direct, end: end.direct } : none;
   }
   const intent = {
@@ -936,6 +945,34 @@ function rerouted(connector, bindings, points, before, memory, byId) {
   const [a, b] = ends.map((end) => (end.move === "changed" ? null : end.move || { dx: 0, dy: 0 }));
   if (a && b && Math.hypot(a.dx - b.dx, a.dy - b.dy) < 0.01) return null;
   return { way: routeConnector(ends[0], ends[1]), ends };
+}
+
+/**
+ * The bends of a connector whose shapes moved. Both by the same way, or a loop on one shape: the bends come along.
+ * Any other bend stays where it was put.
+ */
+function bendsAfter(points, before, loop) {
+  const last = points.length - 1;
+  if (last < 2 || before?.bends?.length !== last - 1) return null;
+  const inner = points.slice(1, -1);
+  // The editor takes the bends of a loop along as well, each time a little off.
+  if (loop) return before.bends.map((p) => ({ x: p.x + points[0].x - before.start.x, y: p.y + points[0].y - before.start.y }));
+  if (inner.some((p, i) => Math.hypot(p.x - before.bends[i].x, p.y - before.bends[i].y) > DEVIATION)) return null; // they moved already
+  const [a, b] = [before.start, before.end]; const [c, d] = [points[0], points[last]];
+  const first = { x: c.x - a.x, y: c.y - a.y }; const second = { x: d.x - b.x, y: d.y - b.y };
+  if (Math.hypot(first.x, first.y) < EPS && Math.hypot(second.x, second.y) < EPS) return null;
+  if (Math.hypot(first.x - second.x, first.y - second.y) < 0.01) return inner.map((p) => ({ x: p.x + first.x, y: p.y + first.y }));
+  return null;
+}
+/** The bend a curve got when it was drawn, worked out anew for its new ends. One that a person moved is left alone. */
+function curveAfter(bend, before, c, d) {
+  for (const side of [1, -1]) {
+    const [x, y] = curveBend([before.start.x, before.start.y], [before.end.x, before.end.y], { side });
+    if (Math.hypot(x - bend.x, y - bend.y) > 1) continue;
+    const [nx, ny] = curveBend([c.x, c.y], [d.x, d.y], { side });
+    return [{ x: nx, y: ny }];
+  }
+  return null;
 }
 
 /** Bump an element after patching so Excalidraw / collaboration treat it as changed. */
@@ -1272,6 +1309,16 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
       }
     }
 
+    if (!connector.elbowed && !isNewConnector && before?.bends && !selected.has(connector.id)) {
+      const loop = Boolean(bindings.start) && bindings.start.elementId === bindings.end?.elementId
+        && Boolean(shapeMove(mem, byIdAll.get(bindings.start.elementId) || {}));
+      const still = points.length === 3 && Math.hypot(points[1].x - before.bends[0]?.x, points[1].y - before.bends[0]?.y) <= DEVIATION;
+      const ends = [points[0], points[points.length - 1]];
+      const moves = Math.hypot(ends[0].x - before.start.x, ends[0].y - before.start.y) + Math.hypot(ends[1].x - before.end.x, ends[1].y - before.end.y) > MOVED_EPS;
+      const bends = bendsAfter(points, before, loop) || (moves && still && connector.roundness ? curveAfter(points[1], before, ...ends) : null);
+      if (bends) { points = [ends[0], ...bends, ends[1]]; pointsChanged = true; }
+    }
+
     if (pointsChanged || dirty) {
       const patch = {};
       for (const key of ["startBinding", "endBinding", "customData"]) if (current[key] !== connector[key]) patch[key] = current[key];
@@ -1279,7 +1326,7 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
       patches.set(connector.id, patch);
       moved.set(connector.id, { ...connector, ...patch });
     }
-    nextEnds.set(connector.id, { start: points[0], end: points[points.length - 1] });
+    nextEnds.set(connector.id, { start: points[0], end: points[points.length - 1], ...(points.length > 2 ? { bends: points.slice(1, -1) } : null) });
   }
 
   // Patched connectors' final bindings go into the index (a rebind or unbind moves them between shapes).

@@ -14,16 +14,15 @@ test("Line and Arrow contextual docks expose all geometry styles", () => {
 test("geometry changes update selected line and arrow points while retaining element properties", () => {
   const geometry = readFileSync(new URL("../src/features/canvas/lineGeometryStyle.js", import.meta.url), "utf8");
   assert.ok(geometry.includes("function applyLineGeometryStyle(source, style)"));
-  assert.ok(geometry.includes("nextPoints = [start, ["));
+  assert.ok(geometry.includes("nextPoints = [start, curveBend("));
   assert.ok(geometry.includes("roundness = { type: 2 }"));
   assert.ok(geometry.includes("...element,"));
   assert.ok(geometry.includes("sketchiziLineGeometry: style"));
   assert.ok(source.includes("api.updateScene({ appState: { currentItemLineGeometry: value } })"));
 });
 
-test("newly drawn lines and arrows receive the selected geometry after the drag ends", () => {
-  assert.ok(source.includes("knownLineElementIdsRef"));
-  assert.ok(source.includes("!knownIds.has(element.id)"));
-  assert.ok(source.includes("appState.draggingElement"));
-  assert.ok(source.includes("applyLineGeometryStyle(element, style)"));
+test("newly drawn lines and arrows receive the selected geometry once they are finished", () => {
+  const editor = readFileSync(new URL("../src/components/app/ArrowVertexEditor.jsx", import.meta.url), "utf8");
+  assert.ok(editor.includes("state.currentItemLineGeometry"));
+  assert.ok(editor.includes("applyLineGeometryStyle("));
 });

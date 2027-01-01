@@ -56,6 +56,27 @@ export function parseCells(text) {
   return rows;
 }
 
+export const isNumber = (cell) => /^[\s$€£₹%+-]*\d[\d\s.,]*%?\s*$/.test(cell);
+
+/**
+ * Rows of cells in a pasted text, or null. Copied from a spreadsheet they come with tabs. Commas and semicolons count only
+ * with numbers behind them: a list of names has commas too. More than a table can hold stays text, so nothing is lost.
+ */
+export function cellsIn(text) {
+  const source = String(text).replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
+  let rows = null;
+  if (source.includes("\t")) {
+    if (/^\t/m.test(source) && !/^[^\t\n]+\t/m.test(source)) return null; // code that is only moved in
+    rows = parseCells(source);
+    if (!rows.every((row) => row.length === rows[0].length)) return null;
+  } else {
+    const lines = source.split("\n").map((line) => line.trim()).filter(Boolean);
+    rows = [",", ";"].map((mark) => lines.map((line) => line.split(mark).map((cell) => cell.trim())))
+      .find((cells) => cells[0].length > 1 && cells.every((row) => row.length === cells[0].length) && cells.slice(1).every((row) => row.slice(1).some(isNumber))) || null;
+  }
+  return rows && rows.length > 1 && rows[0].length > 1 && rows.length <= MAX_ROWS && rows[0].length <= MAX_COLUMNS ? normalizeRows(rows) : null;
+}
+
 /** Write a block of cells with its first cell at (r, c); the table grows to hold it. */
 export function pasteCells(rows, r, c, cells) {
   const height = Math.min(MAX_ROWS, Math.max(rows.length, r + cells.length));

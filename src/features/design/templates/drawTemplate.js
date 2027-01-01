@@ -1,4 +1,5 @@
 // Draws a template with real canvas shapes: for the canvas, and for its picture in the list.
+import "../../canvas/arrowLabel.js";
 import { exportToCanvas, restoreElements } from "@excalidraw/excalidraw";
 import { attachArrows } from "../../devops/diagramParts.js";
 import { finishStudioElements, loadDiagramPictures } from "../../devops/finishDiagram.js";

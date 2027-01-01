@@ -1,3 +1,4 @@
+import "../canvas/arrowLabel.js";
 import { exportToSvg, getCommonBounds } from "@excalidraw/excalidraw";
 import { finishStudioElements, loadDiagramPictures } from "./finishDiagram.js";
 import { loadStudioScenes } from "./studioScenes.js";

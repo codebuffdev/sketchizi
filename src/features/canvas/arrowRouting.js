@@ -261,3 +261,13 @@ export function getPortBindingChanges(arrow, which, port, scene) {
     shapeUpdates,
   };
 }
+
+/** The bend of a curve between two points, to the other side with `side` -1. */
+export function curveBend(start, end, { side = 1, least = 24 } = {}) {
+  const dx = end[0] - start[0];
+  const dy = end[1] - start[1];
+  const length = Math.hypot(dx, dy) || 1;
+  // Bend scales with endpoint distance but stays bounded for very long arrows.
+  const offset = Math.min(120, Math.max(least, length * 0.22)) * side;
+  return [(start[0] + end[0]) / 2 - (dy / length) * offset, (start[1] + end[1]) / 2 + (dx / length) * offset];
+}

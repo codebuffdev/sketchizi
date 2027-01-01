@@ -2,6 +2,7 @@
 // Sketchizi paints over the canvas (sceneDecorations.js), so a picture matches the screen. A scene without any of it
 // gets Excalidraw's result untouched.
 
+import "../canvas/arrowLabel.js";
 import { fontStringFor, needsRichPaint } from "../canvas/richText/layout.js";
 import { textOf } from "../canvas/richText/charModel.js";
 import { withoutComments } from "../comments/commentModel.js";

@@ -1,3 +1,4 @@
+import "../../features/canvas/arrowLabel.js";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { placeContextualDock } from "./contextualDockPlacement.js";
 import { CaptureUpdateAction, Excalidraw } from "@excalidraw/excalidraw";

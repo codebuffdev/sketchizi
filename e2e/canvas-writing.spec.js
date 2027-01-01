@@ -104,7 +104,7 @@ test("fitting one small box does not zoom in past 100%", async ({ page }) => {
   expect((await state(page)).zoom).toBe(1);
 });
 
-test("a double-click on the middle of an arrow writes on it; pulling its dot bends it", async ({ page }) => {
+test("a double-click on the middle of an arrow writes on it; pulling its line bends it", async ({ page }) => {
   await draw(page, "r", 250, 250, 420, 340);
   await draw(page, "r", 560, 250, 730, 340);
   await draw(page, "a", 422, 295, 558, 295);
@@ -115,8 +115,9 @@ test("a double-click on the middle of an arrow writes on it; pulling its dot ben
   expect((await scene(page, "text"))[0].text).toBe("calls");
   expect((await scene(page, "arrow"))[0].points).toBe(2);
   await page.mouse.click(440, 295);
-  const dot = await page.locator(".sk-arrow-handle-mid").first().boundingBox();
-  const x = dot.x + dot.width / 2, y = dot.y + dot.height / 2;
+  await expect(page.locator(".sk-arrow-handle").first()).toBeVisible();
+  await expect(page.locator(".sk-arrow-handle-mid")).toHaveCount(0); // it would lie on the words
+  const x = 530, y = 295;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 60, { steps: 6 }); await page.mouse.up();
   expect((await scene(page, "arrow"))[0].points).toBe(3);
   await page.keyboard.press("Control+z");
@@ -239,12 +240,14 @@ test("the writing hint shows for one box, not for a box with its arrow", async (
   await expect(page.locator(".sk-write-hint")).toHaveCount(0);
 });
 
-test("numbers from a spreadsheet and Mermaid still become a chart and a diagram", async ({ page }) => {
+test("numbers from a spreadsheet become a table, and Mermaid still a diagram", async ({ page }) => {
   await page.mouse.click(700, 300);
   await paste(page, "graph TD\n  A[Web] --> B[API]");
   await expect.poll(async () => (await scene(page, "rectangle")).length, { timeout: 15_000 }).toBe(2);
   await paste(page, "Month\tUsers\nJan\t10\nFeb\t24\nMar\t31");
-  await expect(page.locator(".Modal, .Dialog").first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__skApp.scene.getNonDeletedElements().map((e) => e.customData?.sketchiziTable?.rows).filter(Boolean)))
+    .toEqual([[["Month", "Users"], ["Jan", "10"], ["Feb", "24"], ["Mar", "31"]]]);
+  await expect(page.locator(".Modal, .Dialog")).toHaveCount(0);
 });
 
 test("pasting works in a fresh tab, over its cards, after a menu and with the pointer on a bar", async ({ page, context }) => {

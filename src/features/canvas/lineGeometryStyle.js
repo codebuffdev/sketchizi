@@ -1,5 +1,5 @@
 /** Path styles of lines and arrows (straight, curved, elbow, rounded elbow), shared by the options bar and the tool dock. */
-import { absolutePointsToPatch, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "./arrowRouting.js";
+import { absolutePointsToPatch, curveBend, getAbsolutePoints, getRoutingMode, getRoutingPatch, normalizeOrthogonalPath } from "./arrowRouting.js";
 import { readConnectorBindings } from "./connectorBinding.js";
 
 const LINE_GEOMETRIES = ["straight", "curved", "elbow", "rounded-elbow"];
@@ -86,15 +86,7 @@ export function applyLineGeometryStyle(source, style) {
   let roundness = null;
 
   if (style === "curved") {
-    const dx = end[0] - start[0];
-    const dy = end[1] - start[1];
-    const length = Math.hypot(dx, dy) || 1;
-    // Bend scales with endpoint distance but stays bounded for very long arrows.
-    const offset = Math.min(120, Math.max(24, length * 0.22));
-    nextPoints = [start, [
-      (start[0] + end[0]) / 2 - (dy / length) * offset,
-      (start[1] + end[1]) / 2 + (dx / length) * offset,
-    ], end];
+    nextPoints = [start, curveBend(start, end), end];
     roundness = { type: 2 };
   } else if (style === "elbow" || style === "rounded-elbow") {
     const dx = end[0] - start[0];

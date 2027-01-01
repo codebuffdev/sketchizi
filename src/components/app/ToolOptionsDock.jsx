@@ -134,7 +134,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     window.addEventListener(TOOL_STYLE_EVENT, toggle);
     return () => window.removeEventListener(TOOL_STYLE_EVENT, toggle);
   }, [isPhone]);
-  const knownLineElementIdsRef = useRef(null);
   useEffect(() => {
     const handleCustomTool = (event) => {
       const tool = String(event.detail?.tool || "").toLowerCase();
@@ -519,33 +518,6 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
     });
     rememberStyle({ lineGeometry: value }, customTool ? [] : [...new Set(lineSelection.map((element) => element.type))]);
   };
-
-  useEffect(() => {
-    const api = apiRef?.current;
-    if (!api || !isLine || isSelection) return;
-    const elements = api.getSceneElements?.() || [];
-    if (!knownLineElementIdsRef.current) {
-      knownLineElementIdsRef.current = new Set(elements.map((element) => element.id));
-      return;
-    }
-    if (appState.draggingElement) return;
-    const knownIds = knownLineElementIdsRef.current;
-    const fresh = elements.filter((element) =>
-      !knownIds.has(element.id) && element.type === tool && ["line", "arrow"].includes(element.type),
-    );
-    elements.forEach((element) => knownIds.add(element.id));
-    if (!fresh.length) return;
-    const style = appState.currentItemLineGeometry || "straight";
-    if (style === "straight") return;
-    // Excalidraw already created these natively elbowed (currentItemArrowType).
-    const needsStyle = fresh.filter((element) => !(style === "elbow" && element.type === "arrow" && element.elbowed));
-    if (!needsStyle.length) return;
-    const freshIds = new Set(needsStyle.map((element) => element.id));
-    api.updateScene({
-      elements: elements.map((element) => freshIds.has(element.id) ? applyLineGeometryStyle(element, style) : element),
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-    });
-  }, [apiRef, canvasRevision, appState, isLine, isSelection, tool]);
 
   const moveLayers = (direction) => {
     const api = apiRef?.current;

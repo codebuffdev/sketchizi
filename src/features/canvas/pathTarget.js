@@ -49,7 +49,7 @@ export function pointOnPath(element, share) {
   return { ...way[way.length - 1] };
 }
 
-/** The nearest place on a line: { share, x, y, distance, dx, dy } with the direction of the line there, or null beyond `reach`. */
+/** The nearest place on a line: { share, x, y, distance, dx, dy, segment } with the direction of the line there and between which of its points, or null beyond `reach`. */
 export function nearestOnPath(element, point, reach = Infinity) {
   if (!Number(element.angle) && Number.isFinite(reach)) {
     // Most lines are nowhere near; a curve swings out of its points by less than their own extent.
@@ -66,7 +66,7 @@ export function nearestOnPath(element, point, reach = Infinity) {
       const a = way[i], dx = (way[i + 1].x - a.x) / length, dy = (way[i + 1].y - a.y) / length;
       const along = Math.min(length, Math.max(0, (point.x - a.x) * dx + (point.y - a.y) * dy));
       const x = a.x + dx * along, y = a.y + dy * along, distance = Math.hypot(point.x - x, point.y - y);
-      if (distance <= reach && (!best || distance < best.distance)) best = { share: (before + along) / total, x, y, distance, dx, dy };
+      if (distance <= reach && (!best || distance < best.distance)) best = { share: (before + along) / total, x, y, distance, dx, dy, segment: way.length > element.points.length ? Math.floor(i / CURVE_STEPS) : i };
     }
     before += length;
   });
