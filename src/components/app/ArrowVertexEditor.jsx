@@ -28,7 +28,13 @@ import {
   resolveConnectorEnds,
   resolveSmartBinding,
   settleSnaps,
+  bendTo,
+  isOutlineShape,
+  middleOf,
+  partIds,
+  resolvePathTarget,
 } from "../../features/canvas/connectorBinding.js";
+import { isPathTarget, pathPoints } from "../../features/canvas/pathTarget.js";
 import { rigidShapeKind } from "../../features/canvas/presetShapes.js";
 import "./ArrowVertexEditor.css";
 
@@ -44,7 +50,8 @@ const liveElements = (api) => (api?.getSceneElements?.() || []).filter((el) => e
 const connectableShapes = (elements) => {
   measureIconNames(elements);
   const words = outlineLabelIds(elements);
-  return elements.filter((element) => isConnectableShape(element) && !isIconName(element) && !words.has(element.id));
+  const parts = partIds(elements);
+  return elements.filter((element) => isConnectableShape(element) && !isIconName(element) && !words.has(element.id) && !parts.has(element.id));
 };
 const isBypass = (event) => Boolean(event?.altKey || event?.metaKey); // Alt / Cmd: freehand, no magnetism
 
@@ -150,9 +157,17 @@ function writePoints(api, elementId, absolutePoints, { binding = null, capture =
 
 /** Accent outline of the shape a connector end will bind to (zoom-correct, rotation-aware). */
 function TargetOutline({ shape, view }) {
+  if (isPathTarget(shape)) {
+    const points = pathPoints(shape).map((point) => { const { x, y } = toClient(view, point); return `${x},${y}`; }).join(" ");
+    return (
+      <svg className="sk-arrow-outline" width="100%" height="100%">
+        <polyline points={points} fill="none" strokeWidth={Math.max(8, (Number(shape.strokeWidth) || 1) * view.zoom + 6)} strokeLinecap="round" strokeLinejoin="round" style={{ stroke: "color-mix(in srgb, var(--accent-bright) 35%, transparent)" }} />
+      </svg>
+    );
+  }
   const b = normalizeBounds(shape);
   if (!b) return null;
-  const c = toClient(view, { x: b.cx, y: b.cy });
+  const c = toClient(view, middleOf(shape));
   // Around an icon Excalidraw marks the picture itself: the same line, not a second one beside it.
   const w = (isIcon(shape) ? shape.width : b.width) * view.zoom;
   const h = (isIcon(shape) ? shape.height : b.height) * view.zoom;
@@ -182,6 +197,21 @@ function forgetHover(api) {
   const linear = api?.getAppState?.().selectedLinearElement;
   if (!linear || (!linear.segmentMidPointHoveredCoords && !(linear.hoverPointIndex >= 0))) return;
   api.updateScene({ appState: { selectedLinearElement: { ...linear, segmentMidPointHoveredCoords: null, hoverPointIndex: -1 } }, captureUpdate: CaptureUpdateAction.NEVER });
+}
+
+/** Excalidraw has attached an elbow arrow wherever it can; the ends it cannot attach (to a line, a cloud ...) are done here. */
+function finishElbow(api, element, view, bypass) {
+  const scene = liveElements(api);
+  let points = getAbsolutePoints(element);
+  const snaps = resolveConnectorEnds(points, connectableShapes(scene), { zoom: view.zoom, bypass, excludeIds: [element.id], type: "arrow", scene });
+  const binding = {};
+  for (const which of ["start", "end"]) {
+    const snap = snaps[which];
+    if (!snap || !(isPathTarget(snap.shape) || isOutlineShape(snap.shape))) continue;
+    points = bendTo(points, which === "start" ? 0 : points.length - 1, snap);
+    binding[which] = snap;
+  }
+  if (Object.keys(binding).length) writePoints(api, element.id, points, { binding, capture: CaptureUpdateAction.NEVER });
 }
 
 export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRef, canEdit = true, viewModeEnabled = false }) {
@@ -366,7 +396,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       // While drawing, show only what releasing now would really attach to.
       const snap = drawn.length > 1
         ? resolveConnectorEnds([...drawn.slice(0, -1), raw], shapes, options).end
-        : resolveSmartBinding(raw, shapes, options);
+        : resolveSmartBinding(raw, shapes, options) || (view.state.activeTool?.type === "arrow" ? resolvePathTarget(raw, null, options) : null);
       drawRef.current.stickyId = snap?.shapeId ?? null;
       // Without a snap, still preview the ports of the shape the cursor is approaching (~3x reach).
       // A picture shows none: every spot in it will do.
@@ -405,8 +435,9 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       if (connectorActivity.dragId === id) connectorActivity.dragId = null;
       setHint(null); // the connection is made: drop the port dots, outline and anchor ring
       const element = api.getSceneElements().find((el) => el.id === id);
-      if (!element || element.isDeleted || !LINEAR_TYPES.has(element.type) || element.elbowed) return;
+      if (!element || element.isDeleted || !LINEAR_TYPES.has(element.type)) return;
       const view = getView(api);
+      if (element.elbowed) return void finishElbow(api, element, view, alt);
       const original = getAbsolutePoints(element);
       if (original.length < 2) return;
       const points = original.map((p) => ({ ...p }));

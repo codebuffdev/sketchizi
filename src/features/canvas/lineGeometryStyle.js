@@ -6,6 +6,7 @@ const LINE_GEOMETRIES = ["straight", "curved", "elbow", "rounded-elbow"];
 
 /** Direction in which an attached end leaves its shape: [1, 0] on the right side, [0, -1] on top ... null when unattached. */
 function sideOf(binding) {
+  if (binding?.side === null) return null; // on a line or in a picture there is none
   const [x, y] = Array.isArray(binding?.fixedPoint) ? binding.fixedPoint : [binding?.normalizedOffset?.x, binding?.normalizedOffset?.y];
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
   const sides = [[x, [-1, 0]], [1 - x, [1, 0]], [y, [0, -1]], [1 - y, [0, 1]]];

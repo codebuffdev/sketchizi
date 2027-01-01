@@ -168,3 +168,54 @@ test("an arrow ends at the very spot of a pasted screenshot it was put on, and s
   await arrow(page);
   expect(await tip()).toMatchObject({ share, bound: true });
 });
+
+const items = (page) => page.evaluate(() => window.__skApp.scene.getNonDeletedElements().map((e) => {
+  const mirror = e.customData?.connectorBinding || {}, hold = (which) => (e[`${which}Binding`] || mirror[which])?.elementId || null, last = e.points?.at(-1) || [0, 0];
+  return { id: e.id, type: e.type, kind: e.customData?.presetShape, start: [Math.round(e.x), Math.round(e.y)], end: [Math.round(e.x + last[0]), Math.round(e.y + last[1])], from: hold("start"), to: hold("end"),
+    square: !e.points || e.points.every(([x, y], i) => !i || Math.abs(x - e.points[i - 1][0]) < 0.1 || Math.abs(y - e.points[i - 1][1]) < 0.1), elbowed: Boolean(e.elbowed) };
+}));
+const select = async (page, ids) => {
+  await page.evaluate((ids) => window.__skApp.api.updateScene({ appState: { selectedElementIds: Object.fromEntries(ids.map((id) => [id, true])) } }), ids);
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__skApp.state.selectedElementIds).length)).toBe(ids.length);
+  await page.waitForTimeout(150);
+};
+const empty = async (page) => { await arrow(page); await press(page, "Control+a", "Delete"); await expect.poll(async () => (await items(page)).length).toBe(0); };
+
+for (const elbow of [false, true]) {
+  test(`${elbow ? "an elbow arrow" : "an arrow"} holds on to a line and to another arrow, and follows them`, async ({ page }) => {
+    await empty(page);
+    await press(page, "l"); await drag(page, 700, 250, 700, 550); await press(page, "Escape");
+    await press(page, "a");
+    if (elbow) { await page.evaluate(() => window.__skApp.api.updateScene({ appState: { currentItemArrowType: "elbow", currentItemLineGeometry: "elbow" } })); await page.waitForTimeout(150); }
+    await drag(page, 400, 300, 696, 360); await press(page, "Escape");
+    await expect.poll(async () => (await items(page))[1]?.to).toBe((await items(page))[0].id);
+    const [line, first] = await items(page);
+    expect([first.elbowed, first.end[0]]).toEqual([elbow, line.start[0]]);
+    await select(page, [line.id]);
+    for (let n = 0; n < 6; n += 1) await press(page, "Shift+ArrowRight");
+    const moved = (await items(page))[0].start[0] - line.start[0];
+    expect(moved).toBeGreaterThan(5);
+    await expect.poll(async () => { const now = (await items(page))[1]; return [now.end[0] - first.end[0], now.start, elbow ? now.square : true]; }).toEqual([moved, first.start, true]);
+    // Quick steps can be one in the history: back until the line is where it was, no further.
+    await expect.poll(async () => { if ((await items(page))[0].start[0] !== line.start[0]) await press(page, "Control+z"); return (await items(page))[0].start; }).toEqual(line.start);
+    await expect.poll(async () => (await items(page))[1].end).toEqual(first.end);
+    if (elbow) return;
+    await press(page, "Escape", "Escape", "a"); await drag(page, 480, 560, 540, 330); await press(page, "Escape");
+    await expect.poll(async () => (await items(page))[2]?.to).toBe(first.id);
+  });
+}
+
+test("the other shapes of the dock hold arrows too: cloud, drum, person, funnel", async ({ page }) => {
+  for (const [kind, x, lead] of [["cloud", 880, "line"], ["cylinder", 880, "line"], ["person", 930, "line"], ["funnel", 940, "line"]]) {
+    await empty(page);
+    await press(page, "r"); await drag(page, 400, 330, 540, 430); await press(page, "Escape");
+    await page.evaluate((kind) => window.__skApp.setActiveTool({ type: "custom", customType: `sketchizi-shape-${kind}` }), kind);
+    await drag(page, 860, 300, 1020, 460); await press(page, "Escape", "Escape");
+    await press(page, "a"); await drag(page, 470, 380, x, 380); await press(page, "Escape");
+    await expect.poll(async () => { const all = await items(page), one = all.find((e) => e.type === "arrow"); return [all.find((e) => e.id === one?.from)?.type, all.find((e) => e.id === one?.to)?.type]; }, kind).toEqual(["rectangle", lead]);
+    const before = await items(page), one = before.find((e) => e.type === "arrow");
+    await select(page, before.filter((e) => !["arrow", "rectangle"].includes(e.type)).map((e) => e.id));
+    for (let n = 0; n < 8; n += 1) await press(page, "Shift+ArrowUp");
+    await expect.poll(async () => (await items(page)).find((e) => e.id === one.id).end[1], kind).toBeLessThan(one.end[1]);
+  }
+});

@@ -196,14 +196,14 @@ const outline = (kind, id, x, y, w = 120, h = 80, extra = {}) => ({
 });
 const portsOfShape = (shape) => Object.fromEntries(getConnectionPorts(shape).map(({ side, x, y }) => [side, [Math.round(x), Math.round(y)]]));
 
-test("triangles and hexagons can be connected, on their real outline; a plain line cannot", () => {
+test("triangles and hexagons can be connected, on their real outline; a plain line is no shape", () => {
   assert.deepEqual(portsOfShape(outline("triangle", "t1", 100, 100)), { top: [160, 100], right: [190, 140], bottom: [160, 180], left: [130, 140] });
   const hexagon = outline("hexagon", "h1", 100, 100);
   assert.deepEqual(portsOfShape(hexagon), { top: [160, 100], right: [220, 140], bottom: [160, 180], left: [100, 140] });
   const turned = portsOfShape({ ...hexagon, angle: Math.PI / 2 });
   assert.deepEqual(turned.top, [200, 140]);
   assert.equal(isConnectableShape({ ...hexagon, customData: {}, points: [[0, 0], [50, 20], [120, 80]] }), false);
-  assert.equal(isConnectableShape(outline("funnel", "f1", 0, 0)), false);
+  assert.equal(isConnectableShape(outline("funnel", "f1", 0, 0)), true);
   // The empty corner of the box around a triangle is not the triangle.
   assert.equal(resolveSmartBinding({ x: 102, y: 102 }, [outline("triangle", "t2", 100, 100)]), null);
 });
