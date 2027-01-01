@@ -159,8 +159,8 @@ test("canvas mounts the arrow vertex editor", () => {
 
 test("vertex editor wires midpoint pull-out, bend deletion, port snap and Alt bypass", () => {
   const editor = read("src/components/app/ArrowVertexEditor.jsx");
-  assert.match(editor, /insertVertex\(points, segmentIndex, mid\)/);
-  assert.match(editor, /beginDrag\(event, element\.id, segmentIndex \+ 1, true\)/);
+  assert.match(editor, /insertVertex\(getAbsolutePoints\(element\), drag\.pull\.segmentIndex, drag\.pull\.mid\)/);
+  assert.match(editor, /beginDrag\(event, element\.id, segmentIndex \+ 1, \{ x: event\.clientX, y: event\.clientY, segmentIndex, mid \}\)/);
   assert.match(editor, /onDoubleClick=/);
   assert.match(editor, /event\.altKey/);
   assert.match(editor, /disabled: event\.altKey/);

@@ -193,6 +193,13 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     if (!drag || !api || !view || event.pointerId !== drag.pointerId) return;
     const element = api.getSceneElements().find((el) => el.id === drag.elementId);
     if (!element) return;
+    if (drag.pull) {
+      // A bend starts when the dot is pulled. A click or double-click on it changes nothing.
+      if (Math.hypot(event.clientX - drag.pull.x, event.clientY - drag.pull.y) < 4) return;
+      writePoints(api, element.id, insertVertex(getAbsolutePoints(element), drag.pull.segmentIndex, drag.pull.mid));
+      drag.pull = null; drag.inserted = true;
+      return void onWindowMove(event);
+    }
     drag.moved = true;
     const points = getAbsolutePoints(element);
     const raw = toScene(view, event.clientX, event.clientY);
@@ -246,10 +253,10 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     rerender();
   }, [apiRef, onWindowMove, rerender]);
 
-  const beginDrag = useCallback((event, elementId, index, inserted) => {
+  const beginDrag = useCallback((event, elementId, index, pull = null) => {
     event.preventDefault();
     event.stopPropagation();
-    dragRef.current = { elementId, index, pointerId: event.pointerId, moved: false, inserted, stickyId: null };
+    dragRef.current = { elementId, index, pointerId: event.pointerId, moved: false, inserted: false, pull, stickyId: null };
     connectorActivity.dragId = elementId; // reconcile leaves a connector alone while its handle is dragged
     window.addEventListener("pointermove", onWindowMove, true);
     window.addEventListener("pointerup", endDrag, true);
@@ -279,17 +286,21 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       deleteBend(element.id, index);
       return;
     }
-    beginDrag(event, element.id, index, false);
+    beginDrag(event, element.id, index);
   };
 
   const onMidpointPointerDown = (event, element, segmentIndex, mid) => {
     if (event.button !== 0) return;
-    const api = apiRef?.current;
-    if (!api) return;
-    // Insert the vertex immediately and keep dragging it in the same gesture.
-    const points = getAbsolutePoints(element);
-    writePoints(api, element.id, insertVertex(points, segmentIndex, mid));
-    beginDrag(event, element.id, segmentIndex + 1, true);
+    beginDrag(event, element.id, segmentIndex + 1, { x: event.clientX, y: event.clientY, segmentIndex, mid });
+  };
+
+  /** The "+" dots lie on the arrow, mostly right where its text goes: a double-click there writes, as anywhere else on it. */
+  const onMidpointDoubleClick = (event, element) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (element.type !== "arrow") return;
+    const target = canvasRootRef?.current?.querySelector(".excalidraw-container") || document;
+    target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
   };
 
   useEffect(() => () => {
@@ -522,8 +533,9 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
             tabIndex={-1}
             className="sk-arrow-handle sk-arrow-handle-mid"
             style={{ left: c.x, top: c.y }}
-            title="Drag to add a bend"
+            title={element.type === "arrow" ? "Drag to add a bend · double-click to write" : "Drag to add a bend"}
             onPointerDown={(event) => onMidpointPointerDown(event, element, mid.segmentIndex, mid)}
+            onDoubleClick={(event) => onMidpointDoubleClick(event, element)}
           >+</button>
         );
       })}

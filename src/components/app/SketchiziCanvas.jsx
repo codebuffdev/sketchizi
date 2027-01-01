@@ -29,6 +29,9 @@ import { toCanvasPoint } from "../../features/collaboration/cursorStore.js";
 import { getCanvasAppearanceBackground, getCanvasAppearanceRoughness, getCanvasAppearanceTheme } from "../../features/navigation/canvasAppearance.js";
 import { DEFAULT_FONT_FAMILY_ID, newTextFontFamilyId } from "../../features/canvas/fontFamilyDefaults.js";
 import { insertNote } from "../../features/canvas/note/noteScene.js";
+import { createCopyPlacer } from "../../features/canvas/duplicateBeside.js";
+import { followCaret } from "../../features/canvas/caretPan.js";
+import CanvasContextMenu from "./CanvasContextMenu.jsx";
 import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
 import { attachNudgeHistory } from "../../features/canvas/nudgeHistory.js";
 import { applyMarkdownListEdit, getListPasteEdit, getListRenumberEdit, getMarkdownListEdit, getMarkdownHeadingInputEdit } from "../../features/canvas/markdownListShortcuts.js";
@@ -86,6 +89,10 @@ export default function SketchiziCanvas({
   const dashboardOpen = useDashboardOpen(); // the Postgres dashboard covers the canvas; its dock must not overlap the sidebar
   const canvasRootRef = useRef(null);
   useViewportCenteredModals(canvasRootRef);
+  const copyPlacerRef = useRef(null);
+  copyPlacerRef.current ||= createCopyPlacer();
+  const handleDuplicate = useCallback((next, previous) => withoutNoteDates(copyPlacerRef.current(next, previous, apiRef.current?.getAppState?.())), [apiRef]);
+  useEffect(() => (canvasRootRef.current ? followCaret(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef]);
   const containerAutoExpand = useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled });
   const imageImport = useImageImport({ apiRef, canvasRootRef, canEdit, viewModeEnabled, showToast, storageMode });
   const collaborationCursorFrameRef = useRef(0);
@@ -1227,7 +1234,7 @@ export default function SketchiziCanvas({
         viewModeEnabled={viewModeEnabled || hudSuppressed || fileLoading}
         aiEnabled={true}
         onChange={handleSceneChange}
-        onDuplicate={withoutNoteDates}
+        onDuplicate={handleDuplicate}
         onScrollChange={handleViewportChange}
       />
       {!hudSuppressed && <ToolOptionsDock apiRef={apiRef} selectedElements={selectedElements} onClearSelection={onClearSelection} canvasRevision={dockRevisionRef.current} canEdit={canEdit && !viewModeEnabled} onToolStyleChange={onToolStyleChange} dockToolId={dockToolId} />}
@@ -1237,7 +1244,8 @@ export default function SketchiziCanvas({
       <SlashMenu />
       <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
-      <ShapeMeasurements apiRef={apiRef} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} viewModeEnabled={viewModeEnabled} isDarkTheme={isDarkTheme} />
+      <CanvasContextMenu api={apiRef.current} canvasRootRef={canvasRootRef} />
+      <ShapeMeasurements apiRef={apiRef} canEdit={canEdit} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} viewModeEnabled={viewModeEnabled} isDarkTheme={isDarkTheme} />
       <RectangleTitles
         api={apiRef.current}
         canvasRootRef={canvasRootRef}

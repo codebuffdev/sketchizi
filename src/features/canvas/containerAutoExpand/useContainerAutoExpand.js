@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getBoundTextElement, getContainerIdOf, getTextSignature, planContainerExpansion } from "./containerFit.js";
-import { measureTextBlock } from "./textMeasure.js";
+import { measureTextBlock, wrapForContainer } from "./textMeasure.js";
 
 const EDITOR_SELECTOR = ".excalidraw-textEditorContainer textarea";
 
@@ -21,6 +21,7 @@ export function useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled }) {
   const pendingRef = useRef(new Set());      // containerIds waiting for the next frame
   const liveTextRef = useRef(new Map());     // textId -> text currently in the editor
   const frameRef = useRef(0);
+  const editRef = useRef(null);              // { textId, containerId, box }: the shape being written in and the size it has by our count
 
   const flush = useCallback(() => {
     frameRef.current = 0;
@@ -33,9 +34,17 @@ export function useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled }) {
       elements: all,
       containerIds: ids,
       measure: measureTextBlock,
+      wrap: wrapForContainer,
       liveTextById: liveTextRef.current,
+      basisById: new Map(editRef.current ? [[editRef.current.containerId, editRef.current.box]] : []),
       editingTextId: api.getAppState?.()?.editingTextElement?.id ?? null,
     });
+    const edit = editRef.current;
+    if (edit && ids.includes(edit.containerId)) {
+      const patch = patches.get(edit.containerId);
+      if (patch && "width" in patch) edit.box = { x: patch.x, y: patch.y, width: patch.width, height: patch.height };
+      if (edit.done) editRef.current = null;
+    }
     if (!patches.size) return;
     // EVENTUALLY: the resize joins the next undo step instead of making its own.
     api.updateScene({
@@ -64,6 +73,13 @@ export function useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled }) {
   const onSceneChange = useCallback((elements, appState) => {
     if (!enabledRef.current || !Array.isArray(elements)) return;
     const editingId = appState?.editingTextElement?.id ?? null;
+    const edit = editRef.current;
+    if (edit && edit.textId !== editingId && !edit.done) {
+      // The editor sets the height once more when it closes: fit one last time.
+      edit.done = true;
+      pendingRef.current.add(edit.containerId);
+      schedule();
+    }
     const watched = new Set(Object.entries(appState?.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id));
     if (editingId) watched.add(editingId);
     // Nothing selected or being edited means nothing to fit; skip indexing the whole scene.
@@ -75,9 +91,12 @@ export function useContainerAutoExpand({ apiRef, canEdit, viewModeEnabled }) {
       if (!containerId) continue;
       const container = byId.get(containerId);
       const textElement = getBoundTextElement(container, byId);
+      if (textElement && textElement.id === editingId && editRef.current?.textId !== editingId) {
+        editRef.current = { textId: editingId, containerId, box: { x: container.x, y: container.y, width: container.width, height: container.height } };
+      }
       if (textElement) consider(container, textElement, { editing: textElement.id === editingId });
     }
-  }, [consider]);
+  }, [consider, schedule]);
 
   // Typing: act on the editor's own text so the box tracks every keystroke.
   useEffect(() => {

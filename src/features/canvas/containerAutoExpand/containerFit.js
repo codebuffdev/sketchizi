@@ -14,6 +14,12 @@ export const FIT_SHAPE_TYPES = new Set(["rectangle", "ellipse", "diamond"]);
 
 // A rectangle's text box can use the whole shape. Text must sit inside the
 // inscribed rectangle of an ellipse (1/sqrt2 of the box) or diamond (1/2).
+/**
+ * A shape grows with its text up to this width (or to the width it was drawn with); after that the text goes on in a new line.
+ * Without an end a long name ran over the shapes beside it.
+ */
+export const GROW_WIDTH = { rectangle: 280, ellipse: 330, diamond: 390 };
+
 const INSCRIBE_FACTOR = { rectangle: 1, ellipse: Math.SQRT2, diamond: 2 };
 
 const EPSILON = 0.5;
@@ -115,11 +121,13 @@ export function remapAttachedPoint(point, oldBox, newBox, angle = 0) {
  * @param {object[]} options.elements              non-deleted scene elements
  * @param {Iterable<string>} options.containerIds  containers whose text changed
  * @param {(args:{text:string,fontSize:number,fontFamily:number,lineHeight:number})=>{width:number,height:number}} options.measure
+ * @param {(args:object)=>string} [options.wrap]   the text with line breaks for a container of a given width; without it shapes grow as wide as their text
  * @param {Map<string,string>} [options.liveTextById] live editor text, by text element id
+ * @param {Map<string,object>} [options.basisById] the box a container had before the text editor touched its height, by container id
  * @param {string|null} [options.editingTextId]      text element currently being edited
  * @returns {Map<string, object>} elementId -> patch (version fields already bumped)
  */
-export function planContainerExpansion({ elements, containerIds, measure, liveTextById = new Map(), editingTextId = null }) {
+export function planContainerExpansion({ elements, containerIds, measure, wrap = null, liveTextById = new Map(), basisById = new Map(), editingTextId = null }) {
   const byId = new Map(elements.filter((el) => el && !el.isDeleted).map((el) => [el.id, el]));
   const patches = new Map();
   const resized = [];
@@ -129,24 +137,44 @@ export function planContainerExpansion({ elements, containerIds, measure, liveTe
     if (!container || container.locked || !fits(container)) continue;
     const textElement = getBoundTextElement(container, byId);
     if (!textElement) continue;
+    // While text is written the editor sets the height too, from the top edge. Fitting around the centre of that box would push
+    // the shape up with every letter, so the box it had before counts.
+    const basis = basisById.get(id);
+    const box = basis && near(basis.x, container.x) && near(basis.y, container.y) && near(basis.width, container.width)
+      ? { ...container, height: basis.height } : container;
 
     const sourceText = liveTextById.get(textElement.id) ?? textElement.originalText ?? textElement.text ?? "";
     const lineHeight = Number(textElement.lineHeight) || 1.25;
-    const measured = sourceText.length
+    let measured = sourceText.length
       ? measure({ text: sourceText, fontSize: textElement.fontSize, fontFamily: textElement.fontFamily, lineHeight })
       : { width: 0, height: 0 };
 
     // The floor is the size the user gave the shape: its size before any
     // auto-growth, or whatever it is now if it was resized by hand since.
     const record = container.customData?.autoFit;
-    const manuallyResized = !record || !near(container.width, record.appliedWidth) || !near(container.height, record.appliedHeight);
-    const minWidth = manuallyResized ? container.width : record.minWidth;
-    const minHeight = manuallyResized ? container.height : record.minHeight;
+    const manuallyResized = !record || !near(box.width, record.appliedWidth) || !near(box.height, record.appliedHeight);
+    const minWidth = manuallyResized ? box.width : record.minWidth;
+    const minHeight = manuallyResized ? box.height : record.minHeight;
+
+    // A shape that an earlier version let grow wider keeps that width.
+    const widest = Math.max(GROW_WIDTH[container.type] ?? 0, minWidth, manuallyResized ? 0 : record.appliedWidth);
+    let shown = sourceText, full = false;
+    if (wrap && measured.width > 0 && computeContainerFit({ container, textWidth: measured.width, textHeight: 0, minWidth, minHeight }).width > widest) {
+      full = true;
+      shown = wrap({ text: sourceText, fontSize: textElement.fontSize, fontFamily: textElement.fontFamily, container: { ...container, width: widest }, textElement });
+      measured = measure({ text: shown, fontSize: textElement.fontSize, fontFamily: textElement.fontFamily, lineHeight });
+    }
 
     const fit = computeContainerFit({
-      container, textWidth: measured.width, textHeight: measured.height,
-      textAlign: textElement.textAlign, minWidth, minHeight,
+      container: box, textWidth: measured.width, textHeight: measured.height,
+      textAlign: textElement.textAlign, minWidth: full ? widest : minWidth, minHeight,
     });
+    // The editor breaks lines a little wider than the margin here; the shape must not grow past its end for that.
+    if (full && fit.width > widest) {
+      fit.x += (fit.width - widest) * (textElement.textAlign === "left" ? 0 : textElement.textAlign === "right" ? 1 : 0.5);
+      fit.width = widest;
+      fit.textX = fit.x + (widest - measured.width) / 2;
+    }
 
     const nextRecord = { minWidth, minHeight, appliedWidth: fit.width, appliedHeight: fit.height };
     const recordChanged = !record || record.minWidth !== minWidth || record.minHeight !== minHeight
@@ -163,15 +191,13 @@ export function planContainerExpansion({ elements, containerIds, measure, liveTe
     if (boxChanged) resized.push({ container, box: fit });
 
     // Re-centre the text. While it is being edited Excalidraw owns its string, so
-    // only geometry is touched; afterwards stale wrap breaks are dropped, since the
-    // container is now wide enough for every line.
+    // only geometry is touched; afterwards it gets the breaks that fit the new width.
     if (measured.width > 0) {
       const textPatch = {
         x: fit.textX, y: fit.textY, width: measured.width, height: measured.height,
         angle: container.angle || 0,
       };
-      const original = textElement.originalText ?? textElement.text;
-      if (editingTextId !== textElement.id && original !== textElement.text) textPatch.text = original;
+      if (editingTextId !== textElement.id && shown !== textElement.text) textPatch.text = shown;
       const textChanged = Object.entries(textPatch).some(([key, value]) => (typeof value === "number" ? !near(textElement[key], value) : textElement[key] !== value));
       if (textChanged) patches.set(textElement.id, { ...bumpFields(textElement), ...textPatch });
     }

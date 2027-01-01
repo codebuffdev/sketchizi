@@ -3,6 +3,7 @@
 // height = lines * fontSize * lineHeight, both at 1x world scale.
 
 import * as excalidrawCommon from "@excalidraw/common";
+import { getBoundTextMaxWidth, wrapText } from "@excalidraw/element";
 
 // Fallback only used if the pinned @excalidraw/common stops exporting getFontString.
 const FALLBACK_FAMILIES = {
@@ -30,4 +31,9 @@ export function measureTextBlock({ text, fontSize, fontFamily, lineHeight }) {
   const lines = String(text).split("\n");
   const width = lines.reduce((max, line) => Math.max(max, context.measureText(line).width), 0);
   return { width: Math.ceil(width), height: lines.length * fontSize * lineHeight };
+}
+
+/** The text with the line breaks the editor itself gives it in a container of this width. */
+export function wrapForContainer({ text, fontSize, fontFamily, container, textElement }) {
+  return wrapText(String(text), fontString(fontSize, fontFamily), getBoundTextMaxWidth(container, textElement));
 }

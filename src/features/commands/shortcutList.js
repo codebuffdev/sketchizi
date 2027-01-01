@@ -56,6 +56,11 @@ export function shortcutColumns(mac) {
         row("Export", "Ctrl+Shift+E"),
         row("Ask AI", "Alt+A"),
       ] },
+      { title: "On a selected shape", rows: [
+        row("Write in it", "Enter"),
+        row("Connected shape beside it", "Ctrl+Arrow"),
+        row("Copy beside it", "Ctrl+D"),
+      ] },
       { title: "While you draw an arrow", rows: [
         row("Finish it", "Enter", "Double-click"),
         row("Turn freely", "Alt"),

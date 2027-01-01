@@ -113,7 +113,7 @@ test("Zoom to Fit / recenter frame the real elements, not the overscroll padding
     const source = read(file);
     assert.ok(!/scrollbarModel|computePaddedScrollBounds|overscrollPad/.test(source), `${file} must not use scroll bounds`);
   }
-  assert.match(read("src/features/canvas/mapRadar.js"), /setViewport\(\{ target: elements, fit: "contain", /);
+  assert.match(read("src/features/canvas/mapRadar.js"), /setViewport\(\{ target: elements, fit: "scale-down", /);
   const bar = read("src/components/app/CanvasScrollbars.jsx");
   assert.match(bar, /computeScrollState/);
   assert.ok(!/scrollToContent|setViewport/.test(bar), "the scrollbar never moves the camera to fit anything");

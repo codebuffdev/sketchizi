@@ -20,7 +20,7 @@ test('Fit to content is offered from the Map header and the F shortcut', () => {
 
 test('fit action delegates to native viewport APIs and ignores deleted elements', () => {
   assert.match(mapRadar, /getSceneElements\(\)\.filter\(\(element\) => !element\.isDeleted\)/);
-  assert.match(mapRadar, /api\.setViewport\(\{ target: elements, fit: "contain", /);
+  assert.match(mapRadar, /api\.setViewport\(\{ target: elements, fit: "scale-down", /);
   assert.match(mapRadar, /api\.scrollToContent\?\.\(elements, \{ fitToViewport: true, animate: true \}\)/);
   assert.match(preferences, /fitToContent\(apiRef\.current\)/, "the F key is the same action, not a copy of it");
 });

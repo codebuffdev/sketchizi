@@ -129,3 +129,49 @@ test("container lookup and signatures", () => {
   assert.notEqual(getTextSignature(text), getTextSignature({ ...text, fontSize: 28 }));
   assert.notEqual(getTextSignature(text), getTextSignature(text, "typing"));
 });
+
+// 8px per character; breaks between words like the editor does, in the width it uses (5px on each side).
+const wrap = ({ text, container }) => text.split("\n").map((line) => {
+  const out = [""];
+  for (const word of line.split(" ")) {
+    const next = out.at(-1) ? `${out.at(-1)} ${word}` : word;
+    if (next.length * 8 > container.width - 10 && out.at(-1)) out.push(word); else out[out.length - 1] = next;
+  }
+  return out.join("\n");
+}).join("\n");
+
+test("a long name grows the box to 280 px at most, then goes on in a new line", () => {
+  const long = "Customer orders service that also talks to the payment provider and sends mail";
+  let elements = [rect(), label("")];
+  for (let n = 1; n <= long.length; n += 1) { // typed letter by letter: the width must not creep up
+    elements = [elements[0], { ...elements[1], originalText: long.slice(0, n) }];
+    elements = apply(elements, plan(elements, { wrap }));
+    assert.ok(elements[0].width <= 280, `${elements[0].width} at ${n}`);
+    assert.ok(Math.abs(elements[0].x + elements[0].width / 2 - 160) <= 0.5, "stays centred");
+  }
+  assert.equal(elements[0].width, 280);
+  assert.equal(elements[1].originalText, long);
+  assert.equal(elements[1].text.replaceAll("\n", " "), long);
+  assert.equal(elements[0].height, elements[1].text.split("\n").length * 25 + 24);
+});
+
+test("a box drawn wider, or grown wider by an earlier version, keeps its width", () => {
+  const long = "x ".repeat(60).trim();
+  assert.equal(apply([rect({ width: 400 }), label(long)], plan([rect({ width: 400 }), label(long)], { wrap }))[0].width, 400);
+  const old = rect({ width: 700, customData: { autoFit: { minWidth: 120, minHeight: 60, appliedWidth: 700, appliedHeight: 60 } } });
+  assert.equal(apply([old, label(long)], plan([old, label(long)], { wrap }))[0].width, 700);
+});
+
+test("a shape does not drift while the editor changes its height from the top on every letter", () => {
+  const long = "Orders service that talks to the payment provider and to nobody else at all";
+  for (const type of ["rectangle", "ellipse", "diamond"]) {
+    let elements = [rect({ type }), label("")], basis = elements[0];
+    for (let n = 1; n <= long.length; n += 1) {
+      elements = [{ ...elements[0], height: Math.max(60, elements[0].height - 20) }, { ...elements[1], originalText: long.slice(0, n) }];
+      elements = apply(elements, plan(elements, { wrap, basisById: new Map([["box", basis]]) }));
+      basis = elements[0];
+      assert.ok(Math.abs(elements[0].y + elements[0].height / 2 - 130) <= 0.5, `${type} at ${n}: ${elements[0].y}`);
+    }
+    assert.equal(elements[0].customData.autoFit.minHeight, 60);
+  }
+});

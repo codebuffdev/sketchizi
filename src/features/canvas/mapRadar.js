@@ -233,13 +233,13 @@ export function radarFill(color, isDark) {
 
 // ---- actions ----------------------------------------------------------------
 
-/** Frame all visible content. Same behaviour as the F shortcut. */
+/** Frame all visible content. Same behaviour as the F shortcut. Never closer than 100%: one small box would fill the screen. */
 export function fitToContent(api) {
   if (!api) return false;
   const elements = api.getSceneElements().filter((element) => !element.isDeleted);
   if (!elements.length) return false;
   const under = barRoom(api.getAppState?.().offsetTop), room = under && under + 24; // 24: the round handle above a selection
-  if (api.setViewport) api.setViewport({ target: elements, fit: "contain", ...(room ? { offsets: { top: room } } : null) });
+  if (api.setViewport) api.setViewport({ target: elements, fit: "scale-down", ...(room ? { offsets: { top: room } } : null) });
   else api.scrollToContent?.(elements, { fitToViewport: true, animate: true });
   return true;
 }

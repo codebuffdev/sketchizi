@@ -112,7 +112,7 @@ test("everywhere, view and panels", async ({ page }) => {
   await page.keyboard.press("Control+-"); await expect(zoom).not.toHaveText("100%");
   await page.keyboard.press("Control+0"); await expect(zoom).toHaveText("100%");
   await page.keyboard.press("Control+-"); await expect(zoom).not.toHaveText("100%");
-  await page.keyboard.press("f"); await expect.poll(async () => parseInt(await zoom.textContent(), 10)).toBeGreaterThan(100);
+  await page.keyboard.press("f"); await expect(zoom).toHaveText("100%"); // one small shape: never closer than that
   await page.waitForTimeout(600); // the view glides there
   await expect(inUse(page)).toHaveAttribute("aria-label", /Rectangle/); // the editor's Frame tool has the same key
   await page.keyboard.press("Control+0"); await expect(zoom).toHaveText("100%");

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import "./ShapeMeasurements.css";
+import { isLearned, markLearned, wantsHint } from "../../features/canvas/writeHint.js";
 import { getLiveSelectedElements, getDisplayedCanvasBackground } from "../../features/canvas/liveSelection.js";
 
 
@@ -26,7 +27,7 @@ export function getSelectedShapeBounds(elements) {
   if (width < 1 || height < 1) return null;
   const left = shape.x + Math.min(0, shape.width);
   const top = shape.y + Math.min(0, shape.height);
-  return { left, top, width, height, angle: shape.angle || 0, type: shape.type };
+  return { left, top, width, height, angle: shape.angle || 0, type: shape.type, shape };
 }
 
 // With a transparent scene background the colour on screen is whatever the canvas root (or an ancestor) paints.
@@ -38,7 +39,7 @@ function paintedBackgroundOf(node) {
   return null;
 }
 
-export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevision, viewModeEnabled, canvasRootRef, isDarkTheme }) {
+export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevision, viewModeEnabled, canEdit = true, canvasRootRef, isDarkTheme }) {
   // Geometry comes from the live scene, not the `selectedElements` snapshot: that snapshot is refreshed by a
   // coalesced pipeline and can lag behind a moved / resized shape, which left the labels stranded beside it.
   // `selectedElements` and `canvasRevision` are only the re-render triggers.
@@ -63,6 +64,13 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [api, selectedElements, canvasRevision, liveTick],
   );
+  const hinting = Boolean(canEdit && !viewModeEnabled && bounds && !isLearned() && wantsHint(bounds.shape, 1));
+  useEffect(() => {
+    if (!hinting) return undefined;
+    const onKey = (event) => { if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target?.closest?.("input, textarea, button, [contenteditable='true']")) markLearned(); };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [hinting]);
   if (viewModeEnabled || !bounds || Math.abs(bounds.angle) > 0.001) return null;
   const state = api?.getAppState?.();
   if (!state || state.selectedElementsAreBeingDragged) return null; // moving it does not change its size
@@ -85,6 +93,8 @@ export default function ShapeMeasurements({ apiRef, selectedElements, canvasRevi
   const isCircle = isEllipse && Math.abs(bounds.width - bounds.height) <= 0.01 * Math.max(bounds.width, bounds.height);
   return createPortal(
     <div className="sk-shape-measurements" aria-hidden="true" data-canvas-churn="" style={{ "--sk-measure-canvas-bg": getDisplayedCanvasBackground(state) || paintedBackgroundOf(canvasRootRef?.current) || (isDarkTheme ? "#121212" : "#ffffff") }}>
+      {hinting && !state.editingTextElement && !state.newElement && !state.resizingElement && wantsHint(bounds.shape, zoom) && matchMedia("(hover: hover)").matches
+        && <span className="sk-write-hint" style={{ left: x + width / 2, top: y + height * (isEllipse ? 0.68 : 0.5) }}><kbd>Enter</kbd> to write</span>}
       {isEllipse ? (
         <>
           <svg className="sk-shape-radius-guide" style={{ left: x, top: y, width, height }}

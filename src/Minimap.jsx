@@ -32,7 +32,7 @@ export default function Minimap({
               const api = apiRef.current;
               if (!api) return;
               const elements = api.getSceneElements().filter((element) => !element.isDeleted);
-              if (api.setViewport) api.setViewport({ target: elements, fit: "contain" });
+              if (api.setViewport) api.setViewport({ target: elements, fit: "scale-down" });
               else api.scrollToContent?.(elements, { fitToViewport: true, animate: true });
             }}
             title="Fit diagram"
@@ -169,7 +169,7 @@ export default function Minimap({
               const api = apiRef.current;
               if (!api) return;
               const elements = api.getSceneElements().filter((element) => !element.isDeleted);
-              if (api.setViewport) api.setViewport({ target: elements, fit: "contain" });
+              if (api.setViewport) api.setViewport({ target: elements, fit: "scale-down" });
               else api.scrollToContent?.(elements, { fitToViewport: true, animate: true });
             }}
         >Fit</button>

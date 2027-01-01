@@ -1,0 +1,26 @@
+/* The editor's right-click menu in the look of the other menus. Above the bars; the labels on the drawing hide while it is open. */
+.canvas .excalidraw .context-menu-popover { z-index: 10100; }
+html[data-canvas-menu] :is(.sk-shape-measurements, .sketchizi-text-size-layer, .sk-arrow-editor) { visibility: hidden; }
+.canvas .excalidraw .context-menu {
+  --cm-panel: #fff; --cm-ink: #171b22; --cm-soft: #545e6d; --cm-hover: #eef1f5; --cm-line: #d5dbe4; --cm-danger: #b3261e; --cm-shade: rgb(23 27 34 / 18%);
+  box-sizing: border-box; min-width: 224px; padding: 5px; border: 1px solid var(--cm-line); border-radius: 12px; outline: 0;
+  background: var(--cm-panel); box-shadow: 0 12px 32px var(--cm-shade); font: 13.5px/1.3 Inter, "Segoe UI", system-ui, sans-serif;
+}
+.canvas .excalidraw.theme--dark .context-menu {
+  --cm-panel: #1d2128; --cm-ink: #f1f3f6; --cm-soft: #b4bcc8; --cm-hover: #282e38; --cm-line: #343b47; --cm-danger: #ff9d94; --cm-shade: rgb(0 0 0 / 45%);
+}
+.canvas .excalidraw .context-menu-popover, .canvas .excalidraw .context-menu-popover:focus { outline: 0; border: 0; box-shadow: none; }
+.canvas .excalidraw .context-menu .context-menu-item {
+  display: flex; align-items: center; gap: 20px; min-height: 27px; padding: 3px 9px; border-radius: 7px; background: none; color: var(--cm-ink); font: inherit;
+}
+.canvas .excalidraw .context-menu .context-menu-item .context-menu-item__label { flex: 1; margin: 0; color: inherit; }
+.canvas .excalidraw .context-menu .context-menu-item .context-menu-item__shortcut { padding: 0; border: 0; background: none; box-shadow: none; color: var(--cm-soft); font: 12px Inter, "Segoe UI", system-ui, sans-serif; opacity: 1; }
+.canvas .excalidraw .context-menu .context-menu-item:is(:hover, :focus-visible), .canvas .excalidraw .context-menu .context-menu-item.dangerous:is(:hover, :focus-visible) { outline: 0 !important; box-shadow: none !important; background: var(--cm-hover); color: var(--cm-ink); }
+.canvas .excalidraw .context-menu .context-menu-item.dangerous .context-menu-item__label, .canvas .excalidraw .context-menu .context-menu-item.dangerous:hover .context-menu-item__label { color: var(--cm-danger); }
+.canvas .excalidraw .context-menu .context-menu-item.checkmark::before { position: static; order: 2; margin: 0; }
+.canvas .excalidraw .context-menu .context-menu-item-separator { height: 0; margin: 4px 9px; border: 0; border-top: 1px solid var(--cm-line); }
+/* Not here: what belongs to the editor's own library and panels, which Sketchizi does not use, and what the View panel has. */
+.canvas .excalidraw .context-menu li:is([data-testid="addToLibrary"], [data-testid="copyElementLink"], [data-testid="stats"], [data-testid="gridMode"], [data-testid="zenMode"]),
+.canvas .excalidraw .context-menu li[data-testid="addToLibrary"] + hr { display: none; }
+/* Ctrl+K is Search in Sketchizi. */
+.canvas .excalidraw .context-menu li[data-testid="hyperlink"] .context-menu-item__shortcut { display: none; }

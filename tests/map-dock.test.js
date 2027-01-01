@@ -147,7 +147,7 @@ test("Fit is a no-op on an empty canvas and delegates to the viewport API otherw
   const el = rect("y", 0, 0, 10, 10);
   const api = { getSceneElements: () => [el], setViewport: (o) => calls.push(o) };
   assert.equal(fitToContent(api), true);
-  assert.deepEqual(calls, [{ target: [el], fit: "contain" }]);
+  assert.deepEqual(calls, [{ target: [el], fit: "scale-down" }]);
   assert.equal(fitToContent(null), false);
 });
 

@@ -43,3 +43,7 @@
 .sk-shape-radius-guide line{stroke:currentColor;stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:5 4}
 .sk-shape-radius-guide circle{fill:currentColor;stroke:var(--sk-measure-canvas-bg);stroke-width:1.5;vector-effect:non-scaling-stroke}
 .sk-shape-radius-label{z-index:1}
+
+.sk-write-hint { position: absolute; transform: translate(-50%, -50%); color: #6b7280; font: 500 12.5px/1.2 Inter, "Segoe UI", system-ui, sans-serif; white-space: nowrap; }
+.sk-write-hint kbd { margin-right: 3px; padding: 1px 6px; border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 5px; background: none; color: inherit; font: inherit; box-shadow: none; }
+[data-theme="dark"] .sk-write-hint, .theme-dark .sk-write-hint { color: #a3adbb; }
