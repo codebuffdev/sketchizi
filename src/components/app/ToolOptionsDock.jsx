@@ -31,7 +31,7 @@ import { inertAttr } from "../../utils/inertAttribute.js";
 import PhoneStyleBar, { deleteSelection } from "./phone/PhoneStyleBar.jsx";
 import { TOOL_STYLE_EVENT } from "./phone/PhoneDock.jsx";
 import { useOneBar } from "../../features/hud/useOneBar.js";
-import { Choices, ColorDot, ColorInput, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, RecentColors, Separator, SteadinessSlider, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
+import { Choices, ColorDot, ColorInput, ICONS, IconButton, LayerRow, LayerStrip, LineSample, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, RecentColors, Separator, SteadinessSlider, TargetIcon, keepFocus, useOptionsPanel } from "./optionsBar/optionsBarParts.jsx";
 import { getSteadiness, setSteadiness } from "../../features/canvas/mousePen.js";
 import { DockIcon } from "./primaryDockIcons.jsx";
 import { findChild, findSlot } from "./primaryDockModel.js";
@@ -655,7 +655,7 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       {isShape && compact && !(isPhone && isSelection) && <Choices label="Color applies to" value={shapeColorTarget} onChange={setShapeColorTarget} options={[{ value: "stroke", label: "Stroke" }, { value: "fill", label: "Fill" }]} />}
       {isShape && !compact && (
         <div className="sk-opt-target" role="group" aria-label="Color applies to">
-          {[["stroke", "Line"], ["fill", "Fill"]].map(([value, label]) => <button key={value} type="button" aria-pressed={shapeColorTarget === value} onMouseDown={keepFocus} onClick={() => setShapeColorTarget(value)}>{label}</button>)}
+          {[["stroke", "Line"], ["fill", "Fill"]].map(([value, label]) => <button key={value} type="button" aria-pressed={shapeColorTarget === value} onMouseDown={keepFocus} aria-label={label} title={value === "stroke" ? "Line color" : "Fill color"} onClick={() => setShapeColorTarget(value)}><TargetIcon kind={value} color={value === "stroke" ? displayColorForTheme(strokeColor, appState.theme) : fillColor} /></button>)}
         </div>
       )}
       <div className="sk-opt-swatches" role="group" aria-label={isStamp ? "Stamp color" : isNote ? "Note color" : iconOnlySelection ? "Icon color" : filling ? "Fill color" : "Stroke color"}>
@@ -714,17 +714,16 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const roughnessIcons = <Choices label="Sketchiness" value={roughness} onChange={(value) => update({ roughness: Number(value) })} options={withIcons(ROUGHNESS, SKETCH_ICONS)} />;
   const headChoices = (key, label, value, flip) => <Choices label={label} value={value} onChange={setArrowhead(key)} options={withIcons(ARROWHEADS, HEAD_ICONS, flip)} />;
   const roughnessName = ROUGHNESS.find(([value]) => value === Number(roughness))?.[1] || "Clean";
-  const word = (text) => <span className="sk-opt-word">{text}</span>;
   const inlineControls = !compact && (
     <>
       {isHighlighter && <IconButton name="Filled" pressed={fillColor !== "transparent"} onClick={() => toggleHighlighterFill(fillColor === "transparent")}><OptIcon d={ICONS.filled} /></IconButton>}
-      {showStrokeWidth && <MenuButton name={`Width: ${strokeWidth}${widthUnit}`} open={openId === "width"} onClick={() => togglePanel("width")}>{word("Width")}<span className="sk-opt-count">{strokeWidth}</span></MenuButton>}
-      {showStrokeStyle && !isShape && <MenuButton name={`Line style: ${strokeStyle}`} open={openId === "style"} onClick={() => togglePanel("style")}>{word("Style")}<span>{LINE_STYLES.find(([value]) => value === strokeStyle)?.[1] || "Solid"}</span></MenuButton>}
-      {isMousePenTool && <MenuButton name={`Steadiness: ${steadiness}%`} open={openId === "steady"} onClick={() => togglePanel("steady")}>{word("Steady")}<span className="sk-opt-count">{steadiness}</span></MenuButton>}
+      {showStrokeWidth && <MenuButton name={`Width: ${strokeWidth}${widthUnit}`} open={openId === "width"} onClick={() => togglePanel("width")}><OptIcon d={ICONS.lineWidth} /></MenuButton>}
+      {showStrokeStyle && !isShape && <MenuButton name={`Line style: ${strokeStyle}`} open={openId === "style"} onClick={() => togglePanel("style")}><LineSample dash={strokeStyle} length={30} /></MenuButton>}
+      {isMousePenTool && <MenuButton name={`Steadiness: ${steadiness}%`} open={openId === "steady"} onClick={() => togglePanel("steady")}><OptIcon d={ICONS.steady} /></MenuButton>}
       {isDraw && <IconButton name="Pen pressure" title="Pen pressure: thicker when you press harder" pressed={Boolean(pressure)} onClick={() => update({ pressure: !pressure })}><OptIcon d={ICONS.pressure} /></IconButton>}
-      {isLine && <MenuButton name={`Path: ${lineGeometry}`} open={openId === "path"} onClick={() => togglePanel("path")}>{word("Path")}<OptGlyph d={PATH_ICONS[lineGeometry] || PATH_ICONS.straight} /></MenuButton>}
+      {isLine && <MenuButton name={`Path: ${lineGeometry}`} open={openId === "path"} onClick={() => togglePanel("path")}><OptGlyph d={PATH_ICONS[lineGeometry] || PATH_ICONS.straight} /></MenuButton>}
       {type === "arrow" && <>
-        <MenuButton name={`Start arrowhead: ${startHead}`} open={openId === "start"} onClick={() => togglePanel("start")}>{word("Ends")}<OptGlyph d={HEAD_ICONS[startHead] || HEAD_ICONS.arrow} flip /></MenuButton>
+        <MenuButton name={`Start arrowhead: ${startHead}`} open={openId === "start"} onClick={() => togglePanel("start")}><OptGlyph d={HEAD_ICONS[startHead] || HEAD_ICONS.arrow} flip /></MenuButton>
         <MenuButton name={`End arrowhead: ${endHead}`} open={openId === "end"} onClick={() => togglePanel("end")}><OptGlyph d={HEAD_ICONS[endHead] || HEAD_ICONS.arrow} /></MenuButton>
       </>}
     </>
@@ -733,10 +732,10 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   const moreRows = named && (
     <>
       {isShape && <PanelRow label="Line style">{styleControls}</PanelRow>}
-      {showCorners && <PanelRow label="Corners"><Choices label="Round corners" value={activeRoundness ? "round" : "sharp"} onChange={(value) => setCorners(value === "round")} options={[{ value: "sharp", label: "Sharp" }, { value: "round", label: "Round" }]} /></PanelRow>}
+      {showCorners && <PanelRow label="Corners"><Choices label="Round corners" value={activeRoundness ? "round" : "sharp"} onChange={(value) => setCorners(value === "round")} options={withIcons([["sharp", "Sharp"], ["round", "Round"]], { sharp: ICONS.sharpCorners, round: ICONS.roundCorners })} /></PanelRow>}
       {isShape && <PanelRow label="Fill pattern"><Choices label="Fill style" value={shownFillStyle} onChange={setFillStyle} options={withIcons(fillStyles, FILL_ICONS)} /></PanelRow>}
       {showRoughness && <PanelRow label="Sketchiness">{roughnessIcons}</PanelRow>}
-      {type === "arrow" && <PanelRow label="Direction"><Choices label="Arrow direction" onChange={swapArrowheadEnds} options={[{ value: "swap", label: "Swap ends", name: "Swap ends: start and end arrowheads" }]} /></PanelRow>}
+      {type === "arrow" && <PanelRow label="Direction"><Choices label="Arrow direction" onChange={swapArrowheadEnds} options={[{ value: "swap", label: "Swap ends", name: "Swap ends: start and end arrowheads", glyph: <OptIcon d={ICONS.swap} /> }]} /></PanelRow>}
       {hasLayerTarget && <PanelRow label="Layer"><LayerStrip onMove={moveLayers} /></PanelRow>}
     </>
   );
@@ -780,7 +779,9 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
   );
   const isOneStamp = isStamp && selected.filter(stampFillOf).length === 1; // its parts stay where they are
   const arrangeButton = selected.length >= 2 && !isOneStamp && (
-    <PanelButton label={tidiesNotes ? "Tidy" : "Align"} name="Align & Arrange" open={openId === "arrange"} stacked={compact} onClick={() => togglePanel("arrange")}><OptIcon d={ICONS.arrange} /></PanelButton>
+    compact || iconBarClosed
+      ? <PanelButton label={tidiesNotes ? "Tidy" : "Align"} name="Align & Arrange" open={openId === "arrange"} stacked={compact} onClick={() => togglePanel("arrange")}><OptIcon d={ICONS.arrange} /></PanelButton>
+      : <MenuButton name="Align & Arrange" open={openId === "arrange"} onClick={() => togglePanel("arrange")}><OptIcon d={ICONS.arrange} /></MenuButton>
   );
 
   // Phones: the kinds of the armed tool (rectangle, ellipse...) are also one tap away here, next to its style.

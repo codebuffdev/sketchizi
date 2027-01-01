@@ -5,8 +5,10 @@ import { NumberRow, SettingRow } from "./SettingRow.jsx";
 import { formatRps, nodeCapacity } from "./trafficSimulator.js";
 
 const MACHINE_ROWS = [["cpu", "CPUs", ""], ["memory", "Memory", "GB"], ["disk", "Disk", "GB"]];
+import { ICONS, LineSample, OptIcon } from "../../components/app/optionsBar/optionsBarParts.jsx";
 import { Icon, PrimitiveIcon } from "./PrimitiveIcon.jsx";
 
+const HEALTH_ICONS = { healthy: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M8.5 12.2l2.5 2.5 4.5-5", degraded: "M12 4.5 21 19.5H3zM12 10.5v4M12 17h.01", down: "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M9.3 9.3l5.4 5.4M14.7 9.3l-5.4 5.4" };
 const HEALTH_LABEL = { healthy: "Healthy", degraded: "Degraded", down: "Down" };
 const STATUS_LABEL = { healthy: "Healthy", elevated: "Nearly full", overloaded: "Full", down: "Down" };
 
@@ -70,9 +72,9 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
                 onChange={(e) => patchNode({ text: e.target.value }, true)} onBlur={(e) => patchNode({ text: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
             )}
             {!isAnnotation && <button type="button" className="sd-icon-assign-btn" disabled={!canEdit}
-              title="Insert or change tech icon" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onOpenIconLibrary?.(item); }}>Icon +</button>}
+              title="Insert or change tech icon" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => { event.stopPropagation(); onOpenIconLibrary?.(item); }}><span className="dock-glyph"><OptIcon d="M14 4H5v15h15v-8M5 16l4-4 7 7M18 3v6M15 6h6" size={17} /></span><span className="dock-word">Icon +</span></button>}
             {!isAnnotation && item.customIcon && <button type="button" className="sd-icon-reset-btn" disabled={!canEdit}
-              title="Reset to primitive icon" onClick={() => patchNode({ customIcon: null })}>Reset icon</button>}
+              title="Reset to primitive icon" onClick={() => patchNode({ customIcon: null })}><span className="dock-glyph"><OptIcon d={ICONS.restore} size={17} /></span><span className="dock-word">Reset icon</span></button>}
           </>
         ) : (
           <span className="sd-pill-title">Connector</span>
@@ -80,8 +82,8 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
 
         {isNode && !isAnnotation && <>
           <span className="sd-divider" aria-hidden="true" />
-          <div className="sd-replica-stepper" role="group" aria-label="Replicas">
-            <span>Copies</span>
+          <div className="sd-replica-stepper" role="group" aria-label="Replicas" title="Copies: how many of it run">
+            <span className="dock-glyph"><OptIcon d="M8 8h12v12H8zM4 16V4h12" size={17} /></span><span className="dock-word">Copies</span>
             <button type="button" aria-label="Decrease replicas" disabled={!canEdit || item.replicas <= 0}
               onClick={() => patchNode({ replicas: Math.max(0, item.replicas - 1) })}>−</button>
             <b className="sd-mono">{item.replicas}</b>
@@ -100,20 +102,20 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
         ) : isNode ? (
           <div className="sd-seg-mini" role="radiogroup" aria-label="Health override">
             {HEALTH_OVERRIDES.map((h) => <button key={h} type="button" role="radio" aria-checked={item.health === h} disabled={!canEdit}
-              className={`is-health-${h}${item.health === h ? " is-active" : ""}`} onClick={() => patchNode({ health: h })}>{HEALTH_LABEL[h]}</button>)}
+              className={`is-health-${h}${item.health === h ? " is-active" : ""}`} title={HEALTH_LABEL[h]} onClick={() => patchNode({ health: h })}><span className="dock-glyph"><OptIcon d={HEALTH_ICONS[h]} size={17} /></span><span className="dock-word">{HEALTH_LABEL[h]}</span></button>)}
           </div>
         ) : (
           <>
-          <label className="sd-edge-protocol-wrap"><span>Protocol</span>
+          <label className="sd-edge-protocol-wrap"><span className="dock-word">Protocol</span>
             <select className="sd-edge-protocol" aria-label="Protocol" value={item.protocol} disabled={!canEdit}
               onChange={(event) => actions.updateEdge(item.id, { protocol: event.target.value })}>
               {PROTOCOLS.map((protocol) => <option key={protocol} value={protocol}>{protocol}</option>)}
             </select>
           </label>
-          <span className="sd-edge-line-label">Line</span>
+          <span className="sd-edge-line-label dock-word">Line</span>
           <div className="sd-seg-mini" role="radiogroup" aria-label="Line style">
             {["solid", "dashed"].map((s) => <button key={s} type="button" role="radio" aria-checked={item.lineStyle === s} disabled={!canEdit}
-              className={item.lineStyle === s ? "is-active" : ""} onClick={() => actions.updateEdge(item.id, { lineStyle: s })}>{s}</button>)}
+              className={item.lineStyle === s ? "is-active" : ""} title={s === "solid" ? "Solid line" : "Dashed line"} onClick={() => actions.updateEdge(item.id, { lineStyle: s })}><span className="dock-glyph"><LineSample dash={s} length={28} /></span><span className="dock-word">{s}</span></button>)}
           </div>
           </>
         )}
@@ -121,8 +123,8 @@ export default function ContextualInspectorDrawer({ selection, simulation, simul
         <span className="sd-divider" aria-hidden="true" />
 
         {!isAnnotation && <button type="button" className={`sd-pill-toggle${open ? " is-active" : ""}`} aria-expanded={open} aria-controls="sd-inspector-drawer"
-          onClick={() => (open ? onClose() : onOpenInspector?.())}>
-          Settings<Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
+          title="Settings" onClick={() => (open ? onClose() : onOpenInspector?.())}>
+          <span className="dock-glyph"><OptIcon d={ICONS.sliders} size={17} /></span><span className="dock-word">Settings</span><Icon name={open ? "chevronUp" : "chevronDown"} size={14} />
         </button>}
         <button type="button" className="sd-icon-btn is-danger" aria-label="Delete" title="Delete" disabled={!canEdit || !selection} onClick={actions.deleteSelection}>
           <Icon name="trash" />

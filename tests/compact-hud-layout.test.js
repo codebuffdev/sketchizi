@@ -31,9 +31,10 @@ test("compact HUD is the default: root class, stylesheet order, auto-fade hook",
   assert.equal(imports.at(-1), "responsive-fluid", "responsive-fluid must stay last");
   assert.equal(imports.at(-2), "phone", "the phone layout, on top of everything it shares with a computer");
   assert.equal(imports.at(-3), "drawing-dock", "the drawing dock and its options bar are laid out in one sheet");
-  assert.equal(imports.at(-4), "one-bar");
-  assert.equal(imports.at(-5), "narrow-hud", "phone overrides sit on top of the compact HUD");
-  assert.equal(imports.at(-6), "compact-hud");
+  assert.equal(imports.at(-4), "slim-bar", "the top bar as two groups, on top of the strip of the installed app");
+  assert.equal(imports.at(-5), "one-bar");
+  assert.equal(imports.at(-6), "narrow-hud", "phone overrides sit on top of the compact HUD");
+  assert.equal(imports.at(-7), "compact-hud");
 });
 
 test("laptop tokens: 10px edge, 34px pills, 12.5px type, 6px gaps", () => {

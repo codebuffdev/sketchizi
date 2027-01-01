@@ -18,6 +18,7 @@ import { withoutEmptyItems } from "./cardBody.js";
 import TopActionBar, { DockButton } from "./TopActionBar.jsx";
 import { usePageLink } from "../collaboration/usePageLink.js";
 import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
+import { barRoom } from "../canvas/barRoom.js";
 import useZoomKeys from "../canvas/useZoomKeys.js";
 import { FrameViewBar } from "../../components/app/ViewBar.jsx";
 import ViewPanel from "../../components/app/ViewPanel.jsx";
@@ -506,7 +507,8 @@ export default function ThinkingBoard({
   const visibleRect = useCallback(() => {
     const { width, height } = sizeRef.current, parts = partsRoom(stageRef.current?.closest(".tb-root"));
     if (!oneBar) return { left: 16, top: 16, width: Math.max(240, width - 32), height: Math.max(160, height - 88) };
-    if (parts) return { left: 76, top: 12, width: Math.max(240, width - 76 - (drawerOpenRef.current ? DRAWER_WIDTH + SIDE_INSET : SIDE_INSET)), height: Math.max(160, height - 12 - parts) };
+    const top0 = 12 + barRoom(stageRef.current?.getBoundingClientRect().top);
+    if (parts) return { left: 76, top: top0, width: Math.max(240, width - 76 - (drawerOpenRef.current ? DRAWER_WIDTH + SIDE_INSET : SIDE_INSET)), height: Math.max(160, height - top0 - parts) };
     const rail = width >= 1025 ? RIGHT_RAIL_INSET : SIDE_INSET;
     const right = width - (drawerOpenRef.current ? DRAWER_WIDTH + rail + SIDE_INSET : rail);
     const left = SIDE_INSET;
@@ -1417,9 +1419,9 @@ export default function ThinkingBoard({
             </label>
             {single.color && <button type="button" className="tb-tool-btn" aria-label="Reset to the type colour" title="Reset to the type colour" onClick={() => commit((b) => updateCard(b, single.id, { color: null }))}><Icon size={13}>{ICONS.close}</Icon></button>}
             <span className="tb-sep" aria-hidden="true" />
-            <button type="button" className="tb-tool-btn" title="Things to tick off: Enter adds the next one" onClick={() => actions.checklist(single.id)}><Icon size={14}>{ICONS.todo}</Icon>Checklist</button>
+            <button type="button" className="tb-tool-btn" title="Things to tick off: Enter adds the next one" onClick={() => actions.checklist(single.id)}><Icon size={14}>{ICONS.todo}</Icon><span className="dock-word">Checklist</span></button>
             {tagDraft === null ? (
-              <button type="button" className="tb-tool-btn" onClick={() => setTagDraft("")}><Icon size={14}>{ICONS.tag}</Icon>Tag</button>
+              <button type="button" className="tb-tool-btn" title="Add a tag" onClick={() => setTagDraft("")}><Icon size={14}>{ICONS.tag}</Icon><span className="dock-word">Tag</span></button>
             ) : (
               <input autoFocus className="tb-tag-input" value={tagDraft} placeholder="#tag" aria-label="New tag" onChange={(event) => setTagDraft(event.target.value)}
                 onKeyDown={(event) => { event.stopPropagation(); if (event.key === "Enter") submitTag(); if (event.key === "Escape") setTagDraft(null); }} onBlur={submitTag} />
@@ -1427,12 +1429,12 @@ export default function ThinkingBoard({
             {linkedCluster && (
               <button type="button" className="tb-tool-btn is-linked" aria-label={`Unlink from ${linkedCluster.title || "group"}`}
                 title={`Linked to “${linkedCluster.title || "Group"}”: it moves with the group. Click to unlink (the card stays where it is).`}
-                onClick={() => commit((b) => unlinkCards(b, [single.id]))}><Icon size={14}>{ICONS.unlink}</Icon>Unlink</button>
+                onClick={() => commit((b) => unlinkCards(b, [single.id]))}><Icon size={14}>{ICONS.unlink}</Icon><span className="dock-word">Unlink</span></button>
             )}
             {overCluster && (
               <button type="button" className="tb-tool-btn" aria-label={`Link to ${overCluster.title || "group"}`}
                 title={`Link to “${overCluster.title || "Group"}” so they move together`}
-                onClick={() => commit((b) => linkCardsToCluster(b, [single.id], overCluster.id))}><Icon size={14}>{ICONS.link}</Icon>Link</button>
+                onClick={() => commit((b) => linkCardsToCluster(b, [single.id], overCluster.id))}><Icon size={14}>{ICONS.link}</Icon><span className="dock-word">Link</span></button>
             )}
             <button type="button" className="tb-tool-btn" aria-label="Duplicate card" title="Duplicate (Ctrl+D)" onClick={() => { const copy = duplicateCards(boardRef.current, [single.id]); commit(copy.board); setSelected(copy.cards.map((c) => c.id)); }}><Icon size={14}>{ICONS.copy}</Icon></button>
             <button type="button" className="tb-tool-btn" aria-label="Send to Todo" title="Send to Todo" onClick={sendToTodo}><Icon size={14}>{ICONS.export}</Icon></button>

@@ -176,6 +176,7 @@ import "./styles/tab-styles.css"; // bar, button or side list: loaded over the t
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
 import "./styles/one-bar.css"; // the top bar and the view bar (from 768px up)
+import "./styles/slim-bar.css"; // the top bar as two floating groups
 import "./styles/drawing-dock.css"; // drawing tools + options bar (the only sheet that styles them)
 import "./styles/phone.css";
 import "./styles/responsive-fluid.css"; // must stay the LAST stylesheet import

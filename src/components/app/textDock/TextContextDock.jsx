@@ -66,7 +66,6 @@ function SizeInput({ value, onCommit }) {
           // Clicking the canvas / elsewhere while editing: leave edit mode like a normal blur (focus handed back is not "elsewhere").
           if (editorBridge.session && !(next instanceof Element && next.closest(".sk-td, .sketchizi-rich-editor"))) editorBridge.session.commit();
         }} />
-      <small>px</small>
     </span>
   );
 }

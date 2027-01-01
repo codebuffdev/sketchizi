@@ -25,7 +25,7 @@ export function SelectionBar({ icon, kind, name, views, onDuplicate, onRemove })
     <div className="nl-row-bar nl-chosen" role="toolbar" aria-label="Selected">
       <strong className={`is-${kind}`}>{icon && <NetIcon name={icon} size={18} />}<span>{name}</span></strong>
       {views.length > 0 && <hr />}
-      {views.map((view) => <button key={view.name} type="button" className={view.on ? "is-on" : ""} aria-pressed={view.on} onClick={view.run}><NetIcon name={view.icon} size={16} /><span>{view.name}</span></button>)}
+      {views.map((view) => <button key={view.name} type="button" className={view.on ? "is-on" : ""} title={view.name} aria-pressed={view.on} onClick={view.run}><NetIcon name={view.icon} size={16} /><span className="dock-word">{view.name}</span></button>)}
       <hr />
       {onDuplicate && <button type="button" className="nl-icon-btn" aria-label="Duplicate" title="Duplicate (Ctrl+D)" onClick={onDuplicate}><NetIcon name="copy" size={16} /></button>}
       <button type="button" className="nl-icon-btn" aria-label="Delete" title="Delete (Del)" onClick={(event) => { if (event.detail < 2) onRemove(); /* not the second half of a double click on its neighbour */ }}><NetIcon name="trash" size={16} /></button>

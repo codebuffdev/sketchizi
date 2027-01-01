@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { fitToContent } from "../src/features/canvas/mapRadar.js";
 import { hasSavedView, showElements, showOpenedDrawing } from "../src/features/canvas/showElements.js";
 
 const shape = (id) => ({ id, type: "rectangle", x: 0, y: 0, width: 10, height: 10, angle: 0 });
@@ -44,4 +45,17 @@ test("no code relies on the editor's removed scrollToContent alone", () => {
     const source = readFileSync(new URL(file.replaceAll("\\", "/"), root), "utf8");
     if (/api\.scrollToContent/.test(source)) assert.match(source, /setViewport/, file);
   }
+});
+
+test("a canvas that runs under the floating bar keeps what it shows clear of it; one below the bar needs no room", () => {
+  globalThis.document = { documentElement: {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => ({ "--bar-top": "8px", "--bar-h": " 36px" })[name] || "" });
+  try {
+    const at = (offsetTop) => ({ ...fakeApi(), getAppState: () => ({ offsetTop }), getSceneElements: () => [shape("a")] });
+    const under = at(0), below = at(44);
+    showElements(under, [shape("a")]); showElements(below, [shape("a")]);
+    assert.deepEqual([under.calls[0].offsets.top, below.calls[0].offsets.top], [116, 72]);
+    fitToContent(under); fitToContent(below);
+    assert.deepEqual([under.calls[1].offsets, below.calls[1].offsets], [{ top: 68 }, undefined]);
+  } finally { delete globalThis.document; delete globalThis.getComputedStyle; }
 });

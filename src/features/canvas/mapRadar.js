@@ -1,3 +1,4 @@
+import { barRoom } from "./barRoom.js";
 // Pure helpers behind the bottom-right Map radar. Nothing in here touches the
 // DOM or React so the geometry can be unit-tested in plain Node.
 //
@@ -237,7 +238,8 @@ export function fitToContent(api) {
   if (!api) return false;
   const elements = api.getSceneElements().filter((element) => !element.isDeleted);
   if (!elements.length) return false;
-  if (api.setViewport) api.setViewport({ target: elements, fit: "contain" });
+  const under = barRoom(api.getAppState?.().offsetTop), room = under && under + 24; // 24: the round handle above a selection
+  if (api.setViewport) api.setViewport({ target: elements, fit: "contain", ...(room ? { offsets: { top: room } } : null) });
   else api.scrollToContent?.(elements, { fitToViewport: true, animate: true });
   return true;
 }

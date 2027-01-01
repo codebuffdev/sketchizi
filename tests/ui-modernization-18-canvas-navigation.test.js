@@ -19,15 +19,14 @@ test('Fit to content is offered from the Map header and the F shortcut', () => {
 });
 
 test('fit action delegates to native viewport APIs and ignores deleted elements', () => {
-  for (const source of [mapRadar, preferences]) {
-    assert.match(source, /getSceneElements\(\)\.filter\(\(element\) => !element\.isDeleted\)/);
-    assert.match(source, /api\.setViewport\(\{ target: elements, fit: "contain" \}\)/);
-    assert.match(source, /api\.scrollToContent\?\.\(elements, \{ fitToViewport: true, animate: true \}\)/);
-  }
+  assert.match(mapRadar, /getSceneElements\(\)\.filter\(\(element\) => !element\.isDeleted\)/);
+  assert.match(mapRadar, /api\.setViewport\(\{ target: elements, fit: "contain", /);
+  assert.match(mapRadar, /api\.scrollToContent\?\.\(elements, \{ fitToViewport: true, animate: true \}\)/);
+  assert.match(preferences, /fitToContent\(apiRef\.current\)/, "the F key is the same action, not a copy of it");
 });
 
 test('fit shortcut is a no-op on an empty canvas and while typing', () => {
-  assert.match(preferences, /if \(!elements\.length\) return;/);
+  assert.match(mapRadar, /if \(!elements\.length\) return false;/);
   assert.match(preferences, /const isTyping = target instanceof HTMLInputElement \|\| target instanceof HTMLTextAreaElement \|\| target\?\.isContentEditable;/);
   assert.match(preferences, /if \(isTyping\) return;/);
 });

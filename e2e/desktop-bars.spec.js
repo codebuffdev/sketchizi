@@ -68,15 +68,33 @@ test("the sign in the tab says where it is kept: grey while empty, green for a d
   await expect(arrow).toHaveClass(/is-ok/);
 });
 
-test("the top bar is 44px high, its controls 32px, the account 28px, and the page starts right under it", async ({ page }) => {
+test("the top bar is two slim groups: 36px high and 8px from the edge, 28px controls, and the canvas starts at the top of the window", async ({ page }) => {
   await open(page);
   const box = (selector) => page.locator(selector).first().boundingBox();
   for (const control of [".desktop-app-menu-trigger-floating", ".desktop-app-workspace-trigger", ".canvas-tab-item.is-active", ".canvas-tabs-add", ".desktop-app-ai-trigger", ".ob-share"]) {
     const { y, height } = await box(control);
-    expect([y, height], control).toEqual([6, 32]);
+    expect([y, height], control).toEqual([12, 28]);
   }
   expect((await box(".auth-header-sign-in-icon")).height).toBe(28);
-  expect((await box(".desktop-workspace")).y).toBe(44);
+  expect((await box(".desktop-workspace")).y).toBe(0);
+  const groups = await page.evaluate(() => [".desktop-app-canvas-tabs-topbar", ".desktop-app-top-controls"].map((selector) => {
+    const element = document.querySelector(selector), shape = getComputedStyle(element, "::before"), { x, y } = element.getBoundingClientRect();
+    const left = Math.round(x + parseFloat(shape.left));
+    return { y: Math.round(y + parseFloat(shape.top)), height: parseFloat(shape.height), left, right: Math.round(left + parseFloat(shape.width)) };
+  }));
+  const width = page.viewportSize().width;
+  expect(groups[0]).toMatchObject({ y: 8, height: 36, left: 8 });
+  expect(groups[1]).toMatchObject({ y: 8, height: 36, right: width - 8 });
+  expect(groups[0].right).toBeLessThan(groups[1].left);
+  // between the two groups one draws, up to the edge of the window
+  const middle = (groups[0].right + groups[1].left) / 2;
+  expect(await page.evaluate((x) => document.elementFromPoint(x, 4).tagName, middle)).toBe("CANVAS");
+  await page.keyboard.press("r");
+  await page.mouse.move(middle, 5);
+  await page.mouse.down();
+  await page.mouse.move(middle + 90, 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator(".sk-opt-bar").filter({ visible: true })).toBeVisible();
 });
 
 test("the view bar is thin: zoom by wheel and keys, the percentage goes back, map and focus are buttons", async ({ page }) => {
@@ -206,4 +224,44 @@ test("undo and redo are buttons on a tablet, not beside a mouse", async ({ page,
   await open(tablet);
   await expect(undo(tablet)).toHaveCount(2);
   await context.close();
+});
+
+test("the options bar of a tool has icons, no words, and each button still has its name", async ({ page }) => {
+  await open(page);
+  for (const key of ["l", "a", "r", "p"]) {
+    await page.keyboard.press(key);
+    const bar = page.locator(".sk-opt-bar").filter({ visible: true });
+    await expect(bar).toBeVisible();
+    expect((await bar.innerText()).replace(/\s/g, ""), key).toBe("");
+    const nameless = await bar.locator("button").evaluateAll((buttons) => buttons.filter((button) => !button.getAttribute("aria-label") && !button.title).length);
+    expect(nameless, key).toBe(0);
+  }
+});
+
+test("Fit drawing and the pages with text stay clear of the floating bar", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("r");
+  await page.mouse.move(400, 150);
+  await page.mouse.down();
+  await page.mouse.move(600, 640, { steps: 4 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Fit drawing to window" }).filter({ visible: true }).click();
+  const room = Number(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--wco-h").replace("px", "")));
+  expect(room).toBe(44);
+  // nothing of the selected box is drawn under the bar: between the groups the canvas is empty
+  await page.waitForTimeout(700);
+  const inkAtTop = await page.evaluate(() => {
+    const canvas = document.querySelector(".excalidraw canvas.interactive"), scale = canvas.width / canvas.clientWidth;
+    const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, Math.floor(30 * scale));
+    let count = 0;
+    for (let at = 3; at < data.length; at += 4) if (data[at]) count += 1;
+    return count;
+  });
+  expect(inkAtTop).toBe(0);
+  for (const [mode, content] of [["markdown", ".mdt-editor"], ["todo", ".tm-header"]]) {
+    await page.getByRole("button", { name: "Create new tab" }).click();
+    await page.locator(`.canvas-tabs-create-option--${mode}`).click();
+    await expect(page.locator(content).first()).toBeVisible();
+    expect((await page.locator(content).first().boundingBox()).y, mode).toBeGreaterThanOrEqual(44);
+  }
 });

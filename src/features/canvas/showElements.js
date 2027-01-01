@@ -1,3 +1,5 @@
+import { barRoom } from "./barRoom.js";
+
 // One shape without a position, size or angle would leave the whole view at "not a number": an empty, stuck canvas.
 const isPlaced = (element) => [element.x, element.y, element.width, element.height, element.angle].every(Number.isFinite);
 
@@ -15,7 +17,7 @@ export function showElements(api, target, { animate = true, keepZoom = false, to
   const phone = (globalThis.innerWidth || 1280) < 760;
   api.setViewport({
     target: shown, fit: keepZoom ? "none" : "scale-down", animation: animate,
-    offsets: { top, right: phone ? 16 : 32, bottom, left: phone ? 16 : 88 },
+    offsets: { top: top + barRoom(api.getAppState?.().offsetTop), right: phone ? 16 : 32, bottom, left: phone ? 16 : 88 },
   });
   return true;
 }

@@ -212,10 +212,15 @@ try {
   const rail = blank.page.locator(".desktop-app-header-right-rail");
   await aiToggle.click();
   await aiDrawer.waitFor();
+  // The panel reaches the top edge with the bar floating over it: its own content starts below the bar, and the bar stays on top.
   const [ai, tools, drawer] = await Promise.all(
-    [aiToggle, rail, aiDrawer].map((control) => control.boundingBox()),
+    [aiToggle, rail, aiDrawer.locator(".ai-ask-header")].map((control) => control.boundingBox()),
   );
-  if (!ai || !tools || !drawer || tools.y + tools.height > drawer.y + 1 || ai.y + ai.height > drawer.y + 1) {
+  const onTop = (control) => control.evaluate((node) => {
+    const box = node.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return Boolean(hit) && node.contains(hit);
+  });
+  if (!ai || !tools || !drawer || tools.y + tools.height > drawer.y + 1 || ai.y + ai.height > drawer.y + 1 || !(await onTop(aiToggle)) || !(await onTop(rail))) {
     throw new Error(`AI and header controls must remain visible above the open drawer: ${JSON.stringify({ ai, tools, drawer })}`);
   }
   await aiToggle.click();

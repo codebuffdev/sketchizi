@@ -40,7 +40,8 @@ for (const mode of ["infinity", "thinking", "network", "system-design"]) {
     await expect(page.locator(".excalidraw .zoom-actions").filter({ visible: true })).toHaveCount(0);
     await page.keyboard.press("Alt+z");
     await expect(strip(page)).toBeVisible();
-    expect(await page.locator(".desktop-workspace").evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(40);
+    // The bar floats over the canvas, so the drawing does not jump when it comes back.
+    expect(await page.locator(".desktop-workspace").evaluate((node) => node.getBoundingClientRect().top)).toBe(0);
   });
 }
 

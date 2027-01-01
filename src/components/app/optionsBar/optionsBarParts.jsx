@@ -47,6 +47,9 @@ export const OptIcon = ({ d, size = 19 }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 );
 export const ICONS = Object.freeze({
+  lineWidth: "M4 5.5h16M4 11h16v1.5H4zM4 17h16v3H4z",
+  sharpCorners: "M5 19V5h14",
+  check: "M5 12.5l4.5 4.5L19 7.5",
   dots: "M5.5 12h1M11.5 12h1M17.5 12h1",
   sliders: "M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   arrange: "M5 4v16M8 7h11M8 12h8M8 17h11",
@@ -74,6 +77,19 @@ const DASHES = { solid: undefined, dashed: "7 6", dotted: "0.1 6" };
 export const LineSample = ({ width = 2, dash = "solid", length = 26 }) => (
   <svg width={length} height="16" viewBox={`0 0 ${length} 16`} aria-hidden="true">
     <path d={`M4 8H${length - 4}`} stroke="currentColor" strokeWidth={Math.max(1, Math.min(9, width))} strokeDasharray={DASHES[dash]} strokeLinecap="round" fill="none" />
+  </svg>
+);
+
+/** What the colors apply to: the line (a frame in its color) or the fill (a filled square; crossed out without one). */
+export const TargetIcon = ({ kind, color }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+    {kind === "stroke" ? <>
+      <rect x="5" y="5" width="14" height="14" rx="3" stroke={color} strokeWidth="4" />
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" strokeOpacity=".35" />
+    </> : <>
+      <rect x="3" y="3" width="18" height="18" rx="5" fill={color === "transparent" ? "none" : color} stroke="currentColor" strokeOpacity={color === "transparent" ? ".8" : ".35"} strokeWidth={color === "transparent" ? 1.5 : 1} />
+      {color === "transparent" && <path d="M6 18 18 6" stroke="#e05252" strokeWidth="1.75" strokeLinecap="round" />}
+    </>}
   </svg>
 );
 
@@ -188,7 +204,14 @@ function PercentSlider({ name, value, onChange, children }) {
   );
 }
 export const OpacitySlider = (props) => <PercentSlider name="Opacity" {...props} />;
-export const OpacityButton = ({ value, open, onClick }) => <MenuButton name={`Opacity: ${value}%`} className="is-wide" open={open} onClick={onClick}><span className="sk-opt-word">Opacity</span><span className="sk-opt-percent">{value}%</span></MenuButton>;
+/** Half of the circle is always solid, the other half as strong as the opacity. */
+const OpacityIcon = ({ value }) => (
+  <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+    <path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" /><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" opacity={value / 100 * 0.55} />
+    <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.75" />
+  </svg>
+);
+export const OpacityButton = ({ value, open, onClick }) => <MenuButton name={`Opacity: ${value}%`} open={open} onClick={onClick}><OpacityIcon value={value} /></MenuButton>;
 export const OpacityRow = (props) => <PanelRow label="Opacity"><OpacitySlider {...props} /></PanelRow>;
 
 /** A shaky line as the Mouse Pen would draw it at this strength: the real steadying, at real size. */

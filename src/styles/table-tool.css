@@ -12,7 +12,7 @@
   position: absolute; z-index: 1; display: flex; align-items: center; gap: 2px; max-width: calc(100% - 16px); padding: 4px; overflow: auto hidden; scrollbar-width: none; pointer-events: auto;
   border: 1px solid var(--dd-line); border-radius: 12px; background: var(--dd-surface); color: var(--dd-ink); box-shadow: var(--dd-shadow); font: 500 13px/1.2 Inter, system-ui, sans-serif;
 }
-.app .sk-table-toolbar button { flex: 0 0 auto; min-width: 0; min-height: 0; height: 32px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.app .sk-table-toolbar button { flex: 0 0 auto; min-width: 0; min-height: 0; display: grid; place-items: center; width: 34px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
 .app .sk-table-toolbar button:hover:not(:disabled) { background: var(--dd-hover); }
 .app .sk-table-toolbar button:disabled { opacity: .4; cursor: default; }
 .app .sk-table-toolbar button[aria-pressed="true"] { background: var(--dd-tint); }

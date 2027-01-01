@@ -7,11 +7,10 @@
 .app .sketchizi-tool-options-dock .sk-td-stepper button:hover:not(:disabled) { background: var(--dd-hover); }
 .sk-td-size { display: inline-flex; align-items: baseline; justify-content: center; gap: 2px; min-width: 50px; }
 .app .sk-td-size input {
-  width: 3.4ch; min-height: 0; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: right;
+  width: 3.4ch; min-height: 0; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: center;
   font: 600 14px/1 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; outline: none; appearance: textfield;
 }
 .app .sk-td-size input:focus { background: var(--dd-hover); box-shadow: 0 0 0 2px var(--dd-accent); }
-.sk-td-size small { color: var(--dd-muted); font-size: 12px; }
 .app .is-compact .sk-td-stepper button { width: 48px; height: 44px; }
 .app .is-compact .sk-td-size input { height: 36px; font-size: 16px; } /* 16px: no iOS focus zoom */
 

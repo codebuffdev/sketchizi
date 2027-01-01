@@ -229,7 +229,7 @@ export function SketchTextToolbar({ item, pos, onColor, onSize, onFont, onMakeCa
         )}
       <FontSeg value={item.font} onChange={onFont} />
       <span className="tb-dock-sep" aria-hidden="true" />
-      <button type="button" className="tb-tool-btn" title="Turn into a card (keeps the text; first line becomes the title)" onClick={onMakeCard}><Icon size={14}>{icons.card}</Icon>Make card</button>
+      <button type="button" className="tb-tool-btn" title="Turn into a card (keeps the text; first line becomes the title)" onClick={onMakeCard}><Icon size={14}>{icons.card}</Icon><span className="dock-word">Make card</span></button>
       <button type="button" className="tb-tool-btn is-danger" aria-label="Delete" title="Delete (Del)" onClick={onDelete}><Icon size={14}>{icons.trash}</Icon></button>
     </div>
   );

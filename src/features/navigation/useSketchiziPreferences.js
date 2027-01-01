@@ -1,3 +1,4 @@
+import { fitToContent } from "../canvas/mapRadar.js";
 import { isTypingTarget } from "../commands/keyboardShortcutRegistry.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getInitialThemeMode, THEME_PREFERENCE_KEY } from "./themePreference.js";
@@ -77,10 +78,7 @@ export function useSketchiziPreferences({ apiRef, apiReady = false, closePanel, 
   }, [apiRef, apiReady, isDarkTheme, savedSketch, sketchReady, canvasAppearance]);
 
   const fitDiagram = useCallback(() => {
-    const api = apiRef.current; if (!api) return;
-    const elements = api.getSceneElements().filter((element) => !element.isDeleted); if (!elements.length) return;
-    if (api.setViewport) api.setViewport({ target: elements, fit: "contain" });
-    else api.scrollToContent?.(elements, { fitToViewport: true, animate: true });
+    fitToContent(apiRef.current);
   }, [apiRef]);
 
   // Capture phase and consumed, or the editor opens its own Help window behind this one.

@@ -1,3 +1,4 @@
+import { ICONS, OptIcon } from "./optionsBar/optionsBarParts.jsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import MarkdownBlockView from "./MarkdownBlockView.jsx";
 import { BLOCK_TEMPLATES, EXTRA_FORMAT_ACTIONS, FORMAT_SHORTCUTS, TOOLBAR_ACTIONS, applyToolbarAction, getEnterAction, joinBlocks, leaveBlock, liveBlockKind, sourceToBlocks } from "../../features/canvas/markdownBox/markdownEditing.js";
@@ -37,6 +38,24 @@ function compact(blocks, active) {
  * block holding the cursor shows its Markdown source (a transparent, auto-growing textarea).
  * `zoom` = canvas zoom x the box's resize scale, so the overlay matches the canvas size exactly.
  */
+// Tools without a usual letter (B, I, H1) are drawn.
+const BOX_ICONS = {
+  list: ICONS.list, task: ICONS.checklist,
+  quote: "M5 7v10M9 8h10M9 12h10M9 16h6",
+  table: "M4 5h16v14H4zM4 10h16M4 14.5h16M10 10v9",
+  mermaid: "M4 4h6v5H4zM14 15h6v5h-6zM7 9v4a4 4 0 0 0 4 4h3",
+  link: "M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7L12 17",
+  hr: "M4 12h16M7 6h10M7 18h10",
+  plain: "M4 6h2M10 6h4M18 6h2v2M20 12v.01M20 16v2h-2M14 18h-4M6 18H4v-2M4 12v.01M4 8V6",
+  card: "M4 6h16v12H4zM4 10l4-4M4 15l9-9M6 18 18 6M11 18l9-9M16 18l4-4",
+  outline: "M4 6h16v12H4z",
+  note: "M4 5h16v10l-4 4H4zM20 15h-4v4",
+  compact: "M4 5h16v14H4zM6.5 8h11M6.5 12h11M6.5 16h11",
+  normal: "M4 5h16v14H4zM8 10h8M8 14h8",
+  roomy: "M4 5h16v14H4zM10 12h4",
+  square: ICONS.sharpCorners, soft: "M5 19V9a4 4 0 0 1 4-4h10", round: "M5 19a14 14 0 0 1 14-14",
+};
+
 export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onCommit }) {
   const initialBlocks = sourceToBlocks(session.data.source);
   const [doc, setDocState] = useState(() => ({ blocks: initialBlocks, active: initialBlocks.length - 1, tick: 0 }));
@@ -280,26 +299,26 @@ export default function MarkdownBoxEditor({ session, left, top, zoom, theme, onC
       {!exiting ? (
         <div ref={toolbarRef} className="sk-md-toolbar" role="toolbar" aria-label="Markdown formatting">
           {TOOLBAR_ACTIONS.map((action) => (
-            <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
-              {action.label}
+            <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} aria-label={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
+              {BOX_ICONS[action.id] ? <OptIcon d={BOX_ICONS[action.id]} size={17} /> : action.label}
             </button>
           ))}
           {EXTRA_FORMAT_ACTIONS.map((action) => (
-            <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
-              {action.label}
+            <button key={action.id} type="button" className={`sk-md-chip ${action.className || ""}`} title={action.title} aria-label={action.title} data-testid={`md-tool-${action.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => runToolbar(action.id)}>
+              {BOX_ICONS[action.id] ? <OptIcon d={BOX_ICONS[action.id]} size={17} /> : action.label}
             </button>
           ))}
           <div className="sk-md-stylebar" role="group" aria-label="Box style" data-testid="md-box-style">
             {BOX_PRESETS.map((preset) => (
-              <button key={preset.id} type="button" className={`sk-md-chip${boxStyle.preset === preset.id ? " is-on" : ""}`} title={preset.title} aria-pressed={boxStyle.preset === preset.id} data-testid={`md-style-${preset.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ preset: preset.id })}>{preset.label}</button>
+              <button key={preset.id} type="button" className={`sk-md-chip${boxStyle.preset === preset.id ? " is-on" : ""}`} title={`${preset.label}: ${preset.title.toLowerCase()}`} aria-label={preset.label} aria-pressed={boxStyle.preset === preset.id} data-testid={`md-style-${preset.id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ preset: preset.id })}><OptIcon d={BOX_ICONS[preset.id]} size={17} /></button>
             ))}
             <span className="sk-md-stylebar-sep" aria-hidden="true" />
             {Object.entries(BOX_PADDINGS).map(([id, pad]) => (
-              <button key={id} type="button" className={`sk-md-chip${boxStyle.padding === id ? " is-on" : ""}`} title={pad.title} aria-pressed={boxStyle.padding === id} data-testid={`md-padding-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ padding: id })}>{pad.label}</button>
+              <button key={id} type="button" className={`sk-md-chip${boxStyle.padding === id ? " is-on" : ""}`} title={pad.title} aria-label={pad.title} aria-pressed={boxStyle.padding === id} data-testid={`md-padding-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ padding: id })}><OptIcon d={BOX_ICONS[id]} size={17} /></button>
             ))}
             <span className="sk-md-stylebar-sep" aria-hidden="true" />
             {Object.entries(BOX_RADII).map(([id, radius]) => (
-              <button key={id} type="button" className={`sk-md-chip${boxStyle.radius === id ? " is-on" : ""}`} title={`${radius.label} corners`} aria-pressed={boxStyle.radius === id} data-testid={`md-radius-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ radius: id })}>{radius.label}</button>
+              <button key={id} type="button" className={`sk-md-chip${boxStyle.radius === id ? " is-on" : ""}`} title={`${radius.label} corners`} aria-label={`${radius.label} corners`} aria-pressed={boxStyle.radius === id} data-testid={`md-radius-${id}`} onMouseDown={(event) => event.preventDefault()} onClick={() => patchStyle({ radius: id })}><OptIcon d={BOX_ICONS[id]} size={17} /></button>
             ))}
           </div>
         </div>

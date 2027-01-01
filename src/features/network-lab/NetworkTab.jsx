@@ -30,6 +30,7 @@ import NetworkSettings, { CableSettings, ProblemList } from "./NetworkSettings.j
 import NetworkTerminal from "./NetworkTerminal.jsx";
 import { usePageLink } from "../collaboration/usePageLink.js";
 import BoardDock, { partsRoom, useRaisedDock } from "../../components/app/BoardDock.jsx";
+import { barRoom } from "../canvas/barRoom.js";
 import useZoomKeys from "../canvas/useZoomKeys.js";
 import { FrameViewBar } from "../../components/app/ViewBar.jsx";
 import ViewPanel from "../../components/app/ViewPanel.jsx";
@@ -186,7 +187,7 @@ export default function NetworkTab({ tabId, name: tabName, lab: stored, incoming
     if (!box?.width) return;
     // Below the two rows at the top and above the machines; from 768px up everything that is said stands above the machines.
     const phone = box.width < 700, parts = partsRoom(stageRef.current), right = !phone && withPanel ? PANEL + (parts ? 36 : 80) : phone ? 16 : parts ? 24 : 80, left = parts ? 84 : phone ? 16 : 40;
-    const top = parts ? 28 : phone ? 24 : 162, bottom = (parts ? parts + 60 : phone ? (withPanel ? box.height * 0.5 : 180) : 92) + (parts ? Math.max(0, below - 60) : below);
+    const top = parts ? 28 + barRoom(box.top) : phone ? 24 : 162, bottom = (parts ? parts + 60 : phone ? (withPanel ? box.height * 0.5 : 180) : 92) + (parts ? Math.max(0, below - 60) : below);
     const width = Math.max(120, box.width - left - right), height = Math.max(120, box.height - top - bottom);
     if (!around) { setView({ x: left + width / 2, y: top + height / 2, zoom: 1 }); return; }
     const { x: x1, y: y1 } = around, x2 = x1 + around.width, y2 = y1 + around.height;

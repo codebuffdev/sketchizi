@@ -1,7 +1,16 @@
+import { ICONS, OptIcon } from "./optionsBar/optionsBarParts.jsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { closeOnEscape } from "../../features/hud/popoverEscape.js";
 import { TABLE_FONT_FAMILY, TABLE_METRICS, measureTable, tablePalette } from "../../features/canvas/table/tableLayout.js";
 import { MAX_COLUMNS, MAX_ROWS, deleteColumn, deleteRow, insertColumn, insertRow, parseCells, pasteCells, setCell } from "../../features/canvas/table/tableModel.js";
+
+const TABLE_ICONS = {
+  "Add row": "M4 4.5h16v7H4zM12 4.5v7M12 14.5v6M9 17.5h6",
+  "Add column": "M4.5 4v16h7V4zM4.5 12h7M14.5 12h6M17.5 9v6",
+  "Delete row": "M4 4.5h16v7H4zM12 4.5v7M9.8 15.3l4.4 4.4M14.2 15.3l-4.4 4.4",
+  "Delete column": "M4.5 4v16h7V4zM4.5 12h7M15.3 9.8l4.4 4.4M19.7 9.8l-4.4 4.4",
+  Header: "M4 5h16v14H4zM4 10.5h16M12 10.5V19M7 7.8h10",
+};
 
 /** Cells as text fields in exactly the layout the canvas paints, with the row and column buttons above. */
 export default function TableEditor({ session, left, top, zoom, theme, onCommit }) {
@@ -79,10 +88,10 @@ export default function TableEditor({ session, left, top, zoom, theme, onCommit 
     <div ref={rootRef} className="sk-table-editor" role="dialog" aria-label="Table" onKeyDown={(event) => event.stopPropagation()} onMouseDown={(event) => { if (event.target.tagName !== "TEXTAREA") event.preventDefault(); }}>
       <div className="sk-table-toolbar" role="toolbar" aria-label="Table" style={{ left: `clamp(8px, ${left}px, max(8px, 100% - 540px))`, top: Math.max(58, top - 52) }}>
         {actions.map((action, index) => (action
-          ? <button key={action[0]} type="button" disabled={action[2]} onClick={action[1]}>{action[0]}</button>
+          ? <button key={action[0]} type="button" aria-label={action[0]} title={action[0]} disabled={action[2]} onClick={action[1]}><OptIcon d={TABLE_ICONS[action[0]]} /></button>
           : <span key={index} className="sk-table-toolbar-sep" aria-hidden="true" />))}
-        <button type="button" aria-pressed={header} onClick={() => setTable((current) => ({ ...current, header: !current.header }))}>Header</button>
-        <button type="button" className="is-done" onClick={commit}>Done</button>
+        <button type="button" aria-label="Header" title="Header row" aria-pressed={header} onClick={() => setTable((current) => ({ ...current, header: !current.header }))}><OptIcon d={TABLE_ICONS.Header} /></button>
+        <button type="button" className="is-done" aria-label="Done" title="Done" onClick={commit}><OptIcon d={ICONS.check} /></button>
       </div>
       <div
         className="sk-table-grid"
