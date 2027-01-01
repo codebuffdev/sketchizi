@@ -241,7 +241,7 @@ function EmptyStart({ active, onTopic, onFramework, onMore, onBlank }) {
   useEffect(() => {
     if (!active || !window.matchMedia?.("(pointer: fine)").matches) return;
     // The board can appear a moment after its tab. Whoever has opened a menu or started typing by then keeps the cursor.
-    if (document.activeElement?.closest("[role='menu'], [role='dialog'], input, textarea, [contenteditable='true']")) return;
+    if (document.activeElement?.closest("[aria-expanded='true'], [role='menu'], [role='dialog'], input, textarea, [contenteditable='true']")) return;
     inputRef.current?.focus({ preventScroll: true });
   }, [active]);
   return (

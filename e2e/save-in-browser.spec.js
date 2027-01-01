@@ -279,3 +279,17 @@ test("another tab with the name of a file asks: replace or keep both", async ({ 
   await expect(files(page)).toContainText("3 words");
   await expect(files(page)).toContainText("Open now");
 });
+
+test("the tab's menu stays open while a slow board arrives behind it", async ({ page }) => {
+  let arrive;
+  const late = new Promise((resolve) => { arrive = resolve; });
+  await page.route(/\/assets\/ThinkingBoard-[^/]*\.js$/, async (route) => { await late; await route.continue(); });
+  await page.goto("/?editor=1");
+  await plus(page).click({ timeout: 20_000 });
+  await page.locator(".canvas-tabs-create-option--thinking").click();
+  await openTabMenu(page);
+  arrive();
+  await expect(page.getByRole("heading", { name: "What are we brainstorming?" })).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(tabMenu(page)).toBeVisible();
+});
