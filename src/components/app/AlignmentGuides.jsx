@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { pointTargets, restLines, selectionBox, snapPoint, snapShift, snapTargets } from "../../features/canvas/dragSnap.js";
 import { sceneToCanvasPixel, clientToScene, elementsNearViewport } from "../../features/canvas/alignmentGuides.js";
+import { holdTextColumn } from "../../features/canvas/textOnDots.js";
 import { presetKindOfTool } from "../../features/canvas/presetShapes.js";
 
 const EMPTY_GUIDES = [];
@@ -24,7 +25,7 @@ const free = (event, appState, copying = false) => (event.altKey && !copying) ||
 const moveEvent = (event, x, y) => Object.defineProperties(event, { clientX: { value: x }, clientY: { value: y } });
 const idsOf = (appState) => new Set(Object.entries(appState.selectedElementIds || {}).filter(([, on]) => on).map(([id]) => id));
 
-export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewModeEnabled }) {
+export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewModeEnabled, textOnDots = false }) {
   const [guides, setGuides] = useState(EMPTY_GUIDES);
   const [overlay, setOverlay] = useState({ left: 0, top: 0, width: 0, height: 0 });
   useEffect(() => {
@@ -49,7 +50,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       // What is being drawn is in the scene already: not a thing to line up with.
       const own = new Set([appState.newElement?.id, appState.multiElement?.id]);
       const elements = elementsNearViewport(api.getSceneElements?.() || [], appState, null, 0).filter((element) => !own.has(element.id));
-      const result = snapPoint(at, pointTargets(elements, tool), { tool, zoom: at.zoom, from });
+      const result = snapPoint(at, pointTargets(elements, tool), { tool, zoom: at.zoom, from, steps: !textOnDots }); // the dots are the steps then
       return { ...result, clientX: event.clientX + (result.x - at.x) * at.zoom, clientY: event.clientY + (result.y - at.y) * at.zoom };
     };
     const hideHover = () => setGuides((current) => (current.length ? EMPTY_GUIDES : current));
@@ -163,6 +164,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       // Selection handles and interaction overlays receive pointer events too;
       // listening only for .layer-canvas misses those normal drag gestures.
       if (target.closest(UI_SELECTOR)) return;
+      holdTextColumn(null);
       const appState = apiRef?.current?.getAppState?.() || {};
       const tool = appState.activeTool?.type;
       if (tool && tool !== "selection") {
@@ -173,6 +175,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
         hideHover();
         const result = kind === "sticky-note" || free(event, appState) || appState.editingTextElement ? null : lineUp(event, kind, appState);
         if (result?.lines.length) moveEvent(event, result.clientX, result.clientY);
+        if (kind === "text" && result?.lines.some((line) => line.axis === "x")) holdTextColumn(result.x);
         const zoom = zoomOf(appState);
         drawing = { id: event.pointerId, tool: kind, down: { x: event.clientX, y: event.clientY }, from: clientToScene(event.clientX, event.clientY, root.querySelector(".excalidraw").getBoundingClientRect(), { ...appState, zoom }), moved: false };
         return;
@@ -238,7 +241,7 @@ export default function AlignmentGuides({ canvasRootRef, apiRef, canEdit, viewMo
       window.removeEventListener("pointercancel", onPointerEnd);
       clear();
     };
-  }, [apiRef, canvasRootRef, canEdit, viewModeEnabled]);
+  }, [apiRef, canvasRootRef, canEdit, viewModeEnabled, textOnDots]);
 
   const dragSvg = guides.length ? (
     <svg className="sketchizi-alignment-guides" style={{ left: overlay.left, top: overlay.top, width: overlay.width, height: overlay.height }} viewBox={"0 0 " + Math.max(1, overlay.width) + " " + Math.max(1, overlay.height)} aria-hidden="true" focusable="false">

@@ -37,6 +37,7 @@ import { createTextPaste } from "../../features/canvas/pasteText.js";
 import { frameOfArrow } from "../../features/canvas/arrowFrame.js";
 import { alignListInBox } from "../../features/canvas/listInBox.js";
 import { gripEmptyShapes } from "../../features/canvas/emptyShapeGrip.js";
+import { attachTextToDots } from "../../features/canvas/textOnDots.js";
 import { attachCanvasClipboard } from "../../features/canvas/canvasClipboard.js";
 import CanvasContextMenu from "./CanvasContextMenu.jsx";
 import { handleStickyNoteRapidFlow, withoutNoteDates } from "../../features/canvas/stickyNoteFlow.js";
@@ -105,6 +106,8 @@ export default function SketchiziCanvas({
   useEffect(() => (canvasRootRef.current && canEdit && !viewModeEnabled ? attachEdgePan(canvasRootRef.current, () => apiRef.current) : undefined), [apiRef, canEdit, viewModeEnabled]);
   useEffect(() => (canvasRootRef.current ? attachCanvasClipboard({ root: canvasRootRef.current, getApi: () => apiRef.current, canEdit: canEdit && !viewModeEnabled }) : undefined), [apiRef, canEdit, viewModeEnabled]);
   useEffect(() => (canEdit && !viewModeEnabled && editorReady ? gripEmptyShapes(canvasRootRef.current) : undefined), [canEdit, viewModeEnabled, editorReady]);
+  const textOnDots = Boolean(gridEnabled) && gridStyle === "dots";
+  useEffect(() => (textOnDots && canEdit && !viewModeEnabled && editorReady ? attachTextToDots(canvasRootRef.current) : undefined), [textOnDots, canEdit, viewModeEnabled, editorReady]);
   const textPasteRef = useRef(null);
   useEffect(() => {
     const paste = createTextPaste(() => apiRef.current);
@@ -1279,7 +1282,7 @@ export default function SketchiziCanvas({
       <RichTextOverlay apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
       <TextWidthHandle apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit && !viewModeEnabled} />
       <SlashMenu />
-      <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} />
+      <AlignmentGuides canvasRootRef={canvasRootRef} apiRef={apiRef} canEdit={canEdit} viewModeEnabled={viewModeEnabled} textOnDots={textOnDots} />
       <ArrowVertexEditor apiRef={apiRef} canvasRootRef={canvasRootRef} canvasRevision={canvasRevision} canEdit={canEdit} viewModeEnabled={viewModeEnabled || hudSuppressed} />
       <CanvasContextMenu api={apiRef.current} canvasRootRef={canvasRootRef} />
       <ShapeMeasurements apiRef={apiRef} canEdit={canEdit} canvasRootRef={canvasRootRef} selectedElements={selectedElements} canvasRevision={canvasRevision} viewModeEnabled={viewModeEnabled} isDarkTheme={isDarkTheme} />

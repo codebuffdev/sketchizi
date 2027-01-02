@@ -3,7 +3,7 @@
 // and document data remain entirely independent.
 const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-const DOT_STEP = 16;
+export const DOT_STEP = 16;
 const modulo = (value, step) => ((value % step) + step) % step;
 
 export function spotlightCenter(x, y, width, height) {

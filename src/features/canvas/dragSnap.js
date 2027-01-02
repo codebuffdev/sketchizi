@@ -192,9 +192,9 @@ function placesOn(target, axis, tool, away, zoom) {
 
 /**
  * The place near `point` that lines up, and what to show for it: { x, y, lines, indent }. `from` is where a line or arrow
- * began, so that it can be drawn level or upright.
+ * began, so that it can be drawn level or upright. `steps`: a text may also begin a step in from the one above.
  */
-export function snapPoint(point, targets, { tool, zoom = 1, from = null } = {}) {
+export function snapPoint(point, targets, { tool, zoom = 1, from = null, steps = true } = {}) {
   const near = SNAP_PX / zoom, reach = POINT_REACH_PX / zoom;
   const all = from && LINES.has(tool) ? [...targets, { left: from.x, right: from.x, top: from.y, bottom: from.y, start: true }] : targets;
   const found = {};
@@ -207,7 +207,7 @@ export function snapPoint(point, targets, { tool, zoom = 1, from = null } = {}) 
       const far = away > (target.start ? Infinity : reach);
       if (far && !(tool === "text" && target.text && axis === AXES.x && away <= COLUMN_PX / zoom)) continue;
       for (const [place, indent = 0] of placesOn(target, axis, tool, away, zoom)) {
-        if (far && indent) continue;
+        if (indent && (far || !steps)) continue;
         const off = Math.abs(place - point[name]);
         if (off > near) continue;
         on.push({ place, target, indent });

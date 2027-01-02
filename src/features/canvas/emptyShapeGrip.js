@@ -37,7 +37,8 @@ export function emptyShapeAt(x, y, elements, state, isInside) {
   return null;
 }
 
-function editorOf(root) {
+/** The editor itself, for the few questions it has no official way to answer. */
+export function editorOf(root) {
   const node = root?.querySelector?.(".excalidraw.excalidraw-container") || root?.querySelector?.(".excalidraw");
   const key = node && Object.keys(node).find((name) => name.startsWith("__reactFiber$"));
   for (let fiber = key ? node[key] : null; fiber; fiber = fiber.return) {
