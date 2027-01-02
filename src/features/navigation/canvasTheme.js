@@ -1,19 +1,15 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 
-export const LIGHT_CANVAS_BACKGROUND = "#f8f9fa";
+export const LIGHT_CANVAS_BACKGROUND = "#ffffff";
 // Excalidraw renders its dark theme by applying the CSS filter
 // `invert(93%) hue-rotate(180deg)` to the canvas, so the stored
-// viewBackgroundColor is the *pre-filter* color. Storing the literal dark color
-// makes the filter turn it into a light color. #f5f8fe is the pre-image that the
-// filter renders as #16181d (Slate, the default dark canvas).
-export const DARK_CANVAS_BACKGROUND = "#f5f8fe";
-// The dark default until January 2027 (rendered as #121212). A canvas that has it keeps it while the theme is dark.
-const EARLIER_DARK_BACKGROUND = "#ffffff";
-// Earlier builds defaulted to #ffffff (light) and #f3faff (dark, ~#12181c). Drawings still
-// holding those are treated as "theme default" so they follow Light/Dark switches.
-const LEGACY_DEFAULT_BACKGROUNDS = ["#ffffff", "#f3faff"];
+// viewBackgroundColor is the *pre-filter* color. White is the darkest a canvas can be: it is seen as #121212.
+export const DARK_CANVAS_BACKGROUND = "#ffffff";
+// What canvases had by default before, in light and in dark: they follow to today's default. ("Slate" picked by hand is
+// stored as #f6f8fe, so it stays.)
+const LEGACY_DEFAULT_BACKGROUNDS = ["#f8f9fa", "#f5f8fe", "#f3faff"];
 
-const isThemeDefault = (color) => [LIGHT_CANVAS_BACKGROUND, DARK_CANVAS_BACKGROUND, ...LEGACY_DEFAULT_BACKGROUNDS].includes(color);
+export const isThemeDefault = (color) => [LIGHT_CANVAS_BACKGROUND, DARK_CANVAS_BACKGROUND, ...LEGACY_DEFAULT_BACKGROUNDS].includes(color);
 
 export function getCanvasBackground(isDarkTheme) {
   return isDarkTheme ? DARK_CANVAS_BACKGROUND : LIGHT_CANVAS_BACKGROUND;
@@ -42,7 +38,6 @@ export function applyCanvasThemeBackground(api, isDarkTheme, force = false) {
   // Preserve user-selected canvas colors; only swap the two theme defaults.
   if (
     (force || !actualBackground || isThemeDefault(actualBackground)) &&
-    !(isDarkTheme && !force && actualBackground === EARLIER_DARK_BACKGROUND) &&
     actualBackground !== desiredBackground
   ) {
     nextAppState.viewBackgroundColor = desiredBackground;

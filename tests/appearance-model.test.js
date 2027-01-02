@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 
 test("palettes have six presets each and the defaults are the first presets", () => {
   assert.equal(DARK_PRESETS.length, 6); assert.equal(LIGHT_PRESETS.length, 6);
-  assert.equal(getDefaultDisplayColor(true), "#16181d"); assert.equal(getDefaultDisplayColor(false), "#f8f9fa");
+  assert.equal(getDefaultDisplayColor(true), "#121212"); assert.equal(getDefaultDisplayColor(false), "#ffffff");
 });
 
 test("theme default scene colours render as the specified default canvas colours", async () => {
@@ -17,8 +17,8 @@ test("theme default scene colours render as the specified default canvas colours
   const dark = source.match(/DARK_CANVAS_BACKGROUND = "(#[0-9a-f]{6})"/i)[1];
   assert.ok(isDefaultBackground(dark, true));
   assert.ok(isDefaultBackground(light, false));
-  assert.equal(sceneToDisplay(dark, true), "#16181d");
-  assert.equal(light, "#f8f9fa");
+  assert.equal(sceneToDisplay(dark, true), "#121212");
+  assert.equal(light, "#ffffff");
 });
 
 test("every preset round-trips through the dark filter and is found again", () => {

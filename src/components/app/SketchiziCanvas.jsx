@@ -50,6 +50,7 @@ import { attachBeforeDraw } from "../../features/canvas/beforeDraw.js";
 import { applyReconcile, connectorActivity, connectorReconcileKey, createConnectorMemory, reconcileConnectors } from "../../features/canvas/connectorBinding.js";
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
+import { paintDots } from "../../features/canvas/dotCanvas.js";
 import { dotColors, placeGridPattern, workspaceFocusRect } from "../../features/canvas/gridSpotlight.js";
 import { getDisplayedCanvasBackground, getLiveSelectedElements } from "../../features/canvas/liveSelection.js";
 import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpand/useContainerAutoExpand.js";
@@ -127,6 +128,7 @@ export default function SketchiziCanvas({
   const dockRevisionRef = useRef(0);
   if (!gestureActiveRef.current) dockRevisionRef.current = canvasRevision;
   const spotlightNodeRef = useRef(null);
+  const dotColorRef = useRef("#dfe2e7");
   const drawingPointerRef = useRef(null);
   const textEditingRef = useRef(false);
   const connectorMemoryRef = useRef(createConnectorMemory());
@@ -225,12 +227,17 @@ export default function SketchiziCanvas({
       node.classList.remove("has-focus");
       return;
     }
-    placeGridPattern(node, state, gridStyle);
     if (gridStyle === "dots") {
       const colors = dotColors(getDisplayedCanvasBackground(state));
-      node.style.setProperty("--sk-dot", colors.dot);
+      dotColorRef.current = colors.dot;
       node.style.setProperty("--sk-dot-blend", colors.blend);
+      const drawing = state.newElement; // the shape being drawn is not in the scene yet
+      const elements = api?.getSceneElements?.() || [];
+      paintDots(node, state, { elements: drawing ? [...elements, drawing] : elements, color: colors.dot });
+      node.classList.remove("has-focus");
+      return;
     }
+    placeGridPattern(node, state);
 
     const editor = root.querySelector(".excalidraw-textEditorContainer textarea");
     const textActive = textEditingRef.current && !!editor;
@@ -292,7 +299,7 @@ export default function SketchiziCanvas({
         const surface = `${appState?.theme} ${appState?.viewBackgroundColor}`; // the dots take their colour from it
         if (surface !== paintedSurface) { paintedSurface = surface; schedulePaint(); }
         const ids = appState?.selectedElementIds || {};
-        if (Object.keys(ids).some((id) => ids[id])) schedulePaint();
+        if (appState?.newElement || Object.keys(ids).some((id) => ids[id])) schedulePaint();
       });
       detachStrokeWidth?.();
       detachStrokeWidth = attachNewShapeStrokeWidth(api);
@@ -814,7 +821,9 @@ export default function SketchiziCanvas({
     const grid = gridPaintInputsRef.current;
     if (grid.gridEnabled && spotlightNodeRef.current) {
       const [scrollX, scrollY, zoom] = args;
-      placeGridPattern(spotlightNodeRef.current, { scrollX, scrollY, zoom, gridSize: apiRef?.current?.getAppState?.()?.gridSize }, grid.gridStyle);
+      const state = { ...apiRef?.current?.getAppState?.(), scrollX, scrollY, zoom };
+      if (grid.gridStyle === "dots") paintDots(spotlightNodeRef.current, state, { elements: apiRef?.current?.getSceneElements?.() || [], color: dotColorRef.current });
+      else placeGridPattern(spotlightNodeRef.current, state);
     }
     if (!canvasRevisionFrameRef.current) {
       canvasRevisionFrameRef.current = requestAnimationFrame(() => {

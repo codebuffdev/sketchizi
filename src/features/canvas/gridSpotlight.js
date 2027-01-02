@@ -3,6 +3,7 @@
 // and document data remain entirely independent.
 const finite = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+const DOT_STEP = 16;
 const modulo = (value, step) => ((value % step) + step) % step;
 
 export function spotlightCenter(x, y, width, height) {
@@ -51,24 +52,21 @@ export function workspaceCoarseGridPattern(state) {
 /**
  * The dot pattern is part of the drawing: its dots sit on the canvas's own steps, so they move and spread with the shapes.
  * Every dot is the same. Zooming in adds none; zooming out leaves out every second one before they get crowded.
- * A dot is drawn in the middle of its tile, hence the half steps.
+ * They are 16 apart; with "Snap to grid" on they show the steps that shapes snap to.
+ * A dot is a 2px square on whole screen pixels (`ratio` of them to a CSS pixel), so it is never blurred.
  */
-export function dotGridPattern(state) {
+export function dotGridPattern(state, ratio = 1) {
   const zoom = Math.max(0.01, finite(state?.zoom?.value ?? state?.zoom, 1));
-  let spacing = clamp(finite(state?.gridSize, 20), 5, 100) * zoom;
+  let spacing = (state?.gridModeEnabled ? clamp(finite(state?.gridSize, 20), 5, 100) : DOT_STEP) * zoom;
   while (spacing < 8) spacing *= 2;
-  const place = (scroll) => modulo(finite(scroll) * zoom + spacing / 2, spacing);
-  return { spacing, offsetX: place(state?.scrollX), offsetY: place(state?.scrollY) };
+  const dot = Math.max(1, Math.floor(2 * ratio + 0.49)) / ratio;
+  const place = (scroll) => Math.round((modulo(finite(scroll) * zoom, spacing) - dot / 2) * ratio) / ratio;
+  return { spacing, dot, offsetX: place(state?.scrollX), offsetY: place(state?.scrollY) };
 }
 
-/** Puts the pattern's layer where the canvas is. */
-export function placeGridPattern(node, state, style) {
+/** Puts the line pattern's layer where the canvas is. (The dots are drawn: dotCanvas.js.) */
+export function placeGridPattern(node, state) {
   const px = (name, value) => node.style.setProperty(name, `${value}px`);
-  if (style === "dots") {
-    const dots = dotGridPattern(state);
-    px("--sk-dot-size", dots.spacing); px("--sk-dot-x", dots.offsetX); px("--sk-dot-y", dots.offsetY);
-    return;
-  }
   const fine = spotlightGridPattern(state);
   const coarse = workspaceCoarseGridPattern(state);
   px("--sk-grid-size", fine.spacing); px("--sk-grid-offset-x", fine.offsetX); px("--sk-grid-offset-y", fine.offsetY);
@@ -76,16 +74,16 @@ export function placeGridPattern(node, state, style) {
 }
 
 /**
- * The dot colour for a canvas colour as it is seen (#rrggbb). It is solid and blended by "lighten" or "darken", so a filled
- * shape hides most of a dot that would show through it if it were see-through.
+ * The dot colour for a canvas colour as it is seen (#rrggbb). It is solid and blended by "lighten" or "darken", so lines and
+ * words hide a dot that lies over them.
  */
 export function dotColors(background) {
-  const hex = /^#[\da-f]{6}$/i.test(background || "") ? background : "#f8f9fa";
+  const hex = /^#[\da-f]{6}$/i.test(background || "") ? background : "#ffffff";
   const base = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
   const dark = base[0] * 0.2126 + base[1] * 0.7152 + base[2] * 0.0722 < 128;
   const mix = (ink, share) => `rgb(${base.map((value, index) => Math.round(value + (ink[index] - value) * share)).join(" ")})`;
   return dark
-    ? { dot: mix([210, 224, 245], 0.12), blend: "lighten" }
+    ? { dot: mix([210, 210, 210], 0.12), blend: "lighten" }
     : { dot: mix([46, 68, 96], 0.155), blend: "darken" };
 }
 

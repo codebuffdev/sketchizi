@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { getCanvasBackground } from "./canvasTheme.js";
-import { DEFAULT_DARK_PAGE, displayToScene, findPreset, getDefaultDisplayColor, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
+import { DEFAULT_DARK_PAGE, DEFAULT_LIGHT_PAGE, displayToScene, findPreset, getDefaultDisplayColor, getPresets, isDefaultBackground, normalizeCanvasHex, sceneToDisplay } from "./appearanceModel.js";
 import { paintPageColor, setPageColor, usePageColors } from "./pageColor.js";
 import "../../styles/page-color.css";
 
@@ -58,7 +58,7 @@ export function useBackgroundColor({ active = true, themeMode, isDarkTheme, canv
   const choosePage = (color) => { setHexDraft(null); setPageColor(color, isDarkTheme); flashSaved(); };
   const chooseDisplay = (displayHex) => (isPage ? choosePage(displayHex) : applyScene(displayToScene(displayHex, isDarkTheme)));
 
-  const displayColor = isPage ? pageColor || (isDarkTheme ? DEFAULT_DARK_PAGE : getDefaultDisplayColor(false)) : sceneToDisplay(background, isDarkTheme);
+  const displayColor = isPage ? pageColor || (isDarkTheme ? DEFAULT_DARK_PAGE : DEFAULT_LIGHT_PAGE) : sceneToDisplay(background, isDarkTheme);
   const selected = isPage ? pageColor && getPresets(isDarkTheme).find((preset) => preset.color === pageColor) : findPreset(background, isDarkTheme);
   const atDefault = isPage ? !pageColor : isDefaultBackground(background, isDarkTheme);
   const commitHex = () => {

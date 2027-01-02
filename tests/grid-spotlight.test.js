@@ -113,23 +113,27 @@ test('a single rectangle or frame is the hard focus boundary, never outside it',
 
 test('the dots sit on the canvas: they move with it and keep their place while zooming', () => {
   const near = (value, step) => { const rest = ((value % step) + step) % step; return Math.min(rest, step - rest) < 1e-6; };
-  for (const zoom of [0.1, 0.4, 0.69, 0.71, 1, 1.5, 3, 30]) for (const scrollX of [0, 3, -47.5, 1234]) {
-    const dots = dotGridPattern({ zoom: { value: zoom }, scrollX, scrollY: -scrollX, gridSize: 20 });
+  for (const zoom of [0.1, 0.4, 0.69, 0.71, 1, 1.5, 3, 30]) for (const scrollX of [0, 3, -47.5, 1234]) for (const ratio of [1, 1.25, 2]) for (const gridModeEnabled of [false, true]) {
+    const dots = dotGridPattern({ zoom: { value: zoom }, scrollX, scrollY: -scrollX, gridSize: 20, gridModeEnabled }, ratio);
+    const step = (gridModeEnabled ? 20 : 16) * zoom; // with "Snap to grid" on, the dots are the steps
     assert.ok(dots.spacing >= 8, `${zoom}: ${dots.spacing}`);
-    if (zoom >= 0.4) assert.ok(near(dots.spacing, 20 * zoom), 'zooming in spreads the dots and adds none');
-    // The dot is in the middle of its tile; the canvas's own 0,0 always has one.
-    assert.ok(near(dots.offsetX + dots.spacing / 2 - scrollX * zoom, dots.spacing));
-    assert.ok(near(dots.offsetY + dots.spacing / 2 + scrollX * zoom, dots.spacing));
-    const doubled = Math.log2(dots.spacing / (20 * zoom));
-    assert.ok(near(doubled, 1) && doubled > -1e-6, 'only doubled, so no dot moves to a new place');
+    const doubled = Math.log2(dots.spacing / step);
+    assert.ok(near(doubled, 1) && doubled > -1e-6, 'only doubled, so no dot moves to a new place; zooming in adds none');
+    // The canvas's own 0,0 always has a dot, to half a screen pixel; the dot itself is on whole ones.
+    for (const [offset, scroll] of [[dots.offsetX, scrollX], [dots.offsetY, -scrollX]]) {
+      const away = (((offset + dots.dot / 2 - scroll * zoom) % dots.spacing) + dots.spacing * 1.5) % dots.spacing - dots.spacing / 2;
+      assert.ok(Math.abs(away) <= 0.5 / ratio + 1e-6, `${away}`);
+      assert.ok(near(offset * ratio, 1));
+    }
+    assert.ok(near(dots.dot * ratio, 1) && dots.dot > 1.5 && dots.dot <= 2.4);
   }
 });
 
 test('the dots are lighter than a dark canvas and darker than a light one, whatever the theme', () => {
   const level = (rgb) => Number(rgb.match(/\d+/)[0]);
-  const dark = dotColors('#16181d'), board = dotColors('#1b382f'), light = dotColors('#f8f9fa');
+  const dark = dotColors('#16181d'), board = dotColors('#1b382f'), light = dotColors('#ffffff');
   assert.equal(dark.blend, 'lighten'); assert.equal(board.blend, 'lighten'); assert.equal(light.blend, 'darken');
   assert.ok(level(dark.dot) > 0x16);
-  assert.ok(level(light.dot) < 0xf8);
+  assert.ok(level(light.dot) < 0xf8 && level(light.dot) > 0xd0);
   assert.deepEqual(dotColors(null), light);
 });

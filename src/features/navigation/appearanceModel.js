@@ -5,8 +5,8 @@
 import { canvasColorForDisplay, canvasColorForScene, normalizeCanvasHex } from "./canvasColors.js";
 
 export const DARK_PRESETS = Object.freeze([
-  { color: "#16181d", label: "Slate" },
   { color: "#121212", label: "Obsidian" },
+  { color: "#16181d", label: "Slate" },
   { color: "#1b2026", label: "Deep Steel" },
   { color: "#14211b", label: "Forest Night" },
   { color: "#221f14", label: "Warm Umber" },
@@ -14,7 +14,7 @@ export const DARK_PRESETS = Object.freeze([
 ]);
 
 export const LIGHT_PRESETS = Object.freeze([
-  { color: "#f8f9fa", label: "Soft White" },
+  { color: "#ffffff", label: "White" },
   { color: "#f1f5f9", label: "Cool Slate" },
   { color: "#faf7f2", label: "Warm Paper" },
   { color: "#f0f7f4", label: "Mint Mist" },
@@ -22,9 +22,10 @@ export const LIGHT_PRESETS = Object.freeze([
   { color: "#fef6ee", label: "Peach Linen" },
 ]);
 
-export const DEFAULT_DARK_DISPLAY = "#16181d";
+export const DEFAULT_DARK_DISPLAY = "#121212";
 export const DEFAULT_DARK_PAGE = "#121212"; // Notebook, Brainstorming, Network and To-do
-export const DEFAULT_LIGHT_DISPLAY = "#f8f9fa";
+export const DEFAULT_LIGHT_DISPLAY = "#ffffff";
+export const DEFAULT_LIGHT_PAGE = "#f8f9fa";
 
 export const getPresets = (isDark) => (isDark ? DARK_PRESETS : LIGHT_PRESETS);
 export const getDefaultDisplayColor = (isDark) => (isDark ? DEFAULT_DARK_DISPLAY : DEFAULT_LIGHT_DISPLAY);

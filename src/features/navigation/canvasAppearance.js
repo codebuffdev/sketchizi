@@ -1,6 +1,6 @@
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
 import { canvasColorForScene } from "./canvasColors.js";
-import { getCanvasBackground } from "./canvasTheme.js";
+import { getCanvasBackground, isThemeDefault } from "./canvasTheme.js";
 
 export const CANVAS_APPEARANCES = Object.freeze(["sketch", "clean", "chalkboard"]);
 
@@ -87,8 +87,8 @@ export function applyCanvasAppearance(
   const nextAppState = { currentItemRoughness: roughness, theme: isDarkTheme ? "dark" : "light" };
 
   // Sketch changes drawing style across the whole canvas, not its surface.
-  // Only replace the warm-paper background left by the earlier implementation.
-  if (appearance === "chalkboard" || appearance === "clean" || isLegacySketchBackground) {
+  // Only replace a theme default and the warm-paper background left by the earlier implementation.
+  if (appearance === "chalkboard" || appearance === "clean" || isLegacySketchBackground || isThemeDefault(currentBackground)) {
     nextAppState.viewBackgroundColor = appearance === "sketch"
       ? getCanvasBackground(isDarkTheme)
       : background;

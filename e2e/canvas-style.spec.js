@@ -71,7 +71,7 @@ test("a card puts its drawing on this canvas, and drawing sends the cards away",
   await expect(page.getByRole("toolbar", { name: /options$/ })).toBeVisible();
 });
 
-test("a first visit has dots that stay with the drawing, on the softer dark", async ({ page }) => {
+test("a first visit has dots that stay with the drawing, on a neutral dark", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("diagram-app-theme", "dark"));
   await page.goto("/?editor=1");
   const canvas = page.locator(".excalidraw canvas.interactive");
@@ -81,7 +81,7 @@ test("a first visit has dots that stay with the drawing, on the softer dark", as
   await expect.poll(() => page.evaluate(() => {
     const board = document.querySelector(".excalidraw canvas.static");
     return [...board.getContext("2d").getImageData(board.width / 2, board.height / 2, 1, 1).data.slice(0, 3)].join(" ");
-  })).toBe("22 24 29");
+  })).toBe("18 18 18");
 
   await page.keyboard.press("r");
   await page.mouse.move(600, 300);
@@ -99,4 +99,47 @@ test("a first visit has dots that stay with the drawing, on the softer dark", as
   await page.mouse.move(597, 303, { steps: 5 });
   await page.mouse.up();
   await expect.poll(async () => (await piece(577, 273)).equals(before)).toBe(true);
+});
+
+test("every dot is the same at any zoom, and none lies on a filled shape, also while it is dragged", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("diagram-app-theme", "light"));
+  await page.goto("/?editor=1");
+  await expect(page.locator(".sketchizi-grid-spotlight.is-dots-style .sketchizi-dots")).toBeVisible();
+  await page.evaluate(() => {
+    const node = document.querySelector(".excalidraw");
+    let fiber = node[Object.keys(node).find((key) => key.startsWith("__reactFiber$"))];
+    while (fiber) { if (fiber.stateNode?.scene && fiber.stateNode.state?.zoom) break; fiber = fiber.return; }
+    window.__skApp = fiber.stateNode;
+    window.__skApp.api.updateScene({ appState: { zoom: { value: 0.83 }, scrollX: 7.3, scrollY: 11.9 }, elements: [{ id: "box", type: "rectangle", x: 600, y: 300, width: 300, height: 200, angle: 0, strokeColor: "#1e1e1e",
+      backgroundColor: "#a5d8ff", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false }] });
+  });
+  // Dots in a piece of the pattern: their sizes, and how many there are.
+  const dots = (sx, sy, width, height) => page.evaluate(([sx, sy, width, height]) => {
+    const { scrollX, scrollY, zoom, offsetLeft, offsetTop } = window.__skApp.state;
+    const board = document.querySelector(".sketchizi-dots"), at = board.getBoundingClientRect();
+    const data = board.getContext("2d").getImageData((sx + scrollX) * zoom.value + offsetLeft - at.left, (sy + scrollY) * zoom.value + offsetTop - at.top, width, height).data;
+    const inked = (x, y) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] > 0;
+    const sizes = new Set(); let count = 0;
+    for (let y = 2; y < height - 4; y += 1) for (let x = 2; x < width - 4; x += 1) if (inked(x, y) && !inked(x - 1, y) && !inked(x, y - 1)) {
+      let [w, h] = [1, 1]; while (inked(x + w, y)) w += 1; while (inked(x, y + h)) h += 1;
+      sizes.add(`${w}x${h}`); count += 1;
+    }
+    return { sizes: [...sizes], count };
+  }, [sx, sy, width, height]);
+  await page.waitForTimeout(300);
+  const open = await dots(200, 600, 200, 150);
+  expect(open.sizes).toEqual(["2x2"]);
+  expect(open.count).toBeGreaterThan(120);
+  expect((await dots(610, 310, 220, 140)).count).toBe(0);
+
+  const at = await page.evaluate(() => { const s = window.__skApp.state; return [(750 + s.scrollX) * s.zoom.value + s.offsetLeft, (400 + s.scrollY) * s.zoom.value + s.offsetTop]; });
+  await page.mouse.move(...at);
+  await page.mouse.down();
+  await page.mouse.move(at[0] + 200, at[1] + 130, { steps: 6 });
+  await page.waitForTimeout(200);
+  const box = await page.evaluate(() => { const { x, y } = window.__skApp.scene.getNonDeletedElements()[0]; return [x, y]; });
+  expect(box[0]).toBeGreaterThan(750);
+  expect((await dots(box[0] + 10, box[1] + 10, 220, 140)).count).toBe(0);
+  expect((await dots(610, 310, 110, 80)).count).toBeGreaterThan(20); // back where the shape was
+  await page.mouse.up();
 });

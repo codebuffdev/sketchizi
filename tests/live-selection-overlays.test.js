@@ -52,6 +52,6 @@ test("while the pointer is down (drag / resize) both overlays follow Excalidraw'
   assert.match(measurements, /newElement\?\.type === "freedraw"\) return;/, "freehand ink must not pay for label updates");
   assert.match(measurements, /unsubscribe\?\.\(\)/);
   assert.match(canvas, /unsubscribeScene = api\.onChange\(/);
-  assert.match(canvas, /if \(Object\.keys\(ids\)\.some\(\(id\) => ids\[id\]\)\) schedulePaint\(\);/);
+  assert.match(canvas, /if \(appState\?\.newElement \|\| Object\.keys\(ids\)\.some\(\(id\) => ids\[id\]\)\) schedulePaint\(\);/);
   assert.match(canvas, /unsubscribeScene\?\.\(\);\n\s*root\.removeEventListener\("pointerdown"/);
 });

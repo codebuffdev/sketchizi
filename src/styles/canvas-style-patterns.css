@@ -1,14 +1,11 @@
 /* Canvas Style patterns: each mode owns its complete visual treatment.
    Hide the inherited fine-grid layer for decorative patterns to avoid overlap. */
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before {
-  inset: 0;
-  background-image: radial-gradient(circle, var(--sk-dot) 1px, transparent 1.4px);
-  background-size: var(--sk-dot-size) var(--sk-dot-size);
-  background-position: var(--sk-dot-x) var(--sk-dot-y);
-}
-/* The pattern lies over the drawing, so a dot only shows where it is lighter (dark canvas) or darker (light canvas) than
-   what is under it: filled shapes stay clean. */
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style { mix-blend-mode: var(--sk-dot-blend, normal); }
+/* The dots are drawn (features/canvas/dotCanvas.js) and lie over the drawing, so a dot only shows where it is lighter (dark
+   canvas) or darker (light canvas) than what is under it. */
+.sketchizi-dots { position: absolute; left: 0; top: 0; display: none; max-width: none; pointer-events: none; }
+.sketchizi-grid-spotlight.is-dots-style > .sketchizi-dots { display: block; }
+.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style { overflow: hidden; mix-blend-mode: var(--sk-dot-blend, normal); }
+.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::after,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::after,
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-coordinates-style::after {

@@ -146,18 +146,22 @@ test("opening a canvas leaves the style of the saved shapes alone", async () => 
   assert.match(preferences, /canvasAppearance, isDarkTheme, CaptureUpdateAction\.NEVER, \{ restyleShapes: false \}/);
 });
 
-test("the new dark default is for new canvases; one that has the earlier dark keeps it", () => {
-  const swap = (viewBackgroundColor, theme, isDark) => {
-    let state = { viewBackgroundColor, theme };
-    applyCanvasThemeBackground({ getAppState: () => state, updateScene: ({ appState }) => { state = { ...state, ...appState }; } }, isDark);
+test("a canvas with an earlier default follows to today's; a colour that was picked stays", () => {
+  const open = (viewBackgroundColor, isDark, apply) => {
+    let state = { viewBackgroundColor, theme: isDark ? "dark" : "light", currentItemRoughness: 2 };
+    apply({ getAppState: () => state, updateScene: ({ appState }) => { state = { ...state, ...appState }; } }, isDark);
     return state.viewBackgroundColor;
   };
   const [dark, light] = [getCanvasBackground(true), getCanvasBackground(false)];
-  assert.equal(swap("#ffffff", "dark", true), "#ffffff");
-  assert.equal(swap("#ffffff", "dark", false), light);
-  assert.equal(swap(light, "light", true), dark);
-  assert.equal(swap(dark, "dark", false), light);
-  assert.equal(swap("#abcdef", "light", true), "#abcdef");
+  const ways = [applyCanvasThemeBackground, (api, isDark) => applyCanvasAppearance(api, "sketch", isDark, CaptureUpdateAction.NEVER, { restyleShapes: false })];
+  for (const apply of ways) {
+    for (const earlier of ["#f8f9fa", "#f5f8fe", "#ffffff"]) {
+      assert.equal(open(earlier, true, apply), dark);
+      assert.equal(open(earlier, false, apply), light);
+    }
+    assert.equal(open("#f6f8fe", true, apply), "#f6f8fe"); // Slate, picked by hand
+    assert.equal(open("#abcdef", true, apply), "#abcdef");
+  }
 
   assert.equal(newCanvasBackground({ viewBackgroundColor: "#ffffff", theme: "dark" }), dark);
   assert.equal(newCanvasBackground({ viewBackgroundColor: light, theme: "light" }), light);
