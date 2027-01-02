@@ -19,7 +19,14 @@ const newCanvas = async (page) => {
   const grid = page.getByRole("dialog").getByRole("button", { name: /^(create|start|continue|close|skip)/i }).first();
   if (await grid.isVisible().catch(() => false)) await grid.click();
 };
-const drawBox = async (page) => { await page.keyboard.press("r"); await page.mouse.move(600, 350); await page.mouse.down(); await page.mouse.move(760, 460, { steps: 6 }); await page.mouse.up(); };
+const drawBox = async (page) => {
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible({ timeout: 20_000 });
+  await expect(async () => { // a canvas that is still starting does not draw yet
+    await page.keyboard.press("r"); await page.mouse.move(600, 350); await page.mouse.down(); await page.mouse.move(760, 460, { steps: 6 }); await page.mouse.up();
+    await expect(page.getByRole("toolbar", { name: "rectangle options" })).toBeVisible({ timeout: 1000 });
+    await expect(page.getByText(/^\d+\.\d\d cm$/).first()).toBeAttached({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+};
 const tabMenu = (page) => page.getByRole("dialog", { name: "Canvas options" });
 const openTabMenu = async (page) => { await page.locator(".ob-save").first().click(); await expect(tabMenu(page)).toBeVisible(); };
 const save = async (page) => { await openTabMenu(page); await tabMenu(page).getByRole("button", { name: "Save in browser" }).click(); };

@@ -146,7 +146,7 @@ test("editor exposes an explicit Save to Cloud action and creates a cloud diagra
   assert.match(app, /createCloudDocument\(/);
   assert.doesNotMatch(app, /searchParams\.set\("cloudDiagramId"/, "a link in the address would open this file at every reload");
   assert.match(dialog, /workspaceClient\.listProjects\(\)/);
-  assert.match(dialog, /Save to Saved Files/);
+  assert.match(dialog, /title: "Save to cloud"/);
 });
 
 
@@ -237,8 +237,7 @@ test("cloud-save enforces the role limit (4 MB admin / 2 MB standard) with a def
   assert.match(app, /resolveCloudLimitBytes\(limits\)/);
   assert.match(app, /askCloudOptimize\(/);
   assert.match(dialog, /workspaceClient\.getLimits\(\)/);
-  assert.match(dialog, /Administrator accounts can save up to 4 MB/);
-  assert.match(dialog, /Standard accounts can save up to 2 MB/);
+  assert.match(dialog, /setMaxBytes\(resolveCloudLimitBytes\(limits\)\)/, "the panel warns with the same limit that saving uses");
   assert.doesNotMatch(dialog, /MAX_DOCUMENT_BYTES/);
 });
 

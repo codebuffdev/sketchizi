@@ -1,3 +1,4 @@
+import { isDialogOpen } from "../hud/openDialog.js";
 import { useCallback, useEffect, useState } from "react";
 import { isCommandPaletteShortcut, isFindShortcut } from "../commands/platformShortcut.js";
 
@@ -23,7 +24,7 @@ export function useCommandPalette({ closeNativeMenu, canFindRef }) {
         event.preventDefault();
         event.stopPropagation();
         event.stopImmediatePropagation?.();
-        if (!document.querySelector('[aria-modal="true"]:not(.sketchizi-command-palette)')) openCommandPalette("find");
+        if (!isDialogOpen(window, ".sketchizi-command-palette")) openCommandPalette("find");
         return;
       }
       const isLegacyShortcut = !event.altKey

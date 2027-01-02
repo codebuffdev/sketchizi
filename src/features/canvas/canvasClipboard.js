@@ -1,3 +1,4 @@
+import { isDialogOpen } from "../hud/openDialog.js";
 /**
  * Ctrl+V, Ctrl+C and Ctrl+X reach the canvas whenever it is open and nothing is being typed or read elsewhere.
  * The editor itself listens only while it has the focus, and pastes only with the pointer over the drawing. Both are
@@ -25,16 +26,10 @@ export function attachCanvasClipboard({ root, getApi, canEdit = false, win = win
   const onOut = (event) => { if (event.pointerType === "mouse" && !event.relatedTarget) pointer = null; };
   const onCanvas = (at) => Boolean(at) && Boolean(doc.elementFromPoint(at.x, at.y)?.matches?.("canvas.excalidraw__canvas") && root.contains(doc.elementFromPoint(at.x, at.y)));
 
-  // A closed menu can stay in the page, out of sight.
-  const dialogOpen = () => [...doc.querySelectorAll('[aria-modal="true"]')].some((node) => {
-    const { width, height, left, right, top, bottom } = node.getBoundingClientRect();
-    return width && height && right > 0 && bottom > 0 && left < win.innerWidth && top < win.innerHeight && win.getComputedStyle(node).visibility !== "hidden" && !node.closest('[aria-hidden="true"], [inert]');
-  });
-
   /** Where to paste, or null when the canvas is hidden or fully covered: then the keys are meant for what lies on it. */
   const freeSpot = () => {
     const canvas = root.querySelector("canvas.excalidraw__canvas.interactive");
-    if (!canvas?.getClientRects().length || dialogOpen()) return null;
+    if (!canvas?.getClientRects().length || isDialogOpen(win)) return null;
     return onCanvas(pointer) ? pointer : spotsIn(canvas.getBoundingClientRect()).find(onCanvas) || null;
   };
   const takeFocus = () => {

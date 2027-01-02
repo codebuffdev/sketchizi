@@ -5,12 +5,12 @@ import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("cloud save dialog carries the active theme and App passes it", () => {
-  assert.match(read("../src/features/workspace/CloudSaveDialog.jsx"), /className="cloud-save-dialog-backdrop" data-theme=\{theme\}/);
+  assert.match(read("../src/features/workspace/CloudSaveDialog.jsx"), /className="cloud-save-dialog-backdrop" data-theme=\{isDarkTheme \? "dark" : "light"\}/);
   assert.match(read("../src/App.jsx"), /<CloudSaveDialog isDarkTheme=\{isDarkTheme\}/);
   assert.match(read("../src/styles.css"), /cloud-save-dialog-theme\.css/);
 });
 
-test("light palette matches the spec; dark palette keeps the existing surfaces", () => {
+test("light palette of the small dialogs matches the spec; dark palette keeps the existing surfaces", () => {
   const css = read("../src/styles/cloud-save-dialog-theme.css");
   const light = css.slice(0, css.indexOf('[data-theme="dark"]'));
   const dark = css.slice(css.indexOf('[data-theme="dark"]'), css.indexOf(".cloud-save-dialog-backdrop { background"));
@@ -22,5 +22,5 @@ test("light palette matches the spec; dark palette keeps the existing surfaces",
 
 test("graphite focus override from styles.css is outranked", () => {
   const css = read("../src/styles/cloud-save-dialog-theme.css");
-  assert.match(css, /select:focus,[\s\S]*?\{\s*outline: 2px solid var\(--cs-focus-ring\) !important; border-color: var\(--cs-focus\) !important;/);
+  assert.match(css, /cloud-save-dialog-fields input:focus \{\s*outline: 2px solid var\(--cs-focus-ring\) !important; border-color: var\(--cs-focus\) !important;/);
 });

@@ -44,7 +44,7 @@ test("the cloud asks for a project, and this computer for a name; a download doe
   await expect(place(page, "Cloud")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".cloud-save-dialog")).toBeVisible();
-  await page.locator(".cloud-save-dialog-close").click();
+  await page.locator(".cloud-save-dialog").getByRole("button", { name: "Close" }).click();
   await newNote(page);
   await page.keyboard.type("words");
   await page.keyboard.press("Control+s");
@@ -71,6 +71,24 @@ test("in Source view, and not on top of another dialog", async ({ page }) => {
   await expect(page.locator(".cloud-save-dialog")).toBeVisible();
   await page.keyboard.press("Control+s");
   await expect(ask(page).filter({ hasText: "This browser" })).toHaveCount(0);
+});
+
+test("Ctrl+S and Ctrl+F work with a shape selected", async ({ page }) => {
+  await start(page);
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible({ timeout: 20_000 });
+  await expect(async () => { // a canvas that is still starting does not draw yet
+    await page.keyboard.press("r"); await page.mouse.move(600, 350); await page.mouse.down(); await page.mouse.move(760, 460, { steps: 6 }); await page.mouse.up();
+    await expect(page.getByRole("toolbar", { name: "rectangle options" })).toBeVisible({ timeout: 1000 });
+    await expect(page.getByText(/^\d+\.\d\d cm$/).first()).toBeAttached({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await page.keyboard.press("Control+s");
+  await expect(place(page, "This browser")).toBeFocused();
+  await page.keyboard.press("Control+f"); // not on top of an open dialog
+  await expect(page.locator(".sketchizi-command-palette")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.locator(".excalidraw.excalidraw-container").focus();
+  await page.keyboard.press("Control+f");
+  await expect(page.locator(".sketchizi-command-palette")).toBeVisible();
 });
 
 test("dark theme", async ({ page }) => {

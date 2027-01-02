@@ -1,3 +1,4 @@
+import { isDialogOpen } from "../../features/hud/openDialog.js";
 import { applyStylePatch, getGridFill, stripGridKeys } from "../../features/canvas/gridFill.js";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import usePresence from "../../features/hud/usePresence.js";
@@ -183,6 +184,8 @@ export default function ToolOptionsDock({ apiRef, selectedElements = [], onClear
       // open menus and panels from ever seeing it.
       const picked = (ids) => Object.values(ids || {}).some(Boolean);
       if (liveState && !customTool && liveState.activeTool?.type === "selection" && !picked(liveState.selectedElementIds) && !picked(liveState.selectedGroupIds) && !liveState.selectedLinearElement && !liveState.editingGroupId) return;
+
+      if (isDialogOpen()) return; // the key is for the dialog
 
       // Capture Escape before Excalidraw consumes it so selection is cleared consistently.
       event.preventDefault();

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { closeOnEscape } from "../hud/popoverEscape.js";
+import { isDialogOpen } from "../hud/openDialog.js";
 import { SAVE_EVENT } from "./saveWhere.js";
 
 /**
@@ -16,7 +17,7 @@ export default function SaveWhere({ isDarkTheme, name, places, blocked, onBlocke
     const onSave = () => {
       if (now.current.open) { const list = listRef.current; (list?.contains(document.activeElement) ? document.activeElement : list?.querySelector("[data-first]"))?.click(); return; }
       if (now.current.blocked) { now.current.onBlocked?.(); return; }
-      if (!document.querySelector("[aria-modal='true']")) setOpen(true); // something else is being asked
+      if (!isDialogOpen()) setOpen(true); // something else is being asked
     };
     window.addEventListener(SAVE_EVENT, onSave);
     return () => window.removeEventListener(SAVE_EVENT, onSave);

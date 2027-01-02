@@ -173,6 +173,7 @@ import { setAiPanelBeside, useTabStyle } from "./features/workspace/tabStyle.js"
 import "./styles/canvas-tabs-graphite.css"; // Graphite tabs: the one visual layer for the tab strip (replaces pill/track/v2/refined/v3/unified/v4)
 import "./styles/ai-trigger-icon.css"; // icon-only AI Assistant trigger (extra-class selectors beat earlier HUD rules)
 import "./styles/tab-styles.css"; // bar, button or side list: loaded over the tab strip and the installed app's title bar
+import "./styles/cloud-save.css"; // "Save to cloud"
 import "./styles/compact-hud.css"; // compact laptop HUD + auto-fade (after every other HUD sheet)
 import "./styles/narrow-hud.css"; // phones / narrow windows: the compact HUD sized for touch
 import "./styles/one-bar.css"; // the top bar and the view bar (from 768px up)
@@ -2914,7 +2915,7 @@ function App() {
       <SaveWhere isDarkTheme={isDarkTheme} name={savedTab?.name || "this tab"} places={savePlaces} blocked={isTodoTabActive || startupChooserOpen || !savedTab} onBlocked={() => { if (isTodoTabActive) showToast("Your tasks save by themselves"); }} />
       {browserFilesOpen && <Suspense fallback={null}><BrowserFilesDialog isDarkTheme={isDarkTheme} openIds={canvasTabs.map((tab) => tab.browserFileId).filter(Boolean)} onOpen={openBrowserFile} onRename={renameBrowserFile} onDelete={deleteBrowserFile} onClose={closeBrowserFiles} /></Suspense>}
       <Suspense fallback={null}><WritingCheck /></Suspense>
-      {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} onOpenByodb={() => setByodbModalOpen(true)} />}
+      {cloudSaveDialogOpen && <CloudSaveDialog isDarkTheme={isDarkTheme} initialName={cloudSessionRef.current.active && !cloudDetached ? (cloudSessionRef.current.name || "Cloud diagram") : (currentFile?.name || canvasTabs.find((tab) => tab.id === activeCanvasId)?.name || "Untitled drawing")} onClose={() => setCloudSaveDialogOpen(false)} onSave={saveDrawingToCloud} measure={measureDocument} />}
       <Suspense fallback={null}><StorageTargetNotice isDarkTheme={isDarkTheme} onOpenStorage={() => setByodbModalOpen(true)} /></Suspense>
       {byodbModalOpen && <Suspense fallback={null}><DeveloperStudioInspector isDarkTheme={isDarkTheme} centered={startupChooserOpen || noOpenCanvas} onClose={() => setByodbModalOpen(false)} onConnected={(info) => showToast(info?.mode === "custom_postgres" ? "Connected to Custom Postgres" : info?.mode === "neon_cloud" ? "Switched to Cloud storage" : "Switched to This Device storage", "success")} /></Suspense>}
       {designStudioOpen && (
