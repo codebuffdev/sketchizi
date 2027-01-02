@@ -229,7 +229,6 @@ export default function SketchiziCanvas({
     if (gridStyle === "dots") {
       const colors = dotColors(getDisplayedCanvasBackground(state));
       node.style.setProperty("--sk-dot", colors.dot);
-      node.style.setProperty("--sk-dot-strong", colors.strong);
       node.style.setProperty("--sk-dot-blend", colors.blend);
     }
 

@@ -2,11 +2,9 @@
    Hide the inherited fine-grid layer for decorative patterns to avoid overlap. */
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before {
   inset: 0;
-  background-image:
-    radial-gradient(circle, var(--sk-dot-strong) 1.1px, transparent 1.6px),
-    radial-gradient(circle, var(--sk-dot) 0.9px, transparent 1.4px);
-  background-size: var(--sk-dot-strong-size) var(--sk-dot-strong-size), var(--sk-dot-size) var(--sk-dot-size);
-  background-position: var(--sk-dot-strong-x) var(--sk-dot-strong-y), var(--sk-dot-x) var(--sk-dot-y);
+  background-image: radial-gradient(circle, var(--sk-dot) 1px, transparent 1.4px);
+  background-size: var(--sk-dot-size) var(--sk-dot-size);
+  background-position: var(--sk-dot-x) var(--sk-dot-y);
 }
 /* The pattern lies over the drawing, so a dot only shows where it is lighter (dark canvas) or darker (light canvas) than
    what is under it: filled shapes stay clean. */

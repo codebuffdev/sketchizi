@@ -49,21 +49,16 @@ export function workspaceCoarseGridPattern(state) {
 }
 
 /**
- * The dot pattern is part of the drawing: its dots sit on the canvas's own steps, so they move and grow with the shapes.
- * Zooming doubles or halves the step before the dots get crowded or sparse. Every fourth dot is a stronger one.
+ * The dot pattern is part of the drawing: its dots sit on the canvas's own steps, so they move and spread with the shapes.
+ * Every dot is the same. Zooming in adds none; zooming out leaves out every second one before they get crowded.
  * A dot is drawn in the middle of its tile, hence the half steps.
  */
 export function dotGridPattern(state) {
   const zoom = Math.max(0.01, finite(state?.zoom?.value ?? state?.zoom, 1));
   let spacing = clamp(finite(state?.gridSize, 20), 5, 100) * zoom;
-  while (spacing < 14) spacing *= 2;
-  while (spacing >= 28) spacing /= 2;
-  const strong = spacing * 4;
-  const [x, y] = [finite(state?.scrollX) * zoom, finite(state?.scrollY) * zoom];
-  return {
-    spacing, offsetX: modulo(x + spacing / 2, spacing), offsetY: modulo(y + spacing / 2, spacing),
-    strong, strongX: modulo(x + strong / 2, strong), strongY: modulo(y + strong / 2, strong),
-  };
+  while (spacing < 8) spacing *= 2;
+  const place = (scroll) => modulo(finite(scroll) * zoom + spacing / 2, spacing);
+  return { spacing, offsetX: place(state?.scrollX), offsetY: place(state?.scrollY) };
 }
 
 /** Puts the pattern's layer where the canvas is. */
@@ -72,7 +67,6 @@ export function placeGridPattern(node, state, style) {
   if (style === "dots") {
     const dots = dotGridPattern(state);
     px("--sk-dot-size", dots.spacing); px("--sk-dot-x", dots.offsetX); px("--sk-dot-y", dots.offsetY);
-    px("--sk-dot-strong-size", dots.strong); px("--sk-dot-strong-x", dots.strongX); px("--sk-dot-strong-y", dots.strongY);
     return;
   }
   const fine = spotlightGridPattern(state);
@@ -82,7 +76,7 @@ export function placeGridPattern(node, state, style) {
 }
 
 /**
- * Dot colours for a canvas colour as it is seen (#rrggbb). They are solid and blended by "lighten" or "darken", so a filled
+ * The dot colour for a canvas colour as it is seen (#rrggbb). It is solid and blended by "lighten" or "darken", so a filled
  * shape hides most of a dot that would show through it if it were see-through.
  */
 export function dotColors(background) {
@@ -91,8 +85,8 @@ export function dotColors(background) {
   const dark = base[0] * 0.2126 + base[1] * 0.7152 + base[2] * 0.0722 < 128;
   const mix = (ink, share) => `rgb(${base.map((value, index) => Math.round(value + (ink[index] - value) * share)).join(" ")})`;
   return dark
-    ? { dot: mix([210, 224, 245], 0.12), strong: mix([210, 224, 245], 0.29), blend: "lighten" }
-    : { dot: mix([46, 68, 96], 0.2), strong: mix([46, 68, 96], 0.4), blend: "darken" };
+    ? { dot: mix([210, 224, 245], 0.12), blend: "lighten" }
+    : { dot: mix([46, 68, 96], 0.155), blend: "darken" };
 }
 
 /**

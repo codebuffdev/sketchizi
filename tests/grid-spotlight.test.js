@@ -115,13 +115,13 @@ test('the dots sit on the canvas: they move with it and keep their place while z
   const near = (value, step) => { const rest = ((value % step) + step) % step; return Math.min(rest, step - rest) < 1e-6; };
   for (const zoom of [0.1, 0.4, 0.69, 0.71, 1, 1.5, 3, 30]) for (const scrollX of [0, 3, -47.5, 1234]) {
     const dots = dotGridPattern({ zoom: { value: zoom }, scrollX, scrollY: -scrollX, gridSize: 20 });
-    assert.ok(dots.spacing >= 14 && dots.spacing < 28, `${zoom}: ${dots.spacing}`);
-    assert.equal(dots.strong, dots.spacing * 4);
-    // The dot is in the middle of its tile; the canvas's own 0,0 always has a strong one.
+    assert.ok(dots.spacing >= 8, `${zoom}: ${dots.spacing}`);
+    if (zoom >= 0.4) assert.ok(near(dots.spacing, 20 * zoom), 'zooming in spreads the dots and adds none');
+    // The dot is in the middle of its tile; the canvas's own 0,0 always has one.
     assert.ok(near(dots.offsetX + dots.spacing / 2 - scrollX * zoom, dots.spacing));
-    assert.ok(near(dots.strongX + dots.strong / 2 - scrollX * zoom, dots.strong));
-    assert.ok(near(dots.strongY + dots.strong / 2 + scrollX * zoom, dots.strong));
-    assert.ok(near(Math.log2(dots.spacing / (20 * zoom)), 1), 'only doubled or halved, so no dot moves to a new place');
+    assert.ok(near(dots.offsetY + dots.spacing / 2 + scrollX * zoom, dots.spacing));
+    const doubled = Math.log2(dots.spacing / (20 * zoom));
+    assert.ok(near(doubled, 1) && doubled > -1e-6, 'only doubled, so no dot moves to a new place');
   }
 });
 
@@ -129,7 +129,7 @@ test('the dots are lighter than a dark canvas and darker than a light one, whate
   const level = (rgb) => Number(rgb.match(/\d+/)[0]);
   const dark = dotColors('#16181d'), board = dotColors('#1b382f'), light = dotColors('#f8f9fa');
   assert.equal(dark.blend, 'lighten'); assert.equal(board.blend, 'lighten'); assert.equal(light.blend, 'darken');
-  assert.ok(level(dark.strong) > level(dark.dot) && level(dark.dot) > 0x16);
-  assert.ok(level(light.strong) < level(light.dot) && level(light.dot) < 0xf8);
+  assert.ok(level(dark.dot) > 0x16);
+  assert.ok(level(light.dot) < 0xf8);
   assert.deepEqual(dotColors(null), light);
 });
