@@ -1,14 +1,18 @@
 /* Canvas Style patterns: each mode owns its complete visual treatment.
    Hide the inherited fine-grid layer for decorative patterns to avoid overlap. */
-/* The dots are drawn (features/canvas/dotCanvas.js) and lie over the drawing, so a dot only shows where it is lighter (dark
-   canvas) or darker (light canvas) than what is under it. */
-.sketchizi-dots { position: absolute; left: 0; top: 0; display: none; max-width: none; pointer-events: none; }
-.sketchizi-grid-spotlight.is-dots-style > .sketchizi-dots { display: block; }
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style { overflow: hidden; mix-blend-mode: var(--sk-dot-blend, normal); }
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::before,
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-dots-style::after,
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::after,
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-coordinates-style::after {
+/* Dots and lines are drawn (features/canvas/dotCanvas.js, lineCanvas.js) and lie over the drawing, so they only show where they are lighter (dark
+   canvas) or darker (light canvas) than what is under them. */
+.sketchizi-grid-spotlight canvas { position: absolute; left: 0; top: 0; display: none; max-width: none; pointer-events: none; }
+.sketchizi-grid-spotlight.is-dots-style > .sketchizi-dots,
+.sketchizi-grid-spotlight:is(.is-focus-style, .is-local-style) :is(.sketchizi-lines, .sketchizi-lines-fine) { display: block; }
+.sketchizi-lines-detail { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* Small squares in the middle of the screen, fading out evenly on every side: no edge to be seen. */
+.sketchizi-grid-spotlight.is-focus-style > .sketchizi-lines-detail {
+  -webkit-mask-image: radial-gradient(ellipse 58% 62% at center, #000 30%, rgb(0 0 0 / 88%) 44%, rgb(0 0 0 / 50%) 65%, rgb(0 0 0 / 12%) 86%, transparent);
+  mask-image: radial-gradient(ellipse 58% 62% at center, #000 30%, rgb(0 0 0 / 88%) 44%, rgb(0 0 0 / 50%) 65%, rgb(0 0 0 / 12%) 86%, transparent);
+}
+.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled:is(.is-dots-style, .is-focus-style, .is-local-style) { overflow: hidden; mix-blend-mode: var(--sk-dot-blend, normal); }
+.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled:is(.is-dots-style, .is-focus-style, .is-local-style)::before {
   display: none !important;
 }
 .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-columns-style::before {

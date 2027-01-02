@@ -154,3 +154,82 @@ test("every dot is the same at any zoom, and none lies on a filled shape, also w
   expect((await dots(610, 310, 110, 80)).count).toBeGreaterThan(20); // back where the shape was
   await page.mouse.up();
 });
+
+const element = (id, x, y, width, height, more = {}) => ({ id, type: "rectangle", x, y, width, height, angle: 0, strokeColor: "#1e1e1e", backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0,
+  opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: id.length * 7 + x, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, ...more });
+const openLines = async (page, style, view, elements) => {
+  await page.addInitScript((style) => { localStorage.setItem("diagram-app-theme", "light"); localStorage.setItem("sketchizi-grid-enabled", "true"); localStorage.setItem("sketchizi-grid-style", style); }, style);
+  await page.goto("/?editor=1");
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "View options" }).click();
+  await page.getByRole("dialog", { name: "View" }).getByRole("button", { name: style === "local" ? /^Local Focus/ : /^Focus Grid/ }).click();
+  await page.keyboard.press("Escape");
+  await page.evaluate(([view, elements]) => {
+    const node = document.querySelector(".excalidraw");
+    let fiber = node[Object.keys(node).find((key) => key.startsWith("__reactFiber$"))];
+    while (fiber) { if (fiber.stateNode?.scene && fiber.stateNode.state?.zoom) break; fiber = fiber.return; }
+    window.__skApp = fiber.stateNode;
+    window.__skApp.api.updateScene({ appState: { scrollX: view.x, scrollY: view.y, zoom: { value: view.zoom } }, elements });
+  }, [view, elements]);
+  await page.waitForTimeout(400);
+  // Upright lines of a board across one row of the canvas, in canvas units, with how strong and how wide each is.
+  return (board, x1, x2, y) => page.evaluate(([board, x1, x2, y]) => {
+    const { scrollX, scrollY, zoom, offsetLeft, offsetTop } = window.__skApp.state;
+    const node = document.querySelector(board), at = node.getBoundingClientRect();
+    const px = (x) => (x + scrollX) * zoom.value + offsetLeft - at.left, row = Math.round((y + scrollY) * zoom.value + offsetTop - at.top);
+    const from = Math.round(px(x1)), width = Math.round(px(x2)) - from, data = node.getContext("2d").getImageData(from, row, width, 1).data;
+    const lines = [];
+    for (let i = 0; i < width; i += 1) if (data[i * 4 + 3] > 8) {
+      let wide = 1; while (data[(i + wide) * 4 + 3] > 8) wide += 1;
+      lines.push({ at: (from + i - px(0)) / zoom.value, alpha: data[i * 4 + 3], wide }); i += wide;
+    }
+    return lines;
+  }, [board, x1, x2, y]);
+};
+
+for (const zoom of [0.83, 1, 1.7]) test(`Focus (${zoom}): sharp lines on the canvas's own steps, none on a filled shape`, async ({ page }) => {
+  const read = await openLines(page, "focus", { x: 7.3, y: 11.9, zoom }, [element("box", 300, 200, 160, 96, { backgroundColor: "#a5d8ff" })]);
+  for (const [board, step] of [[".sketchizi-lines", 64], [".sketchizi-lines-fine", 16]]) {
+    const lines = await read(board, 105, 290, 232 + 4);
+    expect(lines.length).toBeGreaterThanOrEqual(Math.floor(185 / step));
+    for (const line of lines) {
+      expect(line.wide).toBe(1);
+      expect(Math.abs(line.at - Math.round(line.at / step) * step) * zoom).toBeLessThanOrEqual(1.01);
+    }
+  }
+  expect(await read(".sketchizi-lines-fine", 306, 454, 236)).toEqual([]);
+  const mask = await page.locator(".sketchizi-lines-detail").evaluate((node) => getComputedStyle(node).maskImage);
+  expect(mask).toContain("radial-gradient");
+});
+
+test("Local: small squares hug what is drawn, go along when it is dragged, do not change when it is selected, and leave with it", async ({ page }) => {
+  const read = await openLines(page, "local", { x: 0, y: 0, zoom: 1 }, [element("one", 320, 240, 160, 96)]);
+  const fine = (x1, x2, y = 284) => read(".sketchizi-lines-fine", x1, x2, y);
+  const near = await fine(325, 475);
+  expect(near.length).toBeGreaterThanOrEqual(8);
+  expect(near.every((line) => line.alpha > 240)).toBe(true);
+  expect(await fine(700, 900)).toEqual([]);
+  expect((await read(".sketchizi-lines", 700, 900, 284)).length).toBe(4); // the wide ones are everywhere
+  const edge = (await fine(485, 680)).map((line) => line.alpha);
+  expect(edge).toEqual([...edge].sort((a, b) => b - a)); // it only ever gets weaker on the way out
+  expect(edge.some((alpha) => alpha > 60 && alpha < 190)).toBe(true);
+
+  const before = await fine(325, 680);
+  const spot = await page.evaluate(() => { const s = window.__skApp.state; return [320 + s.offsetLeft, 290 + s.offsetTop]; });
+  await page.mouse.click(...spot);
+  await expect.poll(() => page.evaluate(() => Object.keys(window.__skApp.state.selectedElementIds).length)).toBe(1);
+  await page.waitForTimeout(200);
+  expect(await fine(325, 680)).toEqual(before);
+  await page.mouse.move(...spot);
+  await page.mouse.down();
+  await page.mouse.move(spot[0] + 420, spot[1], { steps: 8 });
+  await page.waitForTimeout(200);
+  expect((await fine(760, 880)).length).toBeGreaterThan(5); // before letting go
+  expect(await fine(320, 460)).toEqual([]);
+  await page.mouse.up();
+  await page.keyboard.press("Delete");
+  await expect.poll(async () => (await fine(700, 950)).length).toBe(0);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await fine(760, 880)).length).toBeGreaterThan(5);
+});

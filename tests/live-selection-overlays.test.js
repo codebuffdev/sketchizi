@@ -36,12 +36,12 @@ test("the label backing matches the colour Excalidraw actually shows", () => {
   assert.equal(getDisplayedCanvasBackground({}), null);
 });
 
-test("both overlays drawn on a shape use the live selection", () => {
+test("the sizes use the live selection, the grid the live scene", () => {
   const measurements = read("src/components/app/ShapeMeasurements.jsx");
   const canvas = read("src/components/app/SketchiziCanvas.jsx");
   assert.match(measurements, /getSelectedShapeBounds\(getLiveSelectedElements\(api, selectedElements\)\)/);
   assert.doesNotMatch(measurements, /#12181c/, "hard-coded backing colour did not match the dark canvas");
-  assert.match(canvas, /selectedElements: getLiveSelectedElements\(api, spotlightSelectedRef\.current\)/);
+  assert.match(canvas, /api\?\.getSceneElements\?\.\(\) \|\| savedSketch\?\.elements \|\| \[\]\), state\.newElement, state\.editingTextElement\]/, "the grid follows the live scene");
 });
 
 test("while the pointer is down (drag / resize) both overlays follow Excalidraw's change stream, not React re-renders", () => {

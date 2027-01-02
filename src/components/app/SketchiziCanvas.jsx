@@ -52,8 +52,9 @@ import { applyReconcile, connectorActivity, connectorReconcileKey, createConnect
 import { attachFocalZoom } from "../../features/canvas/focalZoom.js";
 import { attachPasteCentering } from "../../features/canvas/pasteCentering.js";
 import { paintDots } from "../../features/canvas/dotCanvas.js";
-import { dotColors, placeGridPattern, workspaceFocusRect } from "../../features/canvas/gridSpotlight.js";
-import { getDisplayedCanvasBackground, getLiveSelectedElements } from "../../features/canvas/liveSelection.js";
+import { paintLines } from "../../features/canvas/lineCanvas.js";
+import { dotColors, placeGridPattern } from "../../features/canvas/gridSpotlight.js";
+import { getDisplayedCanvasBackground } from "../../features/canvas/liveSelection.js";
 import { useContainerAutoExpand } from "../../features/canvas/containerAutoExpand/useContainerAutoExpand.js";
 import { createTrailingCoalescer, isCoalescibleTextEdit, textEditSignature } from "../../features/canvas/textEditCoalescing.js";
 import { isTransformGestureActive } from "../../features/canvas/transformGesture.js";
@@ -73,6 +74,11 @@ import { getSteadiness, isMousePen } from "../../features/canvas/mousePen.js";
 const NOBODY = [];
 const PrimaryDock = memo(PrimaryDockBase);
 const ToolOptionsDock = memo(ToolOptionsDockBase);
+
+/** The patterns that are drawn: dots, and the two with small squares in one place. */
+const paintPattern = (node, state, style, elements, { dot, background }) => (style === "dots"
+  ? paintDots(node, state, { elements, color: dot })
+  : paintLines(node, state, { elements, background, near: style === "local" }));
 
 export default function SketchiziCanvas({
   savedSketch, isDarkTheme, handleExcalidrawAPI, handleChange,
@@ -131,7 +137,7 @@ export default function SketchiziCanvas({
   const dockRevisionRef = useRef(0);
   if (!gestureActiveRef.current) dockRevisionRef.current = canvasRevision;
   const spotlightNodeRef = useRef(null);
-  const dotColorRef = useRef("#dfe2e7");
+  const patternColorRef = useRef({ dot: "#dfe2e7", background: "#ffffff" });
   const drawingPointerRef = useRef(null);
   const textEditingRef = useRef(false);
   const connectorMemoryRef = useRef(createConnectorMemory());
@@ -171,10 +177,6 @@ export default function SketchiziCanvas({
     if (!canEdit || viewModeEnabled) return undefined;
     return attachPasteCentering({ apiRef, neverCapture: CaptureUpdateAction.NEVER });
   }, [apiRef, canEdit, viewModeEnabled]);
-  const dropActiveRef = useRef(false);
-  const workAnchorRef = useRef(null);
-  const spotlightSelectedRef = useRef(selectedElements);
-  spotlightSelectedRef.current = selectedElements;
 
   // Excalidraw assigns "S" to its styling/color panel. While ANY element is
   // selected (shapes, text, images, ...) or a drawing tool is armed, swallow the shortcut so the panel
@@ -226,48 +228,15 @@ export default function SketchiziCanvas({
       node.classList.toggle(`is-${style}-style`, gridStyle === style);
     });
 
-    if (!showGrid) {
-      node.classList.remove("has-focus");
-      return;
-    }
-    if (gridStyle === "dots") {
-      const colors = dotColors(getDisplayedCanvasBackground(state));
-      dotColorRef.current = colors.dot;
-      node.style.setProperty("--sk-dot-blend", colors.blend);
-      const drawing = state.newElement; // the shape being drawn is not in the scene yet
-      const elements = api?.getSceneElements?.() || [];
-      paintDots(node, state, { elements: drawing ? [...elements, drawing] : elements, color: colors.dot });
-      node.classList.remove("has-focus");
-      return;
-    }
-    placeGridPattern(node, state);
-
-    const editor = root.querySelector(".excalidraw-textEditorContainer textarea");
-    const textActive = textEditingRef.current && !!editor;
-    const editorBounds = textActive ? editor.getBoundingClientRect() : null;
-    const anchor = textActive ? {
-      x: editorBounds.left + editorBounds.width / 2 - rect.left,
-      y: editorBounds.top + editorBounds.height / 2 - rect.top,
-    } : (drawingPointerRef.current !== null || dropActiveRef.current)
-      ? workAnchorRef.current
-      : null;
-    const focus = workspaceFocusRect({
-      elements: api?.getSceneElements?.() || savedSketch?.elements || [],
-      // Live selection, not the (coalesced) React snapshot, so the focus patch stays on the shape while it moves.
-      selectedElements: getLiveSelectedElements(api, spotlightSelectedRef.current),
-      state,
-      width: rect.width,
-      height: rect.height,
-      anchor,
-    });
-    // The broad grid appears only when Show Grid is on. Detail exists when there is
-    // content or a real editing gesture, never because the pointer hovered.
-    node.classList.toggle("has-focus", !!focus);
-    if (!focus) return;
-    node.style.setProperty("--sk-grid-focus-left", `${focus.left}px`);
-    node.style.setProperty("--sk-grid-focus-top", `${focus.top}px`);
-    node.style.setProperty("--sk-grid-focus-width", `${focus.width}px`);
-    node.style.setProperty("--sk-grid-focus-height", `${focus.height}px`);
+    if (!showGrid) return;
+    if (gridStyle === "normal") { placeGridPattern(node, state); return; }
+    const background = getDisplayedCanvasBackground(state);
+    const colors = dotColors(background);
+    patternColorRef.current = { dot: colors.dot, background };
+    node.style.setProperty("--sk-dot-blend", colors.blend);
+    // What is being drawn or written is not in the scene yet.
+    const elements = [...(api?.getSceneElements?.() || savedSketch?.elements || []), state.newElement, state.editingTextElement].filter(Boolean);
+    paintPattern(node, state, gridStyle, elements, patternColorRef.current);
   }, [apiRef]);
   // Grid settings and the loaded sketch only need a repaint, never a re-attach.
   useEffect(() => { paintWorkspaceGrid(); }, [paintWorkspaceGrid, savedSketch, gridEnabled, gridStyle]);
@@ -277,7 +246,6 @@ export default function SketchiziCanvas({
     if (!root) return undefined;
     let layer = null;
     let frame = 0;
-    let dropTimer = null;
     const schedulePaint = () => {
       if (frame) return;
       frame = requestAnimationFrame(() => {
@@ -337,18 +305,15 @@ export default function SketchiziCanvas({
         cancelAnimationFrame(collaborationCursorFrameRef.current);
         collaborationCursorFrameRef.current = 0;
       }
-      const rect = root.getBoundingClientRect();
-      workAnchorRef.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
       schedulePaint();
     };
     // Do not recalculate the workspace focus grid on every pen sample.
-    // The focus anchor is captured at pointer-down and refreshed after the
+    // It is refreshed after the
     // gesture ends; Excalidraw owns the time-critical drawing pointer stream.
 
     const onPointerEnd = (event) => {
       if (drawingPointerRef.current !== event.pointerId) return;
       drawingPointerRef.current = null;
-      workAnchorRef.current = null;
       schedulePaint();
       // Publish one settled revision after the gesture, not one React render
       // for every intermediate freehand sample.
@@ -370,20 +335,6 @@ export default function SketchiziCanvas({
     const onTextInput = (event) => {
       if (isTextEditor(event)) schedulePaint();
     };
-    const onDrop = (event) => {
-      if (!canEdit || viewModeEnabled || !(event.target instanceof Element) ||
-        !event.target.closest(".excalidraw")) return;
-      const rect = root.getBoundingClientRect();
-      workAnchorRef.current = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      dropActiveRef.current = true;
-      schedulePaint();
-      if (dropTimer !== null) window.clearTimeout(dropTimer);
-      dropTimer = window.setTimeout(() => {
-        dropActiveRef.current = false;
-        workAnchorRef.current = null;
-        schedulePaint();
-      }, 650);
-    };
     const observer = new MutationObserver(attach);
     observer.observe(root, { childList: true, subtree: true });
     attach();
@@ -394,7 +345,6 @@ export default function SketchiziCanvas({
     root.addEventListener("focusin", onTextFocus, true);
     root.addEventListener("focusout", onTextBlur, true);
     root.addEventListener("input", onTextInput, true);
-    root.addEventListener("drop", onDrop, true);
     window.addEventListener("resize", schedulePaint, { passive: true });
     return () => {
       observer.disconnect();
@@ -408,9 +358,7 @@ export default function SketchiziCanvas({
       root.removeEventListener("focusin", onTextFocus, true);
       root.removeEventListener("focusout", onTextBlur, true);
       root.removeEventListener("input", onTextInput, true);
-      root.removeEventListener("drop", onDrop, true);
       window.removeEventListener("resize", schedulePaint);
-      if (dropTimer !== null) window.clearTimeout(dropTimer);
       if (frame) cancelAnimationFrame(frame);
       if (canvasRevisionFrameRef.current) cancelAnimationFrame(canvasRevisionFrameRef.current);
       canvasRevisionFrameRef.current = 0;
@@ -418,7 +366,6 @@ export default function SketchiziCanvas({
       if (spotlightNodeRef.current === layer) spotlightNodeRef.current = null;
       drawingPointerRef.current = null;
       textEditingRef.current = false;
-      dropActiveRef.current = false;
     };
   }, [canEdit, viewModeEnabled, paintWorkspaceGrid]);
 
@@ -825,8 +772,8 @@ export default function SketchiziCanvas({
     if (grid.gridEnabled && spotlightNodeRef.current) {
       const [scrollX, scrollY, zoom] = args;
       const state = { ...apiRef?.current?.getAppState?.(), scrollX, scrollY, zoom };
-      if (grid.gridStyle === "dots") paintDots(spotlightNodeRef.current, state, { elements: apiRef?.current?.getSceneElements?.() || [], color: dotColorRef.current });
-      else placeGridPattern(spotlightNodeRef.current, state);
+      if (grid.gridStyle === "normal") placeGridPattern(spotlightNodeRef.current, state);
+      else paintPattern(spotlightNodeRef.current, state, grid.gridStyle, apiRef?.current?.getSceneElements?.() || [], patternColorRef.current);
     }
     if (!canvasRevisionFrameRef.current) {
       canvasRevisionFrameRef.current = requestAnimationFrame(() => {

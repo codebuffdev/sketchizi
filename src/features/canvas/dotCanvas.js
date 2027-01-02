@@ -30,28 +30,33 @@ function middle(element) {
 const MARGIN = 128; // drawn beyond every edge, so that panning can slide the pattern instead of drawing it again
 const painted = new WeakMap(); // what each board shows, and where the canvas was then
 
+/** A short sign for where these elements are and how they look; another one when any of them changed. */
+export const sceneSign = (elements) => {
+  let hash = 7;
+  for (const { x, y, versionNonce } of elements) hash = (Math.imul(hash, 31) + (versionNonce | 0) + Math.round(x * 8) + Math.round(y * 8) * 7919) | 0;
+  return `${elements.length} ${hash}`;
+};
+
 /**
- * The dot pattern, drawn dot by dot on whole screen pixels: every dot is equally sharp and even at any zoom, which a repeated
- * background picture is not. One row is drawn, and that row is repeated.
+ * A pattern on a canvas of its own over the drawing. `draw(ctx, place)` runs only when `look` or the zoom changed or the canvas
+ * was panned beyond the margin; until then it slides along. Filled shapes are left out of it. All in whole screen pixels.
  */
-export function paintDots(layer, state, { elements = [], color }) {
-  let board = layer.querySelector("canvas");
-  if (!board) { board = document.createElement("canvas"); board.className = "sketchizi-dots"; layer.append(board); }
+export function paintBoard(holder, className, size, state, { look, elements, draw }) {
+  let board = holder.querySelector(`canvas.${className}`);
+  if (!board) { board = document.createElement("canvas"); board.className = className; holder.append(board); }
   const ratio = window.devicePixelRatio || 1;
-  if (!layer.clientWidth || !layer.clientHeight) return;
-  const margin = Math.round(MARGIN * ratio); // in screen pixels, like everything below
-  const width = Math.ceil(layer.clientWidth * ratio) + margin * 2, height = Math.ceil(layer.clientHeight * ratio) + margin * 2;
+  if (!size.clientWidth || !size.clientHeight) return;
+  const margin = Math.round(MARGIN * ratio);
+  const width = Math.ceil(size.clientWidth * ratio) + margin * 2, height = Math.ceil(size.clientHeight * ratio) + margin * 2;
   const zoom = state.zoom?.value ?? state.zoom ?? 1;
   const shapes = elements.filter(coversDots);
-  let hash = 7;
-  for (const { x, y, versionNonce } of shapes) hash = (Math.imul(hash, 31) + (versionNonce | 0) + Math.round(x * 8) + Math.round(y * 8) * 7919) | 0;
-  const look = [width, height, ratio, zoom, state.gridModeEnabled ? state.gridSize : "", color, shapes.length, hash].join(" ");
+  const now = [width, height, ratio, zoom, state.gridModeEnabled ? state.gridSize : "", look, sceneSign(shapes)].join(" ");
   const last = painted.get(board);
-  if (last?.look === look) {
+  if (last?.look === now) {
     const dx = Math.round((state.scrollX - last.scrollX) * zoom * ratio), dy = Math.round((state.scrollY - last.scrollY) * zoom * ratio);
     if (Math.abs(dx) <= margin && Math.abs(dy) <= margin) { board.style.transform = `translate(${dx / ratio}px, ${dy / ratio}px)`; return; }
   }
-  painted.set(board, { look, scrollX: state.scrollX, scrollY: state.scrollY });
+  painted.set(board, { look: now, scrollX: state.scrollX, scrollY: state.scrollY });
   board.style.transform = "";
 
   const ctx = board.getContext("2d");
@@ -59,27 +64,38 @@ export function paintDots(layer, state, { elements = [], color }) {
     board.width = width; board.height = height;
     Object.assign(board.style, { width: `${width / ratio}px`, height: `${height / ratio}px`, left: `${-margin / ratio}px`, top: `${-margin / ratio}px` });
   } else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, width, height); }
-
-  const { spacing, dot, offsetX, offsetY } = dotGridPattern(state, ratio);
-  const size = Math.round(dot * ratio), step = spacing * ratio;
-  const first = (offset) => margin + offset * ratio - Math.ceil(margin / step) * step;
-  const row = document.createElement("canvas");
-  row.width = width; row.height = size;
-  const line = row.getContext("2d");
-  line.fillStyle = color;
-  for (let x = first(offsetX); x < width; x += step) line.fillRect(Math.round(x), 0, size, size);
-  for (let y = first(offsetY); y < height; y += step) ctx.drawImage(row, 0, Math.round(y));
+  const scale = zoom * ratio;
+  const toX = (x) => margin + (x + state.scrollX) * scale, toY = (y) => margin + (y + state.scrollY) * scale;
+  draw(ctx, { width, height, ratio, margin, scale, toX, toY });
 
   ctx.globalCompositeOperation = "destination-out";
   for (const element of shapes) {
     const [x, y] = middle(element);
-    const px = margin + (x + state.scrollX) * zoom * ratio, py = margin + (y + state.scrollY) * zoom * ratio;
-    const reach = Math.hypot(element.width, element.height) / 2 * zoom * ratio;
+    const px = toX(x), py = toY(y);
+    const reach = Math.hypot(element.width, element.height) / 2 * scale;
     if (px + reach < 0 || py + reach < 0 || px - reach > width || py - reach > height) continue;
     ctx.setTransform(1, 0, 0, 1, px, py);
     ctx.rotate(element.angle || 0);
-    ctx.scale(zoom * ratio, zoom * ratio);
+    ctx.scale(scale, scale);
     outline(ctx, element);
     ctx.fill();
   }
+}
+
+/**
+ * The dot pattern, drawn dot by dot on whole screen pixels: every dot is equally sharp and even at any zoom, which a repeated
+ * background picture is not. One row is drawn, and that row is repeated.
+ */
+export function paintDots(layer, state, { elements = [], color }) {
+  paintBoard(layer, "sketchizi-dots", layer, state, { look: color, elements, draw(ctx, { width, height, ratio, margin }) {
+    const { spacing, dot, offsetX, offsetY } = dotGridPattern(state, ratio);
+    const size = Math.round(dot * ratio), step = spacing * ratio;
+    const first = (offset) => margin + offset * ratio - Math.ceil(margin / step) * step;
+    const row = document.createElement("canvas");
+    row.width = width; row.height = size;
+    const line = row.getContext("2d");
+    line.fillStyle = color;
+    for (let x = first(offsetX); x < width; x += step) line.fillRect(Math.round(x), 0, size, size);
+    for (let y = first(offsetY); y < height; y += step) ctx.drawImage(row, 0, Math.round(y));
+  } });
 }

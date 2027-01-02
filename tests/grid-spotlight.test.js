@@ -4,67 +4,17 @@ import { readFileSync } from 'node:fs';
 import {
   dotColors,
   dotGridPattern,
-  spotlightCenter,
-  spotlightElementCenter,
+  lineColor,
+  lineGridPattern,
+  lineStrength,
   spotlightGridPattern,
   workspaceCoarseGridPattern,
-  workspaceFocusRect,
 } from '../src/features/canvas/gridSpotlight.js';
 
 const canvas = readFileSync(new URL('../src/components/app/SketchiziCanvas.jsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/styles/grid-spotlight.css', import.meta.url), 'utf8');
+const patterns = readFileSync(new URL('../src/styles/canvas-style-patterns.css', import.meta.url), 'utf8');
 const entry = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
-
-test('fine grid has no focus on empty idle canvas; coarse grid remains visible', () => {
-  assert.equal(workspaceFocusRect({ elements: [], width: 1280, height: 800 }), null);
-  assert.deepEqual(workspaceFocusRect({ elements: [], anchor: { x: 640, y: 400 }, width: 1280, height: 800 }), {
-    left: 300, top: 165, width: 680, height: 470,
-  });
-  assert.match(css, /sketchizi-grid-spotlight::before\s*\{\s*inset: 0;/);
-  assert.match(css, /\.sketchizi-grid-spotlight::after\s*\{[^}]*opacity: 0;/s);
-  assert.match(css, /\.sketchizi-grid-spotlight\.has-focus::after\s*\{\s*opacity: 1;/);
-});
-
-test('rectangular fine grid expands around document content but stays inside the viewport', () => {
-  const shape = { x: 500, y: 300, width: 100, height: 70 };
-  const rect = workspaceFocusRect({ elements: [shape], width: 1280, height: 800 });
-  assert.deepEqual(rect, { left: 210, top: 100, width: 680, height: 470 });
-  const large = workspaceFocusRect({
-    elements: [{ x: -100, y: -200, width: 3000, height: 2800 }],
-    width: 1280, height: 800,
-  });
-  assert.ok(large.left >= 0 && large.top >= 0);
-  assert.ok(large.left + large.width <= 1280 && large.top + large.height <= 800);
-  assert.equal(large.width, Math.round(1280 * 0.94));
-  assert.equal(large.height, Math.round(800 * 0.90));
-  assert.equal(workspaceFocusRect({ elements: [shape], width: 0, height: 800 }), null);
-});
-
-test('selection overrides whole document bounds and pan/zoom move the focus rectangle', () => {
-  const selected = { x: 100, y: 200, width: 80, height: 40 };
-  const farAway = { x: 9000, y: 9000, width: 100, height: 100 };
-  const rect = workspaceFocusRect({
-    elements: [selected, farAway],
-    selectedElements: [selected],
-    state: { zoom: { value: 2 }, scrollX: -10, scrollY: 30 },
-    width: 1200, height: 800,
-  });
-  assert.equal(rect.width, 680);
-  assert.equal(rect.height, 470);
-  assert.equal(rect.left, 0);
-  assert.ok(rect.top >= 0);
-  assert.deepEqual(spotlightElementCenter(selected, { zoom: 2, scrollX: -10, scrollY: 30 }), { x: 260, y: 500 });
-  assert.deepEqual(spotlightCenter(undefined, undefined, 1000, 600), { x: 500, y: 300 });
-});
-
-test('rectangle scales down on mobile without overflowing the screen', () => {
-  const r = workspaceFocusRect({ width: 390, height: 740, anchor: { x: 382, y: 680 } });
-  assert.ok(r.left >= 0 && r.top >= 0);
-  assert.ok(r.width <= 390 * 0.94 + 1);
-  assert.ok(r.height <= 740 * 0.90 + 1);
-  assert.ok(r.left + r.width <= 390);
-  assert.ok(r.top + r.height <= 740);
-});
 
 test('coarse and fine grid patterns preserve world origin while panning and zooming', () => {
   assert.deepEqual(spotlightGridPattern({ gridSize: 20, zoom: 1, scrollX: -5, scrollY: 8 }), { spacing: 8, offsetX: 3, offsetY: 0 });
@@ -74,41 +24,39 @@ test('coarse and fine grid patterns preserve world origin while panning and zoom
   assert.equal(spotlightGridPattern({ gridSize: 20, zoom: 10 }).spacing, 32);
 });
 
-test('visual layers are rectangular, softly faded, and never intercept input', () => {
+test('the grid layer never intercepts input; Focus fades out softly from the middle, and only Grid is a background pattern', () => {
   assert.match(entry, /import "\.\/styles\/grid-spotlight\.css"/);
   assert.match(canvas, /layer\.className = "sketchizi-grid-spotlight"/);
   assert.match(canvas, /layer\.setAttribute\("aria-hidden", "true"\)/);
   assert.match(css, /pointer-events: none !important/);
-  assert.match(css, /sketchizi-grid-spotlight::before/);
-  assert.match(css, /sketchizi-grid-spotlight::after/);
-  assert.match(css, /linear-gradient\(to right,/);
-  assert.match(css, /linear-gradient\(to bottom,/);
-  assert.match(css, /mask-composite: intersect/);
-  assert.match(css, /-webkit-mask-composite: source-in/);
-  assert.match(css, /--sk-grid-focus-width/);
-  assert.match(css, /--sk-grid-focus-height/);
-  assert.doesNotMatch(css, /clip-path:\s*circle/);
+  assert.match(css, /sketchizi-grid-spotlight::before\s*\{\s*inset: 0;/);
+  assert.doesNotMatch(css, /sketchizi-grid-spotlight[^{]*::after/);
+  assert.match(patterns, /is-focus-style > \.sketchizi-lines-detail \{[^}]*mask-image: radial-gradient/s);
+  assert.match(patterns, /:is\(\.is-dots-style, \.is-focus-style, \.is-local-style\)::before \{\s*display: none !important/);
   assert.match(css, /\.app\.theme-dark \.desktop-canvas-region,\s*\.app\.theme-light \.desktop-canvas-region\s*\{[^}]*background-image: none !important;/s);
 });
 
-test('focus stays centered on content even if the last pointer location is elsewhere', () => {
-  const shape = { x: 700, y: 320, width: 240, height: 160 };
-  const r = workspaceFocusRect({ elements: [shape], anchor: { x: 20, y: 20 }, width: 1400, height: 900 });
-  assert.ok(r.left <= 700 && r.left + r.width >= 940);
-  assert.ok(r.top <= 320 && r.top + r.height >= 480);
-  assert.ok(r.left > 100 && r.top > 100);
-  const reversed = workspaceFocusRect({ elements: [{ x: 940, y: 480, width: -240, height: -160 }], width: 1400, height: 900 });
-  assert.deepEqual(reversed, r);
+test('the lines of Focus and Local sit on the steps of the dots, and none jumps while zooming', () => {
+  for (const zoom of [0.1, 0.3, 0.56, 1, 2, 10]) for (const gridModeEnabled of [false, true]) {
+    const { step, fade } = lineGridPattern({ zoom: { value: zoom }, gridSize: 20, gridModeEnabled });
+    assert.ok(step * zoom >= 9);
+    assert.equal(Math.log2(step / (gridModeEnabled ? 20 : 16)) % 1, 0, 'only doubled');
+    assert.ok(fade >= 0 && fade <= 1);
+  }
+  assert.deepEqual(lineGridPattern({ zoom: 1 }), { step: 16, fade: 1 });
+  // Where every second line is left out, those that stay look the same just before and just after.
+  const at = (zoom, place, fine) => { const { step, fade } = lineGridPattern({ zoom }); return place % step ? 0 : lineStrength(place / step, fade, fine); };
+  for (let place = 0; place < 16 * 64; place += 16) for (const fine of [true, false]) {
+    assert.ok(Math.abs(at(0.56251, place, fine) - at(0.56249, place, fine)) < 0.001, `line at ${place}`);
+  }
 });
 
-test('a single rectangle or frame is the hard focus boundary, never outside it', () => {
-  const rectangle = { type: 'rectangle', x: 655, y: 268, width: 320, height: 286 };
-  const rect = workspaceFocusRect({ elements: [rectangle], width: 1720, height: 860, anchor: { x: 1400, y: 800 } });
-  assert.deepEqual(rect, { left: 655, top: 268, width: 320, height: 286 });
-  const frame = workspaceFocusRect({ elements: [{ ...rectangle, type: 'frame' }], width: 1720, height: 860 });
-  assert.deepEqual(frame, rect);
-  const clipped = workspaceFocusRect({ elements: [{ ...rectangle, x: -20, y: -10 }], width: 1720, height: 860 });
-  assert.deepEqual(clipped, { left: 0, top: 0, width: 300, height: 276 });
+test('small squares are only where the focus is, and every line there is stronger', () => {
+  for (let index = 0; index < 16; index += 1) assert.ok(lineStrength(index, 1, true) > lineStrength(index, 1, false));
+  assert.deepEqual([0, 1, 2, 3, 4].map((index) => lineStrength(index, 1, false) > 0), [true, false, false, false, true]);
+  const level = (rgb) => Number(rgb.match(/\d+/)[0]);
+  assert.ok(level(lineColor('#121212', 2)) > level(lineColor('#121212', 1)) && level(lineColor('#121212', 1)) > 0x12);
+  assert.ok(level(lineColor('#ffffff', 2)) < level(lineColor('#ffffff', 1)) && level(lineColor('#ffffff', 2)) > 190);
 });
 
 test('the dots sit on the canvas: they move with it and keep their place while zooming', () => {

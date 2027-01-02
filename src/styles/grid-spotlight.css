@@ -1,6 +1,5 @@
-/* Sketchizi canvas grid: the reference's large squares span ALL of the
-   workspace. A separate finer square grid fills a softly faded RECTANGLE
-   around editing content. Neither grid follows ordinary pointer hover.
+/* Sketchizi canvas grid. "Grid" is the pattern below; dots, Focus and Local are drawn
+   (features/canvas/dotCanvas.js, lineCanvas.js; canvas-style-patterns.css).
    Purely visual; Excalidraw snapping, scene data and export are untouched. */
 
 /* What is selected on a drawing is blue, as elsewhere in the app. While text is edited it is hidden (alignment-guides.css). */
@@ -20,10 +19,6 @@
   --sk-grid-coarse-size: 80px;
   --sk-grid-coarse-offset-x: 0px;
   --sk-grid-coarse-offset-y: 0px;
-  --sk-grid-focus-left: 0px;
-  --sk-grid-focus-top: 0px;
-  --sk-grid-focus-width: 0px;
-  --sk-grid-focus-height: 0px;
   position: absolute;
   inset: 0;
   z-index: var(--zIndex-canvas, 0);
@@ -38,8 +33,7 @@
   display: none;
 }
 
-.app .desktop-canvas-region .sketchizi-grid-spotlight::before,
-.app .desktop-canvas-region .sketchizi-grid-spotlight::after {
+.app .desktop-canvas-region .sketchizi-grid-spotlight::before {
   content: "";
   position: absolute;
   pointer-events: none !important;
@@ -56,119 +50,11 @@
   background-position: var(--sk-grid-coarse-offset-x) var(--sk-grid-coarse-offset-y);
 }
 
-/* A broad, RECTANGULAR fine grid behind the work, fading on all four edges.
-   Two perpendicular masks intersect to make a feathered rectangle rather
-   than the previous circular/elliptical mouse-following halo. */
-.app .desktop-canvas-region .sketchizi-grid-spotlight::after {
-  left: var(--sk-grid-focus-left);
-  top: var(--sk-grid-focus-top);
-  width: var(--sk-grid-focus-width);
-  height: var(--sk-grid-focus-height);
-  opacity: 0;
-  background-image:
-    linear-gradient(to right, rgb(78 96 115 / 9%) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(78 96 115 / 12%) 1px, transparent 1px);
-  background-size: var(--sk-grid-size) var(--sk-grid-size);
-  background-position:
-    calc(var(--sk-grid-offset-x) - var(--sk-grid-focus-left))
-    calc(var(--sk-grid-offset-y) - var(--sk-grid-focus-top));
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%);
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  transition: opacity 260ms ease;
-}
-
-.app .desktop-canvas-region .sketchizi-grid-spotlight.has-focus::after {
-  opacity: 1;
-}
-
-/* Dark surfaces amplify the dense lattice. Keep both axes equally quiet,
-   with fine lines subordinate to the coarse alignment grid. */
 .app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight::before {
   background-image:
     linear-gradient(to right, rgb(158 173 194 / 6%) 1px, transparent 1px),
     linear-gradient(to bottom, rgb(158 173 194 / 6%) 1px, transparent 1px);
 }
-.app.theme-dark .desktop-canvas-region .sketchizi-grid-spotlight::after {
-  background-image:
-    linear-gradient(to right, rgb(158 173 194 / 4%) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(158 173 194 / 4%) 1px, transparent 1px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app .desktop-canvas-region .sketchizi-grid-spotlight::after {
-    transition: none;
-  }
-}
-
-/* Permanent dual-density workspace grid.
-   Regular squares cover 100%; fine squares cover the centered 90%,
-   leaving a regular-grid-only 5% margin on every edge.
-   Scene-aligned background offsets continue to be supplied by the canvas. */
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled::after {
-  left: 5%;
-  top: 5%;
-  width: 90%;
-  height: 90%;
-  opacity: 1;
-  /* Feather the fine grid into the underlying full-canvas coarse grid.
-     The fade is inside the 90% region, so the outer 5% stays coarse-only. */
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 6%, #000 94%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 6%, #000 94%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  transition: none;
-}
-
-/* No separate focus activation: drawing, selection and pointer events do
-   not change the permanent grid's coverage or visibility. */
-
-/* Normal hides only its own fine grid. Canvas and Local each render their
-   distinct fine-grid geometry while respecting the native Show Grid toggle. */
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled:not(.is-focus-style):not(.is-local-style)::after {
-  display: none;
-}
-
-/* Restore the original production behavior only for Focus (Local).
-   This rule follows the permanent 90% rule, overriding its geometry
-   and retaining the original feathered rectangle around drawing content. */
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-local-style::after {
-  left: var(--sk-grid-focus-left);
-  top: var(--sk-grid-focus-top);
-  width: var(--sk-grid-focus-width);
-  height: var(--sk-grid-focus-height);
-  opacity: 0;
-  background-position:
-    calc(var(--sk-grid-offset-x) - var(--sk-grid-focus-left))
-    calc(var(--sk-grid-offset-y) - var(--sk-grid-focus-top));
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%);
-  mask-image:
-    linear-gradient(to right, transparent 0%, #000 12%, #000 88%, transparent 100%),
-    linear-gradient(to bottom, transparent 0%, #000 15%, #000 85%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  transition: opacity 260ms ease;
-}
-.app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-local-style.has-focus::after {
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .app .desktop-canvas-region .sketchizi-grid-spotlight.is-grid-enabled.is-local-style::after {
-    transition: none;
-  }
-}
-
 /* Header-owned grid settings. No floating controls on the canvas. */
 .sketchizi-header-grid { position: relative; display: inline-flex; align-items: center; }
 .sketchizi-header-grid-trigger {
