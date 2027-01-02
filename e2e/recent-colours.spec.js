@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-/** "Recent": three fixed places for the colours a person picked, shared by Line, Fill and text. */
+/** "Your colours": the last three a person picked, shared by Line, Fill and text, in the colours of the bar. */
 const BAR = ".sketchizi-tool-options-dock";
 const recent = (page) => page.locator(`${BAR} .sk-opt-recent button`);
-const empty = (page) => page.locator(`${BAR} .sk-opt-recent .is-empty`);
 const names = (page) => recent(page).evaluateAll((all) => all.map((one) => one.getAttribute("aria-label").split(" ").pop()));
 
 async function openCanvas(page) {
@@ -20,7 +19,8 @@ async function drawBox(page) {
   await page.mouse.down();
   await page.mouse.move(640, 380, { steps: 6 });
   await page.mouse.up();
-  await expect(page.locator(`${BAR} .sk-opt-target`)).toBeVisible();
+  await page.getByRole("button", { name: "Line and fill color" }).click();
+  await expect(page.getByRole("dialog", { name: "Color", exact: true })).toBeVisible();
 }
 
 /** What the system's picker does: an `input` event for each shade, one `change` when it closes. */
@@ -30,13 +30,12 @@ const pick = (page, ...shades) => page.locator(`${BAR} input[type="color"]`).eva
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }, shades);
 
-test("three places from the start; a drag saves one colour; the newest is first; kept after a reload", async ({ page }) => {
+test("a drag saves one colour; the newest is first; kept after a reload", async ({ page }) => {
   await openCanvas(page);
   await drawBox(page);
-  await expect(empty(page)).toHaveCount(3);
+  await expect(recent(page)).toHaveCount(0);
   await pick(page, "#c02000", "#c02040", "#c02060");
   await expect.poll(() => names(page)).toEqual(["#c02060"]);
-  await expect(empty(page)).toHaveCount(2);
 
   await page.getByRole("button", { name: "Fill", exact: true }).click();
   await expect.poll(() => names(page)).toEqual(["#c02060"]); // the same list for Fill
@@ -48,6 +47,7 @@ test("three places from the start; a drag saves one colour; the newest is first;
   await page.reload();
   await expect(page.locator(".excalidraw").first()).toBeVisible({ timeout: 20_000 });
   await page.keyboard.press("r");
+  await page.getByRole("button", { name: "Line and fill color" }).click();
   await expect.poll(() => names(page)).toEqual(["#20c060", "#c0a020", "#2060c0"]);
 });
 
@@ -57,6 +57,7 @@ test("text has the same colours, and its picker saves one when it closes", async
   await page.keyboard.press("t");
   await page.mouse.click(520, 380);
   await page.keyboard.type("Hello");
+  await page.getByRole("button", { name: "Text color", exact: true }).click();
   await expect.poll(() => names(page)).toEqual(["#20c060"]);
   await recent(page).first().click();
   await expect(recent(page).first()).toHaveAttribute("aria-pressed", "true");

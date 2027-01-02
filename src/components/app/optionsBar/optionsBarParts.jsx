@@ -6,8 +6,8 @@ import { createSteadySmoother } from "../../../features/canvas/mousePen.js";
 
 /**
  * The pieces every options bar is built from (shapes, lines, pen and text), so they all look and behave the same:
- * colors are in the bar, and every other kind of option has its own button that shows the current choice and opens a small panel
- * above it.
+ * one circle shows the color and opens all of them, what is changed most has a button, and the rest is behind the three dots.
+ * A button that opens something shows the current choice; its small panel stands above it.
  * On narrow screens the groups are labelled buttons that open small sheets.
  */
 
@@ -50,6 +50,8 @@ export const ICONS = Object.freeze({
   lineWidth: "M4 5.5h16M4 11h16v1.5H4zM4 17h16v3H4z",
   sharpCorners: "M5 19V5h14",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  trash: "M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7",
+  chevron: "m8 10 4 4 4-4",
   dots: "M5.5 12h1M11.5 12h1M17.5 12h1",
   sliders: "M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
   arrange: "M5 4v16M8 7h11M8 12h8M8 17h11",
@@ -77,19 +79,6 @@ const DASHES = { solid: undefined, dashed: "7 6", dotted: "0.1 6" };
 export const LineSample = ({ width = 2, dash = "solid", length = 26 }) => (
   <svg width={length} height="16" viewBox={`0 0 ${length} 16`} aria-hidden="true">
     <path d={`M4 8H${length - 4}`} stroke="currentColor" strokeWidth={Math.max(1, Math.min(9, width))} strokeDasharray={DASHES[dash]} strokeLinecap="round" fill="none" />
-  </svg>
-);
-
-/** What the colors apply to: the line (a frame in its color) or the fill (a filled square; crossed out without one). */
-export const TargetIcon = ({ kind, color }) => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
-    {kind === "stroke" ? <>
-      <rect x="5" y="5" width="14" height="14" rx="3" stroke={color} strokeWidth="4" />
-      <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" stroke="currentColor" strokeOpacity=".35" />
-    </> : <>
-      <rect x="3" y="3" width="18" height="18" rx="5" fill={color === "transparent" ? "none" : color} stroke="currentColor" strokeOpacity={color === "transparent" ? ".8" : ".35"} strokeWidth={color === "transparent" ? 1.5 : 1} />
-      {color === "transparent" && <path d="M6 18 18 6" stroke="#e05252" strokeWidth="1.75" strokeLinecap="round" />}
-    </>}
   </svg>
 );
 
@@ -171,6 +160,16 @@ const LAYER_MOVES = [
   { value: "front", label: "Top", name: "Top: bring to front" },
 ];
 export const LayerStrip = ({ onMove }) => <Choices label="Layer order" options={LAYER_MOVES.map((move) => ({ ...move, glyph: <OptIcon d={LAYER_ICONS[move.value]} /> }))} onChange={onMove} />;
+/** The one color button of a bar: a ring in the line's color around the fill, or a plain circle. */
+export const ColorButton = ({ name, open, onClick, line, fill }) => (
+  <button type="button" className={`sk-opt-choice sk-opt-colour has-glyph${open ? " is-active" : ""}`} aria-label={name} title={name} aria-haspopup="dialog" aria-expanded={open} onMouseDown={keepFocus} onClick={onClick}>
+    {!line ? <span className="sk-opt-dot is-rainbow" aria-hidden="true" />
+      : fill === undefined ? <ColorDot color={line} /> : <span className="sk-opt-dot is-ring" style={{ "--sw": line, "--fill": fill }} aria-hidden="true" />}
+  </button>
+);
+export const LayerButton = ({ open, onClick }) => <MenuButton name="Layer order" open={open} onClick={onClick}><OptIcon d={ICONS.layer} /></MenuButton>;
+export const DeleteButton = ({ onClick }) => <IconButton name="Delete" title="Delete (Del)" onClick={onClick}><OptIcon d={ICONS.trash} /></IconButton>;
+export const MoreButton = ({ open, onClick }) => <MenuButton name="More style options" open={open} onClick={onClick}><OptIcon d={ICONS.dots} /></MenuButton>;
 export const LayerRow = ({ onMove }) => <PanelRow label="Layer"><Choices label="Layer order" options={LAYER_MOVES} onChange={onMove} /></PanelRow>;
 
 /** A slider that never takes the focus from the text editor when dragged; the arrow keys work once it has the focus. */
@@ -235,10 +234,10 @@ export function ColorInput({ label, value, onChange, onEnd }) {
   return <input ref={ref} type="color" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} onPointerDown={onEnd} onBlur={onEnd} />;
 }
 
-/** The colours picked last: always three places, so nothing moves when one is filled. `shown`: the colour as it looks here. */
+/** The colours picked last. `shown`: the colour as it looks here. `plain`: only the colours, without a group around them. */
 export function RecentColors({ colors, kind, activeColor, shown = (color) => color, onPick, plain = false }) {
   const spot = (color, index) => {
-    if (!color) return plain ? null : <span key={`empty-${index}`} className="sk-opt-swatch is-recent is-empty" title="A colour you pick yourself is kept here" aria-hidden="true"><span className="sk-opt-dot" /></span>;
+    if (!color) return null;
     const active = String(activeColor || "").toLowerCase() === color;
     return (
       <button key={color} type="button" className={`sk-opt-swatch${plain ? "" : " is-recent"}${active ? " is-active" : ""}`}

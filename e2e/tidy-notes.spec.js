@@ -13,7 +13,11 @@ test("a pile of notes is sorted by color, and a command can be undone at once", 
     await expect(page.locator(".sk-note-layer textarea, .sk-note-layer input").first()).toBeVisible();
     await page.keyboard.type("n");
     await page.keyboard.press("Escape");
-    if (color) await page.getByRole("button", { name: `${color} note` }).click();
+    if (color) {
+      await page.getByRole("button", { name: "Note color" }).click();
+      await page.getByRole("button", { name: `${color} note` }).click();
+      await page.keyboard.press("Escape"); // the colours
+    }
     await page.keyboard.press("Escape");
   }
   const picture = () => page.locator(".excalidraw__canvas.static").evaluate((canvas) => canvas.toDataURL());

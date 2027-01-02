@@ -16,18 +16,21 @@ test("Sketchizi mounts its own contextual tool options dock in the canvas", () =
   assert.doesNotMatch(canvas, /<ContextualFormattingToolbar/);
 });
 
-test("the options have names on wide screens, and what is changed less often is behind the dots", () => {
+test("one circle holds the colors, what is changed most has a button, and the rest is behind the dots", () => {
   assert.match(dock, /sketchizi-tool-options-dock/);
   assert.doesNotMatch(dock, /PropertiesPanel|properties-panel/);
   assert.doesNotMatch(dock, /label=\{compact \? "Details" : "More"\}/);
   const inline = dock.slice(dock.indexOf("const roughnessIcons = "), dock.indexOf("const detailRows = compact"));
-  for (const name of ["Width: ", "Line style: ", "Fill pattern", "Path: ", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "Layer order", "More style options"]) assert.ok(inline.includes(name), name);
-  for (const panel of ["width", "style", "more", "path", "start", "end", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
+  for (const name of ["Width: ", "Line style", "Fill pattern", "Path", "Arrowheads: ", "Start arrowhead", "Swap ends", "End arrowhead", "Sketchiness", "Round corners", "Pen pressure", "Filled", "LayerButton"]) assert.ok(inline.includes(name), name);
+  for (const panel of ["width", "style", "more", "heads", "opacity", "layer"]) assert.match(dock, new RegExp(`\\n    ${panel}: \\["`), panel);
   assert.match(dock, /<OpacitySlider value=\{opacityValue\}/);
   const more = dock.slice(dock.indexOf("const detailRows = compact"), dock.indexOf("align & arrange (2 or more"));
   for (const row of ["Fill style", "Corners", "Path", "Start", "End", "Direction", "Pressure", "Sketchiness"]) assert.ok(more.includes(`<PanelRow label="${row}">`), row);
   assert.match(more, /<OpacityRow/);
-  assert.ok(dock.includes("{colorControls}{!armedStamp && <Separator />}"), "the colors stay in the bar; a stamp to be placed has nothing after them");
+  assert.ok(dock.includes("{showColor && !armedStamp && <Separator />}"), "a stamp to be placed has nothing after its color");
+  const bar = dock.slice(dock.lastIndexOf('<div className="sk-opt-bar">'));
+  assert.ok(bar.indexOf("<ColorButton") < bar.indexOf("{kindControls}") && bar.indexOf("<DeleteButton") < bar.indexOf("<MoreButton"));
+  assert.doesNotMatch(bar, /swatches|palette/i, "no row of colors in the bar");
 });
 
 test("Excalidraw's native selection properties panel is suppressed", () => {

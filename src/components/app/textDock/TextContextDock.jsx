@@ -14,8 +14,9 @@ import {
 import { wrapTextToWidth } from "../../../features/canvas/richText/wrapText.js";
 import { measureFor } from "../../../features/canvas/richText/paint.js";
 import { measureTextBlock } from "../../../features/canvas/containerAutoExpand/textMeasure.js";
+import { deleteSelection } from "../phone/PhoneStyleBar.jsx";
 import SpectrumPicker from "./SpectrumPicker.jsx";
-import { Choices, ColorDot, ICONS, IconButton, LayerRow, LayerStrip, MenuButton, OpacityButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, RecentColors, Separator, keepFocus, useOptionsPanel } from "../optionsBar/optionsBarParts.jsx";
+import { Choices, ColorButton, ColorDot, DeleteButton, ICONS, IconButton, LayerButton, LayerRow, LayerStrip, MenuButton, MoreButton, OpacityRow, OpacitySlider, OptIcon, OptionsPanel, PanelButton, PanelRow, RecentColors, Separator, keepFocus, useOptionsPanel } from "../optionsBar/optionsBarParts.jsx";
 
 // Nine curated presets: ink + slate neutrals, warm and cool accents, emerald, and white for dark canvases.
 export const PRESET_COLORS = Object.freeze([
@@ -102,6 +103,8 @@ export default function TextContextDock({
   const rootRef = useRef(null);
   const { openId, toggle, close } = useOptionsPanel(rootRef, onEndColorSession);
   const [colorTarget, setColorTarget] = useState("text");
+  const [mixing, setMixing] = useState(false); // the field for a colour of one's own is open in the colours
+  useEffect(() => { if (openId !== "color") { setMixing(false); setColorTarget("text"); } }, [openId]);
 
   // The parent only re-renders on its own schedule after a style change, so the dock re-reads the scene itself:
   // every action below forces a render (now and after the next frame) and the readouts come from the live node.
@@ -233,29 +236,35 @@ export default function TextContextDock({
 
   /* ---------------- controls: in the bar on wide screens, in small sheets on narrow ones */
 
-  const swatches = (
-    <div className="sk-opt-swatches" role="group" aria-label="Text color">
-      {PRESET_COLORS.map(([color, name]) => {
-        const isText = normalizeColor(activeColor) === color;
-        return (
-          <button key={color} type="button" className={`sk-opt-swatch${isText ? " is-active" : ""}${badge?.color === color ? " is-badge" : ""}`}
-            aria-label={`${name} text color`} aria-pressed={isText} title={`${name} · Alt+click for badge fill${rangeMode ? " · applies to the selection" : ""}`}
-            onMouseDown={keepFocus} onClick={(event) => swatchClick(event, color)}><ColorDot color={shown(color, theme)} /></button>
-        );
-      })}
-      {!isPhone && <RecentColors colors={recentCustomColors} kind="text" activeColor={activeColor} shown={(color) => shown(color, theme)} onPick={(color, event) => swatchClick(event, color)} />}
-      {!compact && (
-        <button type="button" className={`sk-opt-swatch is-custom${openId === "color" ? " is-open" : ""}${spectrumActive ? " is-active" : ""}`} aria-label="Custom color" title="Custom color and badge fill"
-          aria-haspopup="dialog" aria-expanded={openId === "color"} onMouseDown={keepFocus} onClick={() => toggle("color")}><span className="sk-opt-dot is-rainbow" aria-hidden="true" /></button>
-      )}
-    </div>
-  );
+  const presetSwatches = PRESET_COLORS.map(([color, name]) => {
+    const isText = normalizeColor(activeColor) === color;
+    return (
+      <button key={color} type="button" className={`sk-opt-swatch${isText ? " is-active" : ""}${badge?.color === color ? " is-badge" : ""}`}
+        aria-label={`${name} text color`} aria-pressed={isText} title={`${name} · Alt+click for badge fill${rangeMode ? " · applies to the selection" : ""}`}
+        onMouseDown={keepFocus} onClick={(event) => swatchClick(event, color)}><ColorDot color={shown(color, theme)} /></button>
+    );
+  });
+  const recents = !isPhone && <RecentColors plain={compact} colors={recentCustomColors} kind="text" activeColor={activeColor} shown={(color) => shown(color, theme)} onPick={(color, event) => swatchClick(event, color)} />;
+  const swatches = compact && <div className="sk-opt-swatches" role="group" aria-label="Text color">{presetSwatches}{recents}</div>;
   const spectrum = (
     <div className="sk-td-color">
       <Choices label="Color target" value={colorTarget} onChange={setColorTarget} options={[{ value: "text", label: "Text" }, { value: "badge", label: "Badge fill", disabled: !target }]} />
       <SpectrumPicker value={spectrumValue} onChange={onSpectrum} onCommit={(color) => onCommitColor?.(color)} recent={isPhone ? recentCustomColors : []} />
       {badge && <button type="button" className="sk-opt-choice" onMouseDown={keepFocus} onClick={clearBadge}><span>Remove badge fill</span></button>}
     </div>
+  );
+  const opacitySlider = <OpacitySlider value={Math.round(liveOpacity)} onChange={(value) => update({ opacity: value })} />;
+  // Wide screens: all of it opens from the one color circle of the bar.
+  const palette = !compact && (
+    <>
+      <div className="sk-opt-swatches" role="group" aria-label="Text color">{presetSwatches}</div>
+      <div className="sk-opt-own"><span aria-hidden="true">Your colours</span><div className="sk-opt-swatches">{recents}
+        <button type="button" className={`sk-opt-swatch is-custom${spectrumActive ? " is-active" : ""}`} aria-label="Custom color" title="Custom color and badge fill" aria-expanded={mixing}
+          onMouseDown={keepFocus} onClick={() => { if (mixing) onEndColorSession?.(); setMixing(!mixing); }}><span className="sk-opt-dot is-rainbow" aria-hidden="true" /></button>
+      </div></div>
+      {mixing && spectrum}
+      <div className="sk-opt-own"><span aria-hidden="true">Opacity</span>{opacitySlider}</div>
+    </>
   );
   const stepper = (
     <div className="sk-td-stepper" role="group" aria-label="Font size">
@@ -280,23 +289,33 @@ export default function TextContextDock({
   const listChoices = <Choices label="List type" value={listType} onChange={setListType} options={LIST_TYPES.map(([value, label]) => ({ value, label: label === "None" ? "No list" : label, glyph: <OptIcon d={LIST_ICONS[value]} /> }))} />;
   const caseChoices = <Choices label="Text case" onChange={setCase} options={TEXT_CASES.map(([value, label]) => ({ value, label, glyph: <span className="sk-td-glyph">{CASE_GLYPHS[value]}</span> }))} />;
 
-  // Wide screens: one button per kind of option. It shows the current choice and opens a small panel with only that option.
+  // Wide screens: what is changed most has a button in the bar, the rest sits behind the three dots.
+  const opens = (id) => ({ open: openId === id, onClick: () => toggle(id) });
   const inlineControls = !compact && (
     <>
-      <MenuButton name={`Font: ${font?.label || "other"}`} className="sk-td-font" open={openId === "font"} onClick={() => toggle("font")}><span style={{ fontFamily: font?.css }}>{font?.label || "Font"}</span></MenuButton>
-      <MenuButton name={`Text style: ${preset?.label || "custom"}`} open={openId === "style"} onClick={() => toggle("style")}><OptIcon d={ICONS.heading} /></MenuButton>
-      {target && <IconButton name="Strikethrough" title={strikeTitle} pressed={strikeAll} onClick={toggleStrike}><s className="sk-td-glyph">S</s></IconButton>}
-      {target && <MenuButton name="Text case" open={openId === "case"} onClick={() => toggle("case")}><span className="sk-td-glyph">Aa</span></MenuButton>}
+      <MenuButton name={`Font: ${font?.label || "other"}`} className="sk-td-font is-wide" {...opens("font")}><span style={{ fontFamily: font?.css }}>{font?.label || "Font"}</span><OptIcon d={ICONS.chevron} size={14} /></MenuButton>
       <Separator />
-      <MenuButton name={`Alignment: ${liveAlign}`} open={openId === "align"} onClick={() => toggle("align")}><OptIcon d={(ALIGNS.find(([value]) => value === liveAlign) || ALIGNS[0])[2]} /></MenuButton>
-      {target && <MenuButton name={`List: ${listType || "none"}`} open={openId === "list"} onClick={() => toggle("list")}><OptIcon d={ICONS.list} /></MenuButton>}
-      <MenuButton name={`Line height: ${lineHeight ?? "mixed"}`} open={openId === "spacing"} onClick={() => toggle("spacing")}><OptIcon d={ICONS.lineHeight} /></MenuButton>
-      {onTextWrap && <IconButton name="Fixed width" title="Fixed width: wrap the text at the box" pressed={textWrap === "fixed"} onClick={() => onTextWrap(textWrap === "fixed" ? "auto" : "fixed")}><OptIcon d={ICONS.wrap} /></IconButton>}
+      <MenuButton name={`Text style: ${preset?.label || "custom"}`} {...opens("style")}><OptIcon d={ICONS.heading} /></MenuButton>
+      <MenuButton name={`Alignment: ${liveAlign}`} {...opens("align")}><OptIcon d={(ALIGNS.find(([value]) => value === liveAlign) || ALIGNS[0])[2]} /></MenuButton>
+      {target && <MenuButton name={`List: ${listType || "none"}`} {...opens("list")}><OptIcon d={ICONS.list} /></MenuButton>}
       <Separator />
-      <OpacityButton value={Math.round(liveOpacity)} open={openId === "opacity"} onClick={() => toggle("opacity")} />
-      {!layerDisabled && <MenuButton name="Layer order" open={openId === "layer"} onClick={() => toggle("layer")}><OptIcon d={ICONS.layer} /></MenuButton>}
-      {canConvertToMarkdown && <IconButton name="Convert to Markdown box" onClick={convertToMarkdownBox}><OptIcon d={ICONS.markdown} /></IconButton>}
-      <IconButton name={resetLabel} onClick={reset}><OptIcon d={ICONS.reset} /></IconButton>
+      {!layerDisabled && <LayerButton {...opens("layer")} />}
+      {target && <DeleteButton onClick={() => deleteSelection(apiRef?.current)} />}
+      <MoreButton {...opens("more")} />
+    </>
+  );
+  const moreRows = !compact && (
+    <>
+      <PanelRow label="Line height">{spacing}</PanelRow>
+      {target && <PanelRow label="Letters">{caseChoices}</PanelRow>}
+      <PanelRow label="Format">
+        <div className="sk-opt-choices" role="group" aria-label="Format">
+          {target && <IconButton name="Strikethrough" title={strikeTitle} pressed={strikeAll} onClick={toggleStrike}><s className="sk-td-glyph">S</s></IconButton>}
+          {onTextWrap && <IconButton name="Fixed width" title="Fixed width: wrap the text at the box" pressed={textWrap === "fixed"} onClick={() => onTextWrap(textWrap === "fixed" ? "auto" : "fixed")}><OptIcon d={ICONS.wrap} /></IconButton>}
+          {canConvertToMarkdown && <IconButton name="Convert to Markdown box" onClick={convertToMarkdownBox}><OptIcon d={ICONS.markdown} /></IconButton>}
+          <IconButton name={resetLabel} onClick={reset}><OptIcon d={ICONS.reset} /></IconButton>
+        </div>
+      </PanelRow>
     </>
   );
 
@@ -320,15 +339,12 @@ export default function TextContextDock({
     </>
   );
   const PANELS = {
-    color: ["Custom color", compact ? <>{swatches}{spectrum}</> : spectrum, "is-spectrum"],
+    color: compact ? ["Custom color", <>{swatches}{spectrum}</>, "is-spectrum"] : ["Text color", palette, "is-palette"],
     size: ["Text size", <>{stepper}{presets}</>, "is-samples"],
     align: ["Alignment", aligns, compact ? "is-samples" : "is-strip"],
-    more: ["More options", details, ""],
+    more: ["More options", compact ? details : moreRows, compact ? "" : "is-rows"],
     style: ["Text style", presets, "is-strip"],
-    case: ["Text case", caseChoices, "is-strip"],
     list: ["List", listChoices, "is-strip"],
-    spacing: ["Line height", spacing, "is-strip"],
-    opacity: ["Opacity", <OpacitySlider value={Math.round(liveOpacity)} onChange={(value) => update({ opacity: value })} />, "is-strip"],
     font: ["Font", <Choices label="Font" value={font?.id ?? null} onChange={(id) => { setFont(id); close(); }} options={fontOptions} />, "is-strip is-column"],
     layer: ["Layer order", <LayerStrip onMove={moveLayers} />, "is-strip"],
   };
@@ -345,7 +361,7 @@ export default function TextContextDock({
           <PanelButton label="Size" name={`Text size: ${Math.round(liveSize)}px`} open={openId === "size"} stacked onClick={() => toggle("size")}><b>{Math.round(liveSize)}</b></PanelButton>
           <PanelButton label="Align" name="Alignment" open={openId === "align"} stacked onClick={() => toggle("align")}><OptIcon d={(ALIGNS.find(([value]) => value === liveAlign) || ALIGNS[0])[2]} /></PanelButton>
           {detailsButton}
-        </> : <>{swatches}<Separator />{stepper}{inlineControls}</>}
+        </> : <><ColorButton name="Text color" {...opens("color")} line={shown(activeColor || base, theme)} />{stepper}{inlineControls}</>}
       </div>
     </div>
   );

@@ -941,7 +941,7 @@ function changeFingerprint(el) {
   return `${el.version}|${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.isDeleted ? 1 : 0}|${pts ? `${pts[0]},${pts[1]},${el.points.length}` : ""}|${el.startBinding?.elementId || ""}|${el.endBinding?.elementId || ""}|${el.customData?.[BINDING_DATA_KEY] ? 1 : 0}`;
 }
 
-const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.roundness?.type ?? ""}|${nameRoom.get(el.id) || 0}${isPathTarget(el) ? `|${el.points.join()}` : isOutlineShape(el) ? `|${el.points.slice(0, 3).join()}` : ""}`;
+const shapeSig = (el) => `${el.x}|${el.y}|${el.width}|${el.height}|${el.angle || 0}|${el.type} ${el.roundness?.type ?? ""}|${nameRoom.get(el.id) || 0}${isPathTarget(el) ? `|${el.points.join()}` : isOutlineShape(el) ? `|${el.points.slice(0, 3).join()}` : ""}`;
 const DEVIATION = 0.5;
 
 /** How a shape moved since the last pass: null = not at all, { dx, dy } = as a whole, "changed" = any other way. */

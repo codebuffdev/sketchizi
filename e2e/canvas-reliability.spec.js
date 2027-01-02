@@ -152,6 +152,7 @@ test("a note's colour, checkboxes, Pin and Expand work on the canvas, and words 
   await page.keyboard.press("Enter");
   await page.keyboard.type("[] one");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Note color" }).click();
   await page.getByRole("button", { name: "Blue note" }).click();
   let [note] = await notesOf(page);
   expect([note.note.text, note.note.color]).toEqual(["☐ one", "#d9e9fa"]);

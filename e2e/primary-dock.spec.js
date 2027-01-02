@@ -247,6 +247,7 @@ test("a stamp takes the color chosen before or after it is placed, and that colo
   await openCanvas(page);
   await pickChild(page, false, "review", "stamp-number");
   const bar = page.locator(".sketchizi-tool-options-dock.is-open");
+  await bar.getByRole("button", { name: "Stamp color" }).click();
   await bar.getByRole("button", { name: "Green stamp" }).click();
   await page.mouse.click(620, 320);
   await page.mouse.click(720, 320);
@@ -255,6 +256,7 @@ test("a stamp takes the color chosen before or after it is placed, and that colo
 
   await page.keyboard.press("v");
   await page.mouse.click(610, 310);
+  await bar.getByRole("button", { name: "Stamp color" }).click();
   await expect(bar.getByRole("button", { name: "Green stamp" })).toHaveAttribute("aria-pressed", "true");
   await expect(bar.getByRole("button", { name: "Align & Arrange" })).toHaveCount(0);
   await bar.getByRole("button", { name: "Red stamp" }).click();
@@ -329,14 +331,14 @@ for (const [when, selector] of [["the dock appears", ".sketchizi-tool-sidebar"],
   }, selector);
   await openCanvas(page);
   await page.waitForTimeout(1200); // the canvas took the tool back within a quarter of a second
-  await expect(page.getByRole("button", { name: "Pen pressure" })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Pen options" })).toBeVisible();
 });
 
 test("the steadiness of the Mouse Pen is the user's to set, changes the line, and is remembered", async ({ page }) => {
   await openCanvas(page);
   await pickChild(page, false, "freehand", "pen");
   const button = page.getByRole("button", { name: /^Steadiness/ });
-  await expect(page.getByRole("button", { name: "Pen pressure" })).toBeVisible();
+  await expect(page.getByRole("toolbar", { name: "Pen options" })).toBeVisible();
   await expect(button).toHaveCount(0); // it means nothing for the Pencil
   await pickChild(page, false, "freehand", "mouse-pen");
   await expect(button).toHaveAccessibleName("Steadiness: 50%");

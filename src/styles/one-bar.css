@@ -338,15 +338,3 @@
   .app .ob-start.ob-start .ob-start-card small { padding: 2px 4px 0; color: var(--ob-soft); font: 400 13.5px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
   .app .ob-start.ob-start .ob-start-hint { margin: 20px 0 0; color: var(--ob-soft); font: 400 14.5px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
 }
-
-/* What is selected: whose colour it is, the colours, and the rest by name. As high as the view bar beside it. */
-@media (display-mode: window-controls-overlay), (min-width: 768px) {
-  .sketchizi-tool-options-dock:not(.is-compact, .is-icon-dot, .is-text-dock) { --do-h: 38px; --do-w: 32px; --do-dot: 20px; border-radius: 12px; }
-  .sketchizi-tool-options-dock:not(.is-compact, .is-icon-dot, .is-text-dock) .sk-opt-bar { padding: 5px 6px; }
-  .app .sketchizi-tool-options-dock:not(.is-compact) .sk-opt-swatch.is-active { box-shadow: none; }
-  .app .sketchizi-tool-options-dock:not(.is-compact) .sk-opt-swatch.is-active .sk-opt-dot { outline: 2px solid var(--dd-gold, #a87408); outline-offset: 2px; }
-}
-.sk-opt-target { display: flex; gap: 2px; margin-right: 8px; padding: 2px; border-radius: 9px; background: var(--dd-hover); }
-.app .sketchizi-tool-options-dock .sk-opt-target button { height: calc(var(--do-h) - 4px); display: grid; place-items: center; width: 34px; padding: 0; border-radius: 7px; }
-.app .sketchizi-tool-options-dock .sk-opt-target button[aria-pressed="true"] { background: var(--dd-hot); }
-.app.theme-dark { --dd-gold: #e8b64c; }

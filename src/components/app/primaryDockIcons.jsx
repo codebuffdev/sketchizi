@@ -154,16 +154,16 @@ export const DockInk = () => (
   </svg>
 );
 
-/** `on`: on the glowing tile, all white. `color`: of a stamp. Kinds without a drawing of their own (a dashed arrow) keep the one above. */
+/** `on`: on the tile of the tool in use, in its blue. `color`: of a stamp. Kinds without a drawing of their own (a dashed arrow) keep the one above. */
 export const DockGlyph = memo(function DockGlyph({ name, size = 22, on = false, color = null }) {
-  const ink = on ? "#fff" : `url(#${DOCK_INK})`;
+  const ink = on ? "currentColor" : `url(#${DOCK_INK})`;
   const [lines, solid, second] = PLATE.icons[name] || [];
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke={ink} strokeWidth={name === "icons" ? 1.45 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       {PLATE.icons[name] ? <>
         {lines && <path d={lines} />}
         {solid && <path d={solid} fill={ink} stroke="none" />}
-        {second && <path d={second} stroke={color ? (on ? "#fff" : color) : on ? "#8be6ff" : "var(--dd-second)"} />}
+        {second && <path d={second} stroke={color || "var(--dd-second)"} />}
       </> : DOCK_ICONS[name]}
     </svg>
   );

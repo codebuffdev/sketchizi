@@ -115,41 +115,35 @@
 .sketchizi-tool-sidebar-tooltip { transform: translateY(-50%); }
 .sketchizi-tool-sidebar-pin-note { bottom: 0; }
 
-/* ---- the drawing dock of a computer: a plate with a soft fade, and a glowing tile under the tool in use.
+/* ---- the drawing dock of a computer: a quiet white plate, and a soft blue tile under the tool in use.
    Also the docks of the boards (.is-board); not the phone (.is-row). */
-.sketchizi-tool-sidebar.is-plate {
-  --dd-top: #fff; --dd-foot: #f4f6f9; --dd-edge: #cbd3de; --dd-ink-1: #1d2430; --dd-ink-2: #5d697a; --dd-second: #1487b8;
-  --dd-over: #eef1f5; --dd-flat: #dce3ed; --dd-glow: 0 3px 10px rgb(98 86 226 / 40%); --dd-plate-shadow: 0 10px 30px rgb(30 40 60 / 18%);
-  --dd-tile: linear-gradient(140deg, #2391a8, #3a42b4 42%, #6b2f9e 72%, #a92f88) padding-box, linear-gradient(140deg, #72e2f2, #5d62e4 50%, #ff62b6) border-box;
+.app {
+  --dq-edge: #e4e7ed; --dq-lift: #fff; --dq-ink: #3d4350; --dq-over: #f3f4f7; --dq-tile: #e6edfb; --dq-on: #1f5fc4; --dq-shadow: 0 1px 2px rgb(27 37 64 / 5%), 0 4px 14px rgb(27 37 64 / 8%);
 }
-.app.theme-dark .sketchizi-tool-sidebar.is-plate {
-  --dd-top: #29303b; --dd-foot: #1b1f27; --dd-edge: #46505f; --dd-ink-1: #fff; --dd-ink-2: #9aa6b8; --dd-second: #5cc8ee;
-  --dd-over: #282e38; --dd-flat: #353d4b; --dd-glow: 0 0 14px rgb(98 86 226 / 50%); --dd-plate-shadow: 0 10px 30px rgb(0 0 0 / 50%);
+.app.theme-dark {
+  --dq-edge: #323945; --dq-lift: #414a59; --dq-ink: #d5dae3; --dq-over: #2a303b; --dq-tile: #273a5a; --dq-on: #a9c9ff; --dq-shadow: 0 4px 16px rgb(0 0 0 / 36%);
 }
+.sketchizi-tool-sidebar.is-plate { --dd-ink-1: var(--dq-ink); --dd-ink-2: var(--dq-ink); --dd-second: #1487b8; }
+.app.theme-dark .sketchizi-tool-sidebar.is-plate { --dd-second: #5cc8ee; }
 .sketchizi-tool-sidebar.is-plate,
-.is-plate .sketchizi-tool-sidebar-child-rail { border-color: var(--dd-edge); border-radius: 16px; background: linear-gradient(180deg, var(--dd-top), var(--dd-foot) 70%); box-shadow: var(--dd-plate-shadow); }
+.is-plate .sketchizi-tool-sidebar-child-rail { border-color: var(--dq-edge); border-radius: 16px; background: var(--dd-surface); box-shadow: var(--dq-shadow); }
 .sketchizi-tool-sidebar-ink { position: absolute; }
 .sketchizi-tool-sidebar-ink stop { stop-color: var(--dd-ink-1); }
 .sketchizi-tool-sidebar-ink stop + stop { stop-color: var(--dd-ink-2); }
-/* The list scrolls on a low window and so cuts off what sticks out: this is room for the glow. */
-.is-plate.is-expanded .sketchizi-tool-sidebar-list { margin: -14px; padding: 14px; pointer-events: none; }
-.is-plate .sketchizi-tool-sidebar-list > * { pointer-events: auto; }
-.app .is-plate :is(.sketchizi-tool-sidebar-button, .sketchizi-tool-sidebar-active) { border: 1.5px solid transparent; border-radius: 11px; transition: background-color .12s, box-shadow .16s; }
-.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button:hover:not(:disabled, .is-open, .is-active) { background: var(--dd-over); }
-.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button.is-open:not(.is-active) {
-  background: linear-gradient(var(--dd-flat), var(--dd-flat)) padding-box, linear-gradient(145deg, #5fd6ee, #5d62e4 55%, #8b4fd0) border-box;
-}
+.app .is-plate :is(.sketchizi-tool-sidebar-button, .sketchizi-tool-sidebar-active) { border-radius: 11px; }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button:is(:hover, .is-open):not(:disabled, .is-active) { background: var(--dq-over); }
 .app .sketchizi-tool-sidebar.is-plate :is(.sketchizi-tool-sidebar-button.is-active, .sketchizi-tool-sidebar-active),
-.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button.is-active:hover:not(:disabled) { background: var(--dd-tile); box-shadow: var(--dd-glow); color: #fff; }
-/* A tool with more than one kind. */
-.is-plate .sketchizi-tool-sidebar-button.has-children::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: var(--dd-ink-2); opacity: .75; }
-.is-plate .sketchizi-tool-sidebar-button.has-children.is-active::after { background: #6fe0ff; opacity: 1; }
-.is-plate .sketchizi-tool-sidebar-divider { width: 26px; margin: 4px 0; background: linear-gradient(90deg, transparent, var(--dd-edge), transparent); }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-button.is-active:hover:not(:disabled) { background: var(--dq-tile); color: var(--dq-on); }
+/* A tool with more than one kind: a dot, when the pointer is on it. Without a pointer it is always there. */
+.is-plate .sketchizi-tool-sidebar-button.has-children::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; transition: opacity .12s; }
+.is-plate .sketchizi-tool-sidebar-button.has-children:is(:hover, :focus-visible, .is-open)::after { opacity: .6; }
+@media (hover: none) { .is-plate .sketchizi-tool-sidebar-button.has-children::after { opacity: .6; } }
+.is-plate .sketchizi-tool-sidebar-divider { width: 26px; margin: 4px 0; background: var(--dq-edge); }
 
 .is-plate .sketchizi-tool-sidebar-child-rail { padding: 7px; }
 .app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child { gap: 13px; padding: 0 11px; font-size: 14.5px; }
-.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child:hover:not(:disabled, .is-active) { background: var(--dd-over); }
-.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child.is-active { background: var(--dd-flat); }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child:hover:not(:disabled, .is-active) { background: var(--dq-over); }
+.app .sketchizi-tool-sidebar.is-plate .sketchizi-tool-sidebar-child.is-active { background: var(--dq-tile); }
 .is-plate .sketchizi-tool-sidebar-heading,
 .is-plate .sketchizi-tool-sidebar-group:first-child > .sketchizi-tool-sidebar-heading { padding: 6px 11px 7px; font-size: 13.5px; }
 .is-plate .sketchizi-tool-sidebar-key { font-size: 13.5px; }
@@ -212,15 +206,6 @@
 .app .sketchizi-tool-options-dock .sk-opt-swatch.is-active { box-shadow: inset 0 0 0 2px var(--dd-accent); }
 .sk-opt-dot { display: block; width: var(--do-dot, 18px); height: var(--do-dot, 18px); border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(128 136 148 / 45%); }
 .sk-opt-dot.is-rainbow { background: conic-gradient(#e05252, #d9a20b, #3a9663, #2b9ac2, #6a5acd, #c2508f, #e05252); }
-/* The colours picked last: squares, and a dashed edge where there is none yet. */
-.sk-opt-recent { display: flex; align-items: center; margin: 0 2px; padding-left: 8px; border-left: 1px solid var(--dd-line); }
-.sk-opt-swatch.is-recent .sk-opt-dot { border-radius: 5px; }
-.app .sketchizi-tool-options-dock .sk-opt-swatch.is-empty { background: none; cursor: default; }
-.sk-opt-swatch.is-empty .sk-opt-dot { border: 1px dashed var(--dd-muted); background: none; box-shadow: none; opacity: .7; }
-/* The text bar is the longest: on a small laptop it gives up some air, so its end stays in view. */
-@media (max-width: 1239.98px) {
-  .sketchizi-tool-options-dock.is-text-dock:not(.is-compact) { --do-w: 23px; --do-dot: 16px; }
-}
 .sk-opt-dot.is-none { background: linear-gradient(135deg, transparent 46%, #e05252 46% 54%, transparent 54%); }
 .sk-opt-swatch.is-custom input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 /* Text with a badge behind it: the badge color carries a small square. */
@@ -228,6 +213,33 @@
 
 .app .sketchizi-tool-options-dock .sk-opt-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: var(--do-h); padding: 0 10px 0 8px; border-radius: 8px; white-space: nowrap; }
 .sk-opt-open-glyph { display: grid; place-items: center; height: 22px; }
+
+/* ---- the bar of a computer: one color circle, soft grey groups, and a light blue under what is chosen */
+.sketchizi-tool-options-dock:not(.is-compact) { --dd-line: var(--dq-edge); --dd-hover: var(--dq-over); --dd-tint: var(--dq-tile); --dd-accent: var(--dq-on); --dd-shadow: var(--dq-shadow); color: var(--dq-ink); border-radius: 12px; }
+.sketchizi-tool-options-dock:not(.is-compact, .is-icon-dot) .sk-opt-bar { gap: 4px; padding: 5px 6px; }
+.app .sketchizi-tool-options-dock:not(.is-compact) .sk-opt-choice.is-active { color: var(--dq-on); }
+.app .sketchizi-tool-options-dock .sk-opt-bar .sk-opt-choice.has-glyph { min-width: 32px; }
+.app .sketchizi-tool-options-dock .sk-opt-bar .sk-opt-choice.is-wide { gap: 3px; padding: 0 6px 0 8px; }
+.app .sketchizi-tool-options-dock .sk-opt-colour.sk-opt-colour { --do-dot: 20px; }
+.sk-opt-dot.is-ring { border: 4px solid var(--sw); background: var(--fill); box-shadow: 0 0 0 1px rgb(128 136 148 / 35%); }
+.sk-opt-bar .is-group { gap: 0; border-radius: 9px; background: var(--dq-over); }
+.sketchizi-tool-options-dock:not(.is-compact) .sk-td-stepper { border-radius: 9px; background: var(--dq-over); }
+.app .sketchizi-tool-options-dock:not(.is-compact) .sk-td-stepper button:hover:not(:disabled) { background: var(--dq-tile); }
+.sketchizi-tool-options-dock:not(.is-compact) .sk-td-size { min-width: 36px; }
+.sk-opt-panel.is-palette { width: 268px; gap: 12px; padding: 12px; --do-w: 34px; --do-dot: 22px; }
+.sk-opt-panel.is-palette .sk-opt-swatches { flex-wrap: wrap; }
+.app .sketchizi-tool-options-dock .is-palette .sk-opt-swatch.is-active { box-shadow: none; }
+.app .sketchizi-tool-options-dock .is-palette .sk-opt-swatch.is-active .sk-opt-dot { outline: 2px solid var(--dq-on); outline-offset: 2px; }
+.sk-opt-recent { display: flex; }
+.sk-opt-own { display: grid; gap: 3px; }
+.sk-opt-own .sk-opt-slider { margin: 0 10px 0 15px; }
+.sk-opt-own > span { padding-left: 6px; color: var(--dd-muted); font-size: 12.5px; }
+.app .sketchizi-tool-options-dock .is-segment { flex-wrap: nowrap; gap: 0; padding: 3px; border-radius: 10px; background: var(--dq-over); }
+.app .sketchizi-tool-options-dock .is-segment .sk-opt-choice { flex: 1; height: 30px; border-radius: 8px; }
+.app .sketchizi-tool-options-dock .is-segment .sk-opt-choice.is-active { background: var(--dq-lift); color: var(--dd-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 16%); }
+.sk-opt-panel.is-rows { padding: 10px 12px; gap: 4px; }
+.sk-opt-panel.is-rows .sk-opt-row { grid-template-columns: 92px auto; }
+.sk-opt-panel.is-rows .sk-opt-choices { flex-wrap: nowrap; }
 
 /* the panel above the bar */
 .sk-opt-panel {
@@ -241,7 +253,7 @@
 .app .sketchizi-tool-options-dock .is-column .sk-opt-choice { justify-content: flex-start; }
 /* a button that opens a strip carries the same corner mark as the tools with a menu */
 .sk-opt-menu { position: relative; }
-.sk-opt-menu::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: solid transparent; border-width: 0 0 4px 4px; border-bottom-color: currentColor; opacity: .5; }
+.is-compact .sk-opt-menu::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: solid transparent; border-width: 0 0 4px 4px; border-bottom-color: currentColor; opacity: .5; }
 .sk-opt-choice .is-flipped { transform: scaleX(-1); }
 .sk-opt-opacity { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
 .sk-opt-panel.is-strip .sk-opt-opacity { width: 212px; }
@@ -257,7 +269,7 @@
 .dock-glyph { display: inline-grid; place-items: center; }
 .sk-opt-dot.is-hollow { background: transparent; box-shadow: inset 0 0 0 2px var(--dd-muted); }
 .sk-td-glyph { font-size: 16px; line-height: 1; }
-.app .sketchizi-tool-options-dock .sk-td-font.has-glyph { padding: 0 14px 0 9px; }
+.app .sketchizi-tool-options-dock .sk-td-font > span { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .sk-opt-row { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; }
 .sk-opt-row-label { color: var(--dd-muted); font-size: 13px; }
 .sk-opt-row-body { display: flex; align-items: center; min-width: 0; }

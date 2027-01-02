@@ -180,6 +180,7 @@ test("an icon is colored from the same bar as shapes, with one click, and its na
   await expect(bar.getByRole("button", { name: "Red icon" })).toHaveAttribute("aria-pressed", "true");
   await bar.getByRole("button", { name: "Width: 1.5" }).click();
   await bar.getByRole("button", { name: "Width 3", exact: true }).click();
+  await bar.getByRole("button", { name: "Icon color", exact: true }).click();
   await expect.poll(async () => (await looks(page)).User, { timeout: 10_000 }).toBe("#e05252 3 #1e1e1e");
   // Dragging in the color picker asks faster than an icon can be drawn: the last color must win.
   await bar.getByLabel("Custom icon color").evaluate((input) => {
@@ -226,6 +227,7 @@ test("one click colors several icons and the shape beside them; color logos keep
   await page.keyboard.press("r");
   await page.mouse.move(260, 560); await page.mouse.down(); await page.mouse.move(380, 640, { steps: 4 }); await page.mouse.up();
   await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Line and fill color" }).click();
   await page.getByRole("button", { name: "Blue stroke" }).click();
   const all = async () => [...Object.values(await looks(page)), (await savedScene(page)).find((e) => e.type === "rectangle")?.strokeColor];
   await expect.poll(all, { timeout: 10_000 }).toEqual(["#2b79c2  #1e1e1e", "#2b79c2  #1e1e1e", "  #1e1e1e", "#2b79c2"]);
