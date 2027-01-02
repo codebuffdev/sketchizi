@@ -265,3 +265,21 @@ test("Fit drawing and the pages with text stay clear of the floating bar", async
     expect((await page.locator(content).first().boundingBox()).y, mode).toBeGreaterThanOrEqual(44);
   }
 });
+
+test("tasks scroll on behind the bar's two groups, and one reached with the keys stands below them", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 460 });
+  const tasks = Array.from({ length: 24 }, (_, index) => ({ id: `t${index}`, title: `Task number ${index + 1}` }));
+  await page.addInitScript((list) => localStorage.setItem("sketchizi.taskManager.v1", JSON.stringify({ version: 1, tasks: list, edges: [], prefs: { view: "list" }, meta: { legacyImported: true } })), tasks);
+  await page.goto("/?editor=1");
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option--todo").click();
+  const row = page.locator(".tm-row", { hasText: "Task number 8" });
+  await expect(row).toBeAttached();
+  const heading = await page.locator(".tm-header").boundingBox();
+  expect(heading.y).toBeGreaterThan(44); // at rest nothing is under the bar
+  await row.evaluate((node) => { const area = node.closest(".tm-workspace"); area.scrollTop += node.getBoundingClientRect().top - 8; });
+  await expect.poll(() => page.evaluate(() => Boolean(document.elementFromPoint(640, 24)?.closest(".tm-row")))).toBe(true);
+  await row.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
+  await expect.poll(async () => (await row.boundingBox()).y).toBeGreaterThan(44);
+});
