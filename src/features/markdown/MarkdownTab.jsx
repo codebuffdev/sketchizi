@@ -54,7 +54,7 @@ import { collectDiagramCodes, diagramHtml, hasPicture, isDiagramBlock } from "..
 import { resolveDiagramPictures, svgToPngDataUri } from "../links/diagramPicture.js";
 import { STATIC_ADDRESS, buildEmbedCode, parseEmbedCaption, parseEmbedCode, parseEmbedFrom, parseEmbedTheme, withEmbedCaption, withEmbedFrom, withEmbedTheme } from "../links/embedPayload.js";
 import { ensureAnchor, listLinkTargets } from "../links/anchors.js";
-import { flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
+import { coveredTop, flashElement, getLinkHost, registerMarkdownEditor, scrollWithin, takePendingReveal } from "../links/linkBridge.js";
 import DrawingBlock, { isDrawingCode } from "../page-drawing/DrawingBlock.jsx";
 import { drawingsAsImages, freeSpot, spotAddress } from "../page-drawing/drawingSpots.js";
 import { closeOnEscape } from "../hud/popoverEscape.js";
@@ -2148,7 +2148,7 @@ function MarkdownTab({ live: room = null, tabId = "", onOpenLink = null, backlin
     let frame = 0;
     const update = () => {
       frame = 0;
-      const line = scroller.getBoundingClientRect().top + 40;
+      const line = scroller.getBoundingClientRect().top + coveredTop(scroller) + 40;
       let current = outline[0].id;
       for (const item of outline) {
         const el = registry.get(item.id);

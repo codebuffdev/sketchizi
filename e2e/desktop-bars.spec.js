@@ -258,7 +258,7 @@ test("Fit drawing and the pages with text stay clear of the floating bar", async
     return count;
   });
   expect(inkAtTop).toBe(0);
-  for (const [mode, content] of [["markdown", ".mdt-editor"], ["todo", ".tm-header"]]) {
+  for (const [mode, content] of [["markdown", ".mdt-paper > *"], ["todo", ".tm-header"]]) {
     await page.getByRole("button", { name: "Create new tab" }).click();
     await page.locator(`.canvas-tabs-create-option--${mode}`).click();
     await expect(page.locator(content).first()).toBeVisible();
@@ -282,4 +282,41 @@ test("tasks scroll on behind the bar's two groups, and one reached with the keys
   await expect.poll(() => page.evaluate(() => Boolean(document.elementFromPoint(640, 24)?.closest(".tm-row")))).toBe(true);
   await row.evaluate((node) => node.scrollIntoView({ block: "nearest" }));
   await expect.poll(async () => (await row.boundingBox()).y).toBeGreaterThan(44);
+});
+
+test("a notebook scrolls on behind the groups too: a heading picked in the outline stands below them, the minimap as well", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 520 });
+  await page.goto("/?editor=1");
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option--markdown").click();
+  const source = page.locator("textarea.mdt-source"), editor = page.locator(".mdt-editor");
+  await expect(editor).toBeVisible();
+  expect((await page.locator(".mdt-paper > *").first().boundingBox()).y).toBeGreaterThan(54);
+  await page.locator(".mdt-paper .mdb-edit").last().click();
+  await page.keyboard.press("Control+/");
+  await source.fill(Array.from({ length: 12 }, (_, index) => `# Part ${index + 1}\n\n${"Some words here.\n\n".repeat(6)}`).join(""));
+  await source.evaluate((node) => { node.scrollTop = 300; });
+  expect((await source.boundingBox()).y).toBeLessThanOrEqual(0);
+  await source.click();
+  await page.keyboard.press("Control+/");
+  await editor.evaluate((node) => { node.scrollTop = 400; });
+  const words = () => page.evaluate(() => { for (let x = 500; x < 900; x += 20) for (let y = 2; y < 44; y += 4) if (document.elementFromPoint(x, y)?.closest(".mdt-paper > *")) return true; return false; });
+  await expect.poll(words).toBe(true);
+  expect((await page.locator(".mdt-minimap-card").boundingBox()).y).toBeGreaterThan(54);
+  const heading = page.locator(".mdt-paper h1, .mdt-paper .mdt-h", { hasText: /^Part 6$/ }).first();
+  await page.locator(".mdt-outline-item", { hasText: /^Part 6$/ }).click();
+  await expect.poll(async () => Math.round((await heading.boundingBox()).y)).toBeGreaterThan(54);
+  await expect.poll(async () => Math.round((await heading.boundingBox()).y)).toBeLessThan(110);
+  await expect(page.locator(".mdt-ol-row.is-active")).toHaveText("Part 6");
+});
+
+test("a page colour reaches the top edge in Todo", async ({ page }) => {
+  await page.goto("/?editor=1");
+  await expect(page.locator(".excalidraw canvas.interactive")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Create new tab" }).click();
+  await page.locator(".canvas-tabs-create-option--todo").click();
+  await expect(page.locator(".tm-root main")).toBeVisible();
+  await page.evaluate(() => { document.documentElement.setAttribute("data-page-color", ""); document.documentElement.style.setProperty("--page-color", "rgb(20, 40, 60)"); });
+  for (const part of [".tm-workspace", ".tm-root"]) await expect(page.locator(part)).toHaveCSS("background-color", "rgb(20, 40, 60)");
 });

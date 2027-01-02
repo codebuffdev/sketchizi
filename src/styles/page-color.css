@@ -13,6 +13,7 @@
 :root[data-page-color] .mdt-root.mdt-root { --mdt-bg: var(--page-color); --mdt-surface: var(--page-raised); --mdt-paper: var(--page-raised-2); --mdt-code-bg: var(--page-sunken); }
 :root[data-page-color] .tb-root.tb-root { --tb-bg: var(--page-color); --tb-surface: var(--page-raised); --tb-surface-2: var(--page-raised-2); }
 :root[data-page-color] .nl-root.nl-root { --nl-bg: var(--page-color); --nl-card: var(--page-raised); --nl-soft: var(--page-raised-2); }
+:root[data-page-color] .app .tm-workspace { background: var(--page-color); } /* seen behind the top bar */
 :root[data-page-color] .tm-root.tm-root { background-color: var(--page-color); }
 :root[data-page-color] :is(.tm-root.tm-root, .tm-portal.tm-portal) { --tm-canvas: var(--page-color); --tm-card: var(--page-raised); --tm-inset: var(--page-sunken); --tm-hot: var(--page-raised-2); --tm-hover: var(--page-raised-2); }
 /* To-do names these colours itself in dark. */

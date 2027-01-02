@@ -6,8 +6,8 @@ const add = async (page, mode) => {
   await page.locator(`.canvas-tabs-create-option--${mode}`).click();
 };
 const zen = async (page) => { await page.keyboard.press("Alt+z"); await expect(page.locator(".app.is-zen-mode")).toBeVisible(); await page.waitForTimeout(400); };
-/** How far the first thing that can be seen of the page is below the tabs. */
-const room = (page) => page.evaluate(() => document.querySelector(".mdt-body, .mdt-scroll, .mdt-paper").getBoundingClientRect().top - document.querySelector(".canvas-tab-item").getBoundingClientRect().bottom);
+/** How far the first line of the page is below the tabs. */
+const room = (page) => page.evaluate(() => document.querySelector(".mdt-paper > *").getBoundingClientRect().top - document.querySelector(".canvas-tab-item").getBoundingClientRect().bottom);
 
 for (const [width, height] of [[1600, 900], [1000, 700]]) {
   test(`a notebook in zen mode starts below the tabs (${width})`, async ({ page }) => {
