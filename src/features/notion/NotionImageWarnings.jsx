@@ -1,7 +1,8 @@
 import { formatBytes } from "./notionSnapshot.js";
 
 /**
- * Explicit decision for images over the size limit: they are never compressed or dropped silently. The user either
+ * Explicit decision for images over the size limit: a drawing that does not fit even at its real size, or a picture
+ * the user added, which is never changed. Nothing is dropped silently. The user either
  * continues without them (a visible placeholder marks each one in Notion) or cancels.
  */
 export default function NotionImageWarnings({ oversized, limitBytes, accepted, onAcceptChange, unsupported = [] }) {
@@ -14,7 +15,7 @@ export default function NotionImageWarnings({ oversized, limitBytes, accepted, o
           <ul style={{ margin: "4px 0 8px", paddingLeft: 18 }}>
             {oversized.map((item) => <li key={item.key}>{item.label} — {formatBytes(item.bytes)}</li>)}
           </ul>
-          <div>Notion uploads from Sketchizi are limited to {formatBytes(limitBytes)} per image, and Sketchizi never compresses or removes images without asking.
+          <div>Notion uploads from Sketchizi are limited to {formatBytes(limitBytes)} per image, and {oversized.length === 1 ? "this one does" : "these do"} not fit. Sketchizi never removes images without asking.
             You can publish without {oversized.length === 1 ? "it" : "them"} — a placeholder with a link back to Sketchizi marks where {oversized.length === 1 ? "it was" : "they were"} — or cancel.</div>
           <label style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", cursor: "pointer" }}>
             <input type="checkbox" checked={accepted} onChange={(event) => onAcceptChange(event.target.checked)} />

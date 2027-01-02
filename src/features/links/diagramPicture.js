@@ -9,6 +9,7 @@ import { loadEmbedSnapshot } from "./diagramEmbedCache.js";
 import { parseSpot } from "../page-drawing/drawingSpots.js";
 import { drawingSvg } from "../page-drawing/drawingPicture.js";
 import { svgForViewing, svgSize } from "./embedToCanvas.js";
+import { drawableScale, fitPicture } from "./fitPicture.js";
 
 const PADDING = 12;
 const storageOrNull = () => { try { return window.localStorage; } catch { return null; } };
@@ -61,7 +62,16 @@ export async function resolveDiagramPictures(codes, host) {
 }
 
 /** Draws the SVG onto a canvas and returns a PNG Blob (2x for crispness), or null when the browser cannot. */
-export async function svgToPngBlob(svg, scale = 2) {
+export const svgToPngBlob = (svg, scale = 2) => withPicture(svg, (encode) => encode(scale, "image/png"));
+
+/** The picture of an SVG in at most `limit` bytes, as `{ blob, scale }` (see fitPicture.js), or null when the browser cannot draw it. */
+export const svgToFittingPicture = (svg, { limit, scale = 2 } = {}) => withPicture(svg, (encode, size) => {
+  const most = drawableScale(size, scale);
+  return fitPicture(encode, { limit, scale: most, minScale: Math.min(1, most) });
+});
+
+/** Loads the SVG once and calls `use(encode, size)`, where `encode(scale, type)` draws it and gives the file. */
+async function withPicture(svg, use) {
   try {
     const { width, height } = svgSize(svg);
     // An SVG drawn through <img> cannot reach the page's fonts: put every face its text uses inside it first.
@@ -75,11 +85,16 @@ export async function svgToPngBlob(svg, scale = 2) {
       // Embedded fonts are decoded asynchronously; give them a moment so the first draw does not use the fallback.
       if (typeof img.decode === "function") await img.decode().catch(() => {});
       const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(width * scale));
-      canvas.height = Math.max(1, Math.round(height * scale));
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      let drawn = 0;
+      return await use((scale, type) => {
+        if (drawn !== scale) {
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          drawn = scale;
+        }
+        return new Promise((resolve) => canvas.toBlob(resolve, type, 1)); // 1: WebP without loss
+      }, { width, height });
     } finally { URL.revokeObjectURL(url); }
   } catch { return null; }
 }

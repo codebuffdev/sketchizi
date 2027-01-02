@@ -46,7 +46,7 @@ test("oversized images need an explicit decision: continue without them or cance
   const out = html(h(NotionImageWarnings, { oversized: [{ key: "a", label: "Diagram “Infra”", bytes: 7 * MB }], limitBytes: 5 * MB, accepted: false, onAcceptChange() {} }));
   assert.match(out, /1 image is.*larger than 5.0 MB/);
   assert.match(out, /Diagram “Infra” — 7.0 MB/);
-  assert.match(out, /never compresses or removes images without asking/);
+  assert.match(out, /never removes images without asking/);
   assert.match(out, /Continue without the oversized image/);
   assert.equal(html(h(NotionImageWarnings, { oversized: [], limitBytes: 5 * MB, accepted: false, onAcceptChange() {} })), "");
 });

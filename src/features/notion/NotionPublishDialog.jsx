@@ -12,7 +12,7 @@ import {
 } from "./notionSnapshot.js";
 import { notesToMarkdown } from "./notionTabContent.js";
 import { getLinkHost } from "../links/linkBridge.js";
-import { pictureForEmbed, renderTabSvg, svgToPngBlob } from "../links/diagramPicture.js";
+import { pictureForEmbed, renderTabSvg, svgToFittingPicture } from "../links/diagramPicture.js";
 import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
 import { pageTitleOf } from "./notionTitles.js";
 
@@ -61,8 +61,8 @@ const PropIcon = {
  *
  * Format (picture of each canvas, or its notes / the document as Notion blocks) → destination (breadcrumb + search;
  * "Create new page in Notion" on creates a page inside the chosen one, off adds Sketchizi's section to it; linked
- * pages update in place) → title → Save. The content is captured when the panel opens. Images over the size limit
- * still need an explicit "continue without" — nothing is compressed or dropped silently. Publishing is a durable
+ * pages update in place) → title → Save. The content is captured when the panel opens. Drawings are made to
+ * fit the size limit; an image that is still over it needs an explicit "continue without", nothing is dropped silently. Publishing is a durable
  * server job; its progress, retry/resume and reconnect are shown in the same panel.
  */
 export default function NotionPublishDialog({ tabId, title, getMarkdown, getContent = null, isDarkTheme = true, storageMode = "local", onClose, onCopyFallback = null, resume = null }) {
@@ -158,13 +158,13 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
       else if (candidate.kind === "embed") svg = (await pictureForEmbed(candidate.code, getLinkHost()))?.svg || "";
       else if (candidate.tab) svg = await renderTabSvg(candidate.tab);
       if (!svg || !svg.startsWith("<svg")) return { status: "unavailable", bytes: 0 };
-      const blob = await svgToPngBlob(svg, 2);
-      if (!blob) return { status: "unavailable", bytes: 0 };
-      return { status: "ok", blob, bytes: blob.size };
+      const picture = await svgToFittingPicture(svg, { limit });
+      if (!picture) return { status: "unavailable", bytes: 0 };
+      return { status: "ok", blob: picture.blob, bytes: picture.blob.size, scale: picture.scale };
     } catch {
       return { status: "unavailable", bytes: 0 };
     }
-  }, []);
+  }, [limit]);
 
   const ensureExported = useCallback(async (candidates) => {
     for (const candidate of candidates) {
@@ -292,7 +292,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
         if (!usesPictures || !selected.has(c.key)) { canvases.push({ ...base, status: "NOT_SELECTED" }); continue; }
         if (!exported || exported.status !== "ok") { canvases.push({ ...base, status: "UNAVAILABLE" }); continue; }
         if (exported.bytes > limit) { canvases.push({ ...base, status: "EXCLUDED_OVERSIZED", bytes: exported.bytes }); continue; }
-        const uploaded = await notionClient.uploadAsset(exported.blob, safeFilename(c.name));
+        const uploaded = await notionClient.uploadAsset(exported.blob, safeFilename(c.name, exported.blob.type === "image/webp" ? "webp" : "png"));
         canvases.push({ ...base, status: "INCLUDED", assetId: uploaded.assetId, bytes: exported.bytes });
       }
       for (const img of capture.images) {
@@ -459,7 +459,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
                   <NotionCanvasSelector canvases={capture.candidates} selected={selected} exports={exports} limitBytes={limit} onToggle={toggleCanvas} onSetAll={setAllCanvases} />
                 </div>
               )}
-              {usesPictures && <div><dt>{PropIcon.size}Upload size</dt><dd>{formatBytes(report.totalBytes)} <span className="nsv-muted">· up to {formatBytes(limit)} per image</span></dd></div>}
+              {usesPictures && <div><dt>{PropIcon.size}Upload size</dt><dd>{report.pending && !report.totalBytes ? "Measuring…" : formatBytes(report.totalBytes)} <span className="nsv-muted">· up to {formatBytes(limit)} per image{capture.candidates.some((c) => selected.has(c.key) && exports.get(c.key)?.scale < 2) ? ", drawn a little smaller to fit" : ""}</span></dd></div>}
               {!usesPictures && capture.kind === "canvas" && <div><dt>{PropIcon.pictures}Notes</dt><dd>{capture.notes.length} text {capture.notes.length === 1 ? "block" : "blocks"}</dd></div>}
               <div><dt>{PropIcon.time}Captured</dt><dd>{capture.capturedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} <button type="button" className="nsv-textbtn" onClick={captureContent}>Capture again</button></dd></div>
               <div>

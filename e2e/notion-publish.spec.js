@@ -15,6 +15,7 @@ function mockBackend(page, { connected = true, limit = 5 * 1024 * 1024 } = {}) {
     const path = url.pathname;
     const body = request.postData();
     state.requests.push({ method: request.method(), path, headers: request.headers(), body: path === "/api/notion/assets" ? `[${(request.postDataBuffer() || []).length} bytes]` : body });
+    if (path === "/api/notion/assets") state.asset = request.postDataBuffer();
     const json = (data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
     if (path === "/api/auth/me") return json({ authenticated: true, user: { id: "u1", email: "dev@example.com", name: "Dev" }, role: "free", plan: "free" });
     if (path === "/api/auth/csrf") return json({ token: "csrf-e2e", headerName: "X-XSRF-TOKEN", parameterName: "_csrf" });
@@ -155,6 +156,38 @@ test("oversized pictures require an explicit choice and leave a placeholder refe
   expect(backend.snapshot.markdown).toMatch(/!\[huge photo\]\(sketchizi-omitted:\d+\)/);
   expect(backend.snapshot.markdown).not.toContain("data:image");
   expect(backend.requests.some((r) => r.path === "/api/notion/assets")).toBe(false);
+});
+
+test("a large handwritten canvas is packed to fit Notion's limit instead of being refused", async ({ page }) => {
+  const backend = mockBackend(page);
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const elements = Array.from({ length: 900 }, (_, i) => {
+    const text = `${Math.floor(random() * 1e9)} users are active daily, ${Math.floor(random() * 1e6)} requests`;
+    return { id: `t${i}`, type: "text", x: (i % 6) * 560, y: Math.floor(i / 6) * 34, width: 540, height: 25, angle: 0, strokeColor: ["#1e1e1e", "#1971c2", "#e03131"][i % 3], backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 2, strokeStyle: "solid", roughness: 0, opacity: 100, groupIds: [], frameId: null, roundness: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, boundElements: null, updated: 1, link: null, locked: false, index: `a${i.toString(36).padStart(3, "1")}V`, text, originalText: text, fontSize: 20, fontFamily: 5, textAlign: "left", verticalAlign: "top", containerId: null, autoResize: true, lineHeight: 1.25 };
+  });
+  const file = { id: "d1", projectId: "p1", name: "Estimates", format: "excalidraw", revision: 1, createdAt: "2026-12-20T10:00:00Z", updatedAt: "2026-12-20T10:00:00Z", serializedBytes: 900, outline: { extensions: {}, elements: [] } };
+  await page.route("**/api/workspace/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const body = path.endsWith("/projects") ? { projects: [{ id: "p1", name: "Work", updatedAt: file.updatedAt }] } : path.endsWith("/diagrams") ? [file]
+      : { ...file, document: { elements, appState: {}, files: {}, metadata: {}, extensions: {}, format: "excalidraw" } };
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.goto("/?editor=1&cloudDiagramId=d1&cloudProjectId=p1");
+  await expect(page.locator(".canvas-tab-item.is-active")).toContainText("Estimates", { timeout: 20_000 });
+  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "Save to Notion" }).click();
+  const dialog = page.getByRole("dialog", { name: "Save to Notion" });
+  await dialog.getByRole("button", { name: "Choose a save destination" }).click();
+  await dialog.getByRole("button", { name: "Engineering", exact: true }).click();
+  const save = dialog.getByRole("button", { name: "Save to Notion" });
+  await expect(save).toBeEnabled({ timeout: 30_000 });
+  await expect(dialog.getByText(/larger than/)).toHaveCount(0);
+  await save.click();
+  await expect(dialog.getByText("Published to Notion")).toBeVisible({ timeout: 15_000 });
+  expect(backend.asset.subarray(8, 12).toString()).toBe("WEBP");
+  expect(backend.asset.length).toBeLessThanOrEqual(5 * 1024 * 1024);
+  expect(backend.snapshot.canvases[0].status).toBe("INCLUDED");
 });
 
 test("not connected: the panel offers Connect Notion and the clipboard copy only as a fallback", async ({ page }) => {
