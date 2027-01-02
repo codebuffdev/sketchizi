@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CaptureUpdateAction } from "@excalidraw/excalidraw";
-import { MAX_CUTS, MIN_CUT, autoCuts, cutNames, dragCut, mapArea, moveCut, outsideCuts } from "./canvasCuts.js";
+import { MAX_CUTS, MIN_CUT, autoCuts, cutNames, dragCut, mapArea, moveCut, orderCuts, outsideCuts, settleCuts, touchCut } from "./canvasCuts.js";
 
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -9,10 +9,11 @@ const Icon = ({ d }) => <svg viewBox="0 0 20 20" aria-hidden="true"><path d={d} 
 
 /**
  * The numbered rectangles on the canvas that say how it is divided for Notion. Drag one to move it, its edges to resize it,
- * click its number to give it another place in the order. The canvas itself cannot be changed meanwhile, only looked around on.
+ * click its number to give it another place in the order. Others that get covered join it, and the numbers close up. The canvas itself cannot be changed meanwhile, only looked around on.
  */
 export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, onCancel }) {
-  const [cuts, setCuts] = useState(initial);
+  const [all, setAll] = useState(initial); // also the covered ones, which return when they are uncovered
+  const cuts = useMemo(() => settleCuts(all, elements), [all, elements]);
   const [selected, setSelected] = useState(null);
   const [numbering, setNumbering] = useState(null); // the cut whose number is being typed
   const [adding, setAdding] = useState(false);
@@ -52,12 +53,12 @@ export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, 
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when it opens
 
-  const change = useCallback((next) => setCuts((now) => {
+  const change = useCallback((next) => setAll((now) => {
     const value = typeof next === "function" ? next(now) : next;
     if (value !== now) history.current = [...history.current.slice(-49), now];
     return value;
   }), []);
-  const remove = useCallback((id) => { change((now) => (now.length > 1 ? now.filter((c) => c.id !== id) : now)); setSelected(null); }, [change]);
+  const remove = useCallback((id) => { if (cuts.length > 1) change(cuts.filter((c) => c.id !== id)); setSelected(null); }, [change, cuts]);
   const divide = (count) => {
     const next = autoCuts(elements, count ? { count } : {});
     if (next.length && (!count || next.length === count)) { change(next); setSelected(null); }
@@ -65,7 +66,10 @@ export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, 
   const renumber = (id, text) => {
     setNumbering(null);
     const to = parseInt(text, 10);
-    if (Number.isFinite(to)) change((now) => { const from = now.findIndex((c) => c.id === id); return from < 0 || to - 1 === from ? now : moveCut(now, from, to - 1); });
+    if (Number.isFinite(to)) {
+      const from = cuts.findIndex((c) => c.id === id);
+      if (from >= 0 && to - 1 !== from) change(orderCuts(all, moveCut(cuts, from, to - 1)));
+    }
   };
 
   /* ---- keys: none of them reaches the canvas ---- */
@@ -84,7 +88,7 @@ export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, 
     } else if (!field && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       const last = history.current.pop();
-      if (last) { setCuts(last); setSelected(null); }
+      if (last) { setAll(last); setSelected(null); }
     }
   };
   useEffect(() => {
@@ -122,7 +126,7 @@ export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, 
     event.preventDefault(); // no text selection, and the number field closes by itself below
     if (numbering) document.activeElement?.blur?.();
     layerRef.current.setPointerCapture(event.pointerId);
-    gesture.current = { ...what, pointer: event.pointerId, from: toScene(event), client: [event.clientX, event.clientY], view, before: cuts };
+    gesture.current = { ...what, pointer: event.pointerId, from: toScene(event), client: [event.clientX, event.clientY], view, before: all, cut: cuts.find((c) => c.id === what.id) };
   };
   const move = (event) => {
     const g = gesture.current;
@@ -131,8 +135,8 @@ export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, 
     if (!g.moved && Math.hypot(event.clientX - g.client[0], event.clientY - g.client[1]) < 3) return;
     g.moved = true;
     if (g.kind === "look") look({ zoom: g.view.zoom, x: g.view.x + dx, y: g.view.y + dy });
-    else if (g.kind === "cut") setCuts(g.before.map((c) => (c.id === g.id ? dragCut(c, g.handle, dx, dy) : c)));
-    else setCuts([...g.before, { id: g.id, x: Math.min(g.from.x, g.from.x + dx), y: Math.min(g.from.y, g.from.y + dy), w: Math.abs(dx), h: Math.abs(dy) }]);
+    else if (g.kind === "cut") setAll(touchCut(g.before, dragCut(g.cut, g.handle, dx, dy)));
+    else setAll(touchCut(g.before, { id: g.id, x: Math.min(g.from.x, g.from.x + dx), y: Math.min(g.from.y, g.from.y + dy), w: Math.abs(dx), h: Math.abs(dy) }));
   };
   const end = (event) => {
     const g = gesture.current;
@@ -141,9 +145,9 @@ export default function CanvasCutEditor({ api, elements, cuts: initial, onDone, 
     if (g.kind === "look") { if (!g.moved) setSelected(null); return; }
     if (g.kind === "add") {
       const made = cuts.find((c) => c.id === g.id);
-      if (event.type === "pointercancel" || !made || made.w < MIN_CUT || made.h < MIN_CUT) { setCuts(g.before); return; }
+      if (event.type === "pointercancel" || !made || made.w < MIN_CUT || made.h < MIN_CUT) { setAll(g.before); return; }
       setSelected(g.id); setAdding(false);
-    } else if (event.type === "pointercancel") { setCuts(g.before); return; }
+    } else if (event.type === "pointercancel") { setAll(g.before); return; }
     if (g.moved) history.current = [...history.current.slice(-49), g.before];
   };
   const onBackground = (event) => {

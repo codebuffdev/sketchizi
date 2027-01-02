@@ -191,6 +191,36 @@ test("the rectangles can be changed on the canvas, and the next save keeps them"
   expect(headings(server.snapshot.markdown)).toEqual([]);
 });
 
+test("an image pulled over others takes them in: the numbers, the names and the count follow", async ({ page }) => {
+  const server = await standIn(page);
+  await openShop(page);
+  const panel = await openPanel(page);
+  await panel.getByRole("button", { name: "Adjust" }).click();
+  const editor = page.getByRole("dialog", { name: "Divide the canvas into images" });
+  const rects = editor.locator(".cuts-rect");
+  const count = editor.locator(".cuts-count output");
+  await expect(rects).toHaveCount(6);
+  const [first, second] = [await rects.nth(0).boundingBox(), await rects.nth(1).boundingBox()];
+  const pull = async (from, to) => { await page.mouse.move(from, first.y + first.height / 2); await page.mouse.down(); await page.mouse.move(to, first.y + first.height / 2, { steps: 6 }); await page.mouse.up(); };
+  const end = second.x + second.width + 2;
+  await pull(first.x + first.width - 1, end);
+  await expect(rects).toHaveCount(5);
+  await expect(count).toHaveText("5 images");
+  expect(await editor.locator("button.cuts-number").allInnerTexts()).toEqual(["1", "2", "3", "4", "5"]);
+  expect((await editor.locator(".cuts-head > span").allInnerTexts()).slice(1)).toEqual(NAMES.slice(2));
+  await expect(editor.locator(".cuts-note")).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cuts-joined.png` });
+  await pull(end, first.x + first.width); // pulled back, it returns
+  await expect(rects).toHaveCount(6);
+  await page.keyboard.press("Control+z");
+  await expect(rects).toHaveCount(5);
+  await editor.getByRole("button", { name: "Done" }).click();
+  await expect(panel.getByRole("radio", { name: /5 small images/ })).toBeChecked();
+  await save(panel);
+  expect(server.snapshot.canvases).toHaveLength(6);
+  expect(headings(server.snapshot.markdown)).toHaveLength(5);
+});
+
 test("a small canvas is saved as before, without a question", async ({ page }) => {
   const server = await standIn(page);
   await openShop(page, false);

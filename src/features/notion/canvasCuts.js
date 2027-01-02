@@ -210,6 +210,55 @@ export function moveCut(cuts, from, to) {
   return next;
 }
 
+const holds = (a, b) => a.x1 <= b.x1 + 1 && a.y1 <= b.y1 + 1 && a.x2 >= b.x2 - 1 && a.y2 >= b.y2 - 1;
+
+/** `cut` without the side that `over` lies on, when everything still wanted in it is on the other side; else as it is. */
+function giveWay(cut, over, wanted) {
+  const c = toBox(cut);
+  if (!overlap(c, over)) return cut;
+  const sides = [
+    wanted.every((b) => b.y1 >= over.y2) && { ...c, y1: over.y2 }, wanted.every((b) => b.y2 <= over.y1) && { ...c, y2: over.y1 },
+    wanted.every((b) => b.x1 >= over.x2) && { ...c, x1: over.x2 }, wanted.every((b) => b.x2 <= over.x1) && { ...c, x2: over.x1 },
+  ].filter((b) => b && b.x2 - b.x1 >= MIN_CUT && b.y2 - b.y1 >= MIN_CUT);
+  if (!sides.length) return cut;
+  const size = (b) => (b.x2 - b.x1) * (b.y2 - b.y1);
+  const best = sides.reduce((a, b) => (size(b) > size(a) ? b : a));
+  return { ...cut, x: best.x1, y: best.y1, w: best.x2 - best.x1, h: best.y2 - best.y1 };
+}
+
+/**
+ * The cuts that count, after some were changed by hand (`at`: the higher, the later). What a later one covers belongs to it: a cut
+ * with nothing left of its own goes, one with something left gives way. Nothing is lost: pull the later one back and they return.
+ */
+export function settleCuts(cuts, elements) {
+  const things = pieces(elements);
+  const at = (cut) => cut.at || 0;
+  const settled = new Map();
+  for (const cut of [...cuts].sort((a, b) => at(b) - at(a))) {
+    const later = [...settled.values()].filter((other) => at(other) > at(cut)).map(toBox);
+    const own = toBox(cut);
+    if (later.some((over) => holds(over, own))) continue;
+    const seen = things.filter((b) => overlap(b, own)).map((b) => ({ x1: Math.max(b.x1, own.x1), y1: Math.max(b.y1, own.y1), x2: Math.min(b.x2, own.x2), y2: Math.min(b.y2, own.y2) }));
+    const wanted = seen.filter((b) => !later.some((over) => holds(over, b)));
+    if (seen.length && !wanted.length) continue;
+    settled.set(cut.id, wanted.length ? later.reduce((rest, over) => giveWay(rest, over, wanted), cut) : cut);
+  }
+  return cuts.filter((cut) => settled.has(cut.id)).map((cut) => settled.get(cut.id));
+}
+
+/** `cut` in the list as the one changed last. */
+export function touchCut(cuts, cut) {
+  const touched = { ...cut, at: Math.max(0, ...cuts.map((c) => c.at || 0)) + 1 };
+  return cuts.some((c) => c.id === cut.id) ? cuts.map((c) => (c.id === cut.id ? touched : c)) : [...cuts, touched];
+}
+
+/** The whole list in the order of `shown`; the covered ones stay behind the one they came after. */
+export function orderCuts(cuts, shown) {
+  const next = shown.map((one) => cuts.find((c) => c.id === one.id));
+  cuts.forEach((cut, i) => { if (!next.includes(cut)) next.splice(i ? next.indexOf(cuts[i - 1]) + 1 : 0, 0, cut); });
+  return next;
+}
+
 /** A cut with one or two sides pulled: `handle` is made of n, s, e, w; "" moves the whole. Never thinner than MIN_CUT. */
 export function dragCut(cut, handle, dx, dy) {
   if (!handle) return { ...cut, x: cut.x + dx, y: cut.y + dy };

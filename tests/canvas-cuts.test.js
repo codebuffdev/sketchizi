@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MIN_CUT, autoCuts, cutNames, dragCut, isBigCanvas, loadCuts, mapArea, moveCut, outsideCuts, saveCuts } from "../src/features/notion/canvasCuts.js";
+import { MIN_CUT, autoCuts, cutNames, dragCut, isBigCanvas, loadCuts, mapArea, moveCut, orderCuts, outsideCuts, saveCuts, settleCuts, touchCut } from "../src/features/notion/canvasCuts.js";
 
 let n = 0;
 const box = (x, y, width = 190, height = 76, more = {}) => ({ id: `b${n += 1}`, type: "rectangle", x, y, width, height, angle: 0, groupIds: [], ...more });
@@ -69,6 +69,29 @@ test("rectangles can be moved, resized and put in another order", () => {
   assert.deepEqual(dragCut(cut, "w", 900, 0), { id: "a", x: 300 - MIN_CUT, y: 0, w: MIN_CUT, h: 200 });
   assert.deepEqual(moveCut(["a", "b", "c", "d"], 3, 0), ["d", "a", "b", "c"]);
   assert.deepEqual(moveCut(["a", "b", "c", "d"], 0, 9), ["b", "c", "d", "a"]);
+});
+
+test("a rectangle pulled over others takes them in, the numbers close up, and they return when it is pulled back", () => {
+  const drawing = [0, 200, 400, 600].map((y) => box(0, y, 190, 76));
+  const cuts = [0, 200, 400, 600].map((y, i) => ({ id: `c${i + 1}`, x: -30, y: y - 50, w: 250, h: 150 }));
+  const ids = (list) => settleCuts(list, drawing).map((c) => c.id);
+  assert.deepEqual(settleCuts(cuts, drawing), cuts);
+  const wide = touchCut(cuts, { ...cuts[0], h: 540 }); // over 2, and over the box of 3 but not all of its rectangle
+  assert.deepEqual(ids(wide), ["c1", "c4"]);
+  assert.deepEqual(cutNames(settleCuts(wide, drawing), drawing), ["Part 1", "Part 2"]);
+  assert.equal(outsideCuts(settleCuts(wide, drawing), drawing), 0);
+  assert.deepEqual(ids(touchCut(wide, cuts[0])), ["c1", "c2", "c3", "c4"]);
+  // Another order of what is seen keeps the covered ones behind the one they came after.
+  assert.deepEqual(orderCuts(wide, [wide[3], wide[0]]).map((c) => c.id), ["c4", "c1", "c2", "c3"]);
+});
+
+test("a rectangle covered in part keeps what is still its own, beside the other", () => {
+  const drawing = [box(0, 0), box(0, 200), box(0, 400)];
+  const cuts = [{ id: "a", x: -30, y: -50, w: 250, h: 150 }, { id: "b", x: -30, y: 150, w: 250, h: 350 }];
+  const [a, b] = settleCuts(touchCut(cuts, { ...cuts[0], h: 360 }), drawing);
+  assert.deepEqual([a.h, b.y, b.h], [360, 310, 190]);
+  // A box only half covered stays whole in its own picture.
+  assert.equal(settleCuts(touchCut(cuts, { ...cuts[0], h: 280 }), drawing)[1].y, 150);
 });
 
 test("the rectangles a person set are there at the next save, damaged ones are left out", () => {
