@@ -49,10 +49,13 @@ import "./features/thinking/thinking-frameworks.css";
 import "./features/thinking/sketch-layer.css";
 import "./features/notion/notion.css";
 import "./features/notion/notion-save.css";
+import "./features/notion/notion-cuts.css";
 import "./features/notion/notion-topbar.css";
 import "./features/markdown/markdown-tab.css";
 import NotionTabPublish from "./features/notion/NotionTabPublish.jsx";
 import NotionOpenDialog from "./features/notion/NotionOpenDialog.jsx";
+import NotionOpenChoice from "./features/notion/NotionOpenChoice.jsx";
+import { findMapPicture } from "./features/notion/cutPictures.js";
 import { useNotionLiveSync } from "./features/notion/NotionLiveBar.jsx";
 import { createNotionLive, findLiveTab } from "./features/notion/notionLive.js";
 import { notionClient } from "./features/notion/notionClient.js";
@@ -1643,7 +1646,10 @@ function App() {
   /* ---- Open from Notion: a Markdown tab that stays in sync with a Notion page ---- */
   const [notionOpenDialog, setNotionOpenDialog] = useState(false);
   const notionLive = useNotionLiveSync({ tab: activeMarkdownTab, active: isMarkdownTabActive && !startupChooserOpen, onUpdateLive: updateNotionLive });
-  const openNotionPageInTab = useCallback(({ title, markdown, notionLive: live }) => {
+  const [notionOpenChoice, setNotionOpenChoice] = useState(null); // a page that holds a canvas saved in small images
+  const openNotionPageInTab = useCallback(({ title, markdown, notionLive: live }, { asked = false } = {}) => {
+    const map = asked ? null : findMapPicture(markdown);
+    if (map) { setNotionOpenChoice({ page: { title, markdown, notionLive: live }, map }); return; }
     const existing = findLiveTab(canvasTabsRef.current, live.pageId);
     if (existing) { selectWorkspaceTab(existing.id); showToast(`“${existing.name}” is already open.`); return; }
     createCanvasTab({ name: title, type: "markdown", markdownText: markdown, extra: { notionLive: live } });
@@ -1663,7 +1669,7 @@ function App() {
       const again = findLiveTab(canvasTabsRef.current, opened.pageId);
       if (again) { selectWorkspaceTab(again.id); return; }
       rememberOpened({ id: opened.pageId, title: opened.title, url: opened.url });
-      createCanvasTab({ name: opened.title || "Untitled", type: "markdown", markdownText: opened.markdown || "", extra: { notionLive: createNotionLive(opened) } });
+      openNotionPageInTab({ title: opened.title || "Untitled", markdown: opened.markdown || "", notionLive: createNotionLive(opened) });
     } catch (error) {
       showToast(error?.code === "notion_page_not_accessible"
         ? "Sketchizi can't open that page: share it with Sketchizi in Notion first."
@@ -1820,7 +1826,7 @@ function App() {
       const again = findLiveTab(canvasTabsRef.current, opened.pageId);
       if (again) { selectWorkspaceTab(again.id); return; }
       rememberOpened({ id: opened.pageId, title: opened.title, url: opened.url });
-      createCanvasTab({ name: opened.title || "Untitled", type: "markdown", markdownText: opened.markdown || "", extra: { notionLive: createNotionLive(opened) } });
+      openNotionPageInTab({ title: opened.title || "Untitled", markdown: opened.markdown || "", notionLive: createNotionLive(opened) });
     }).catch((error) => {
       if (cancelled) return;
       const next = notionOpenFailure(error);
@@ -2543,6 +2549,7 @@ function App() {
           </Suspense>
           {canvasTabsReady && !isTodoTabActive && (
             <NotionTabPublish
+              getCanvasApi={() => apiRef.current}
               tabId={activeCanvasId}
               isDarkTheme={isDarkTheme}
               storageMode={activeStorageMode}
@@ -2591,6 +2598,16 @@ function App() {
           )}
           </Suspense>
           {isDrawingInPage && <PageDrawing key={spotAddress(pageDrawing.spot)} apiRef={apiRef} spot={pageDrawing.spot} pageName={activeMarkdownTab.name} onDone={finishPageDrawing} />}
+          {notionOpenChoice && (
+            <NotionOpenChoice title={notionOpenChoice.page.title} map={notionOpenChoice.map} isDarkTheme={isDarkTheme} onClose={() => setNotionOpenChoice(null)}
+              onImages={() => { const { page } = notionOpenChoice; setNotionOpenChoice(null); openNotionPageInTab(page, { asked: true }); }}
+              onCanvas={(scene) => {
+                const name = notionOpenChoice.page.title;
+                setNotionOpenChoice(null);
+                const { scrollX: _x, scrollY: _y, zoom: _zoom, ...appState } = scene.appState; // opens with everything in view
+                openSceneAsNewCanvas({ name, scene: { elements: scene.elements, files: scene.files, appState }, asCopy: false });
+              }} />
+          )}
           {notionOpenDialog && (
             <NotionOpenDialog isDarkTheme={isDarkTheme} onClose={() => setNotionOpenDialog(false)} onOpened={openNotionPageInTab} />
           )}

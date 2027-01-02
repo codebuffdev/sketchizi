@@ -35,11 +35,11 @@ export function NotionMark({ size = 18 }) {
  * The "Save to Notion" panel frame: a dropdown anchored under the top-bar button (a sheet on small screens),
  * Notion-styled. Escape or a click outside closes it; focus moves in and returns to the button afterwards.
  */
-export default function NotionSavePanel({ title = "Save to Notion", subtitle = null, isDarkTheme = false, onClose, footer = null, footnote = null, labelId = "notion-save-title", children }) {
+export default function NotionSavePanel({ title = "Save to Notion", subtitle = null, isDarkTheme = false, onClose, footer = null, footnote = null, labelId = "notion-save-title", centered = false, children }) {
   const ref = useRef(null);
-  const [place, setPlace] = useState(() => measure());
+  const [place, setPlace] = useState(() => (centered ? null : measure()));
 
-  const reposition = useCallback(() => setPlace(measure()), []);
+  const reposition = useCallback(() => setPlace(centered ? null : measure()), [centered]);
   useLayoutEffect(() => {
     reposition();
     window.addEventListener("resize", reposition);

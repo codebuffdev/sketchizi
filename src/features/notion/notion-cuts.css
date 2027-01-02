@@ -1,0 +1,53 @@
+/* Dividing a big canvas for Notion: the choice in the panel, and the numbered rectangles on the canvas. */
+.nsv-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nsv-way { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 8px 10px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--nsv-line-strong); cursor: pointer; }
+.nsv-way input { position: absolute; opacity: 0; pointer-events: none; }
+.nsv-way.is-selected { box-shadow: inset 0 0 0 2px var(--nsv-blue); background: var(--nsv-blue-soft); }
+.nsv-way.is-disabled { opacity: .5; cursor: not-allowed; }
+.nsv-way:has(input:focus-visible) { outline: 2px solid var(--nsv-blue-line); outline-offset: 2px; }
+.nsv-way strong { padding: 0 2px; font-size: 13px; font-weight: 600; color: var(--nsv-strong); }
+.nsv-way small { padding: 0 2px; font-size: 12px; color: var(--nsv-muted); }
+.nsv-panel .nsv-way .nsv-switch { color: var(--nsv-blue); }
+.nsv-way-picture { display: grid; place-items: center; height: 118px; margin-bottom: 6px; overflow: hidden; border-radius: 6px; background: var(--nsv-soft); box-shadow: inset 0 0 0 1px var(--nsv-line); }
+.nsv-way-picture > img { display: block; width: 100%; height: 118px; object-fit: contain; }
+.nsv-way-sheet { position: relative; display: block; max-width: 100%; max-height: 100%; }
+.nsv-way-sheet > img { display: block; width: 100%; height: 100%; }
+.nsv-way-sheet > i { position: absolute; box-sizing: border-box; border: 1px solid #5b8def; border-radius: 2px; }
+.nsv-way-sheet b { position: absolute; left: 2px; top: 2px; min-width: 14px; height: 14px; padding: 0 2px; box-sizing: border-box; border-radius: 7px; background: #4a7de0; color: #fff; font: 600 9px/14px system-ui, sans-serif; text-align: center; }
+
+/* A general rule for dialogs let the panel reach below the window's edge. */
+@media (min-width: 640px) { :root .app .nsv-layer.is-centered > .nsv-panel[role="dialog"] { max-height: calc(100vh - 88px); max-height: calc(100dvh - 88px); } }
+
+/* On the canvas. Everything that changes the drawing steps aside meanwhile. */
+html[data-canvas-cuts] body .app :is(.sketchizi-tool-sidebar, .ob-view-bar, .ph-bar, .ph-tools, .ph-corner, .ph-hint, .ph-under-bar) { visibility: hidden !important; pointer-events: none !important; }
+.cuts-layer { position: fixed; inset: 0; z-index: 60; outline: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; font: 13px/1.4 Inter, system-ui, sans-serif;
+  --cuts-line: #5b8def; --cuts-ink: #3a66bd; --cuts-bar: #fff; --cuts-text: #2b2f38; --cuts-edge: #0000000f; --cuts-hover: #0000000d; --cuts-main: #191919; --cuts-main-text: #fff; }
+.app.theme-dark .cuts-layer { --cuts-ink: #9dbcf7; --cuts-bar: #20232a; --cuts-text: #e8eaf0; --cuts-edge: #ffffff1a; --cuts-hover: #ffffff14; --cuts-main: #f1f1f1; --cuts-main-text: #191919; }
+.cuts-layer:active { cursor: grabbing; }
+.cuts-layer.is-adding, .cuts-layer.is-adding .cuts-rect, .cuts-layer.is-adding .cuts-rect i { cursor: crosshair; }
+.cuts-rect { position: absolute; box-sizing: border-box; border: 1.5px solid var(--cuts-line); border-radius: 3px; cursor: move; }
+.cuts-rect.is-selected { z-index: 2; border-width: 2px; background: rgb(91 141 239 / 7%); }
+.cuts-head { position: absolute; left: 7px; right: 7px; top: 7px; display: flex; align-items: center; gap: 6px; height: 22px; overflow: hidden; }
+.cuts-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--cuts-ink); pointer-events: none; }
+.app .cuts-layer .cuts-number { flex: none; box-sizing: border-box; width: auto; min-width: 22px; height: 22px; margin: 0; padding: 0 6px; border: 0; border-radius: 11px !important; background: #4a7de0; color: #fff; font: 600 12px/22px Inter, system-ui, sans-serif; text-align: center; cursor: pointer; }
+.app .cuts-layer input.cuts-number { width: 40px; background: #fff; color: #222; box-shadow: inset 0 0 0 2px #4a7de0; outline: none !important; cursor: text; }
+.app .cuts-layer .cuts-remove { flex: none; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: var(--cuts-bar); color: var(--cuts-text); box-shadow: 0 0 0 1px var(--cuts-edge), 0 1px 4px #0003; cursor: pointer; }
+.cuts-layer svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.cuts-rect i { position: absolute; width: 14px; height: 14px; }
+.cuts-rect i[data-handle="n"], .cuts-rect i[data-handle="s"] { left: 7px; width: auto; right: 7px; height: 10px; cursor: ns-resize; }
+.cuts-rect i[data-handle="w"], .cuts-rect i[data-handle="e"] { top: 7px; height: auto; bottom: 7px; width: 10px; cursor: ew-resize; }
+.cuts-rect i[data-handle^="n"] { top: -7px; } .cuts-rect i[data-handle^="s"] { bottom: -7px; }
+.cuts-rect i[data-handle$="w"] { left: -7px; } .cuts-rect i[data-handle$="e"] { right: -7px; }
+.cuts-rect i:is([data-handle="nw"], [data-handle="se"]) { cursor: nwse-resize; } .cuts-rect i:is([data-handle="ne"], [data-handle="sw"]) { cursor: nesw-resize; }
+.cuts-rect.is-selected i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; box-sizing: border-box; transform: translate(-50%, -50%); border: 1.5px solid var(--cuts-line); border-radius: 2px; background: #fff; }
+.cuts-bar { position: absolute; z-index: 3; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 2px; height: 44px; max-width: calc(100vw - 16px); padding: 0 6px; box-sizing: border-box;
+  border-radius: 12px; background: var(--cuts-bar); color: var(--cuts-text); box-shadow: 0 0 0 1px var(--cuts-edge), 0 6px 24px #0000002b; cursor: default; }
+.app .cuts-layer .cuts-bar button { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: inherit; font: 500 13px/1 Inter, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.app .cuts-layer .cuts-bar button:is(:hover, [aria-pressed="true"]):not(:disabled) { background: var(--cuts-hover); }
+.app .cuts-layer .cuts-bar button:disabled { opacity: .35; cursor: default; }
+.app .cuts-layer .cuts-bar button.is-main { padding: 0 14px; background: var(--cuts-main); color: var(--cuts-main-text); }
+.app .cuts-layer .cuts-bar button.is-main:hover { background: var(--cuts-main); opacity: .88; }
+.cuts-count { display: flex; align-items: center; } .cuts-count output { min-width: 64px; text-align: center; white-space: nowrap; }
+.cuts-bar hr { width: 1px; height: 20px; margin: 0 6px; border: 0; background: var(--cuts-edge); }
+.cuts-note { position: absolute; z-index: 3; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 8px; background: var(--cuts-bar); color: var(--cuts-text); box-shadow: 0 0 0 1px var(--cuts-edge); font-size: 12px; white-space: nowrap; pointer-events: none; }
+@media (max-width: 640px) { .cuts-bar button svg + span { display: none; } .app .cuts-layer .cuts-bar button { padding: 0 8px; } .cuts-bar hr { margin: 0 2px; } .cuts-count output { min-width: 58px; } }

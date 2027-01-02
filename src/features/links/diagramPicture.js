@@ -28,6 +28,24 @@ export async function renderTabSvg(tab, partId = null, theme = "") {
   return svg.outerHTML;
 }
 
+/** SVG text of one rectangle of a canvas tab, `{ x, y, w, h }` in canvas units, cut off at its edges. Its own 0,0 is the rectangle's corner. */
+export async function renderAreaSvg(tab, area) {
+  // The exporter leaves out what belongs to another frame than the one it is asked for, so here nothing belongs to one.
+  const elements = (tab?.snapshot?.elements ?? []).filter((e) => e && !e.isDeleted).map((e) => (e.frameId ? { ...e, frameId: null } : e));
+  if (!elements.length) return "";
+  const state = tab.snapshot?.appState ?? {};
+  const svg = await exportSceneToSvg({
+    elements, files: tab.snapshot?.files ?? {}, exportPadding: 0,
+    appState: { exportBackground: true, viewBackgroundColor: state.viewBackgroundColor || "#ffffff", exportWithDarkMode: state.theme === "dark" },
+    exportingFrame: {
+      id: "sketchizi-area", type: "frame", name: null, x: area.x, y: area.y, width: area.w, height: area.h, angle: 0, strokeColor: "transparent",
+      backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid", roughness: 0, roundness: null, opacity: 100, groupIds: [],
+      frameId: null, boundElements: null, seed: 1, version: 1, versionNonce: 1, isDeleted: false, updated: 1, link: null, locked: false,
+    },
+  });
+  return svg.outerHTML;
+}
+
 /** `{ svg, name } | null` for one embed fence body. Never throws. */
 export async function pictureForEmbed(code, host) {
   const { address, snapshot } = parseEmbedCode(code);

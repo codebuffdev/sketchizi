@@ -37,6 +37,7 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
   const whole = () => [{ name: tabName, note: "The whole canvas", render: () => renderSvg(tab) }];
 
   let parts = [];
+  let divide = null; // a plain canvas can go out in small pictures too (see cutPictures.js)
   if (mode === "frames") {
     parts = getBoardFrames(elements).map((frame, i) => ({ name: oneLine(getFrameLabel(frame, i)), note: "Frame", render: () => renderSvg(tab, frame.id) }));
   } else if (mode === "system-design") {
@@ -44,7 +45,10 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
     const { nodes, edges } = readGraph(elements);
     if (nodes.length) parts = [{ name: tabName, note: "Architecture diagram", render: async () => buildSystemDesignSvg({ nodes, edges, background: "light" }) }];
   }
-  if (!parts.length) parts = whole();
+  if (!parts.length) {
+    parts = whole();
+    if (mode === "canvas") divide = { tab, elements, name: tabName };
+  }
 
   const candidates = parts.map((part, order) => ({
     ...part, key: `embed-${order + 1}`, kind: "part", code: "", tabId: tab.id, tab, embedded: true, defaultSelected: true, order,
@@ -52,7 +56,7 @@ export function buildTabNotionContent(tab, mode, { renderSvg = renderTabSvg } = 
   const markdown = candidates
     .map((c) => `${candidates.length > 1 ? `## ${c.name}\n\n` : ""}\`\`\`sketchizi-canvas\n${c.key}\n\`\`\``)
     .join("\n\n");
-  return { markdown, candidates, notes: canvasNotes(elements) };
+  return { markdown, candidates, notes: canvasNotes(elements), ...(divide ? { divide } : {}) };
 }
 
 /**

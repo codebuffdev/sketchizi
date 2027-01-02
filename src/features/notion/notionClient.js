@@ -44,6 +44,23 @@ async function request(path, { method = "GET", body, contentType = "application/
 
 const enc = encodeURIComponent;
 
+/** The bytes of a picture stored in Notion. The browser cannot fetch them itself, so they come through the server. */
+async function livePicture(blockId, signal) {
+  await ensureBackendReady();
+  let response;
+  try {
+    response = await fetch(`${BASE}/live/picture?blockId=${enc(blockId)}`, { headers: { accept: "image/png, application/json" }, credentials: "same-origin", cache: "no-store", signal });
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw new NotionApiError("Sketchizi could not reach its server. Check your connection and try again.", { code: "network_error" });
+  }
+  if (!response.ok) {
+    const { error, code } = (await response.json().catch(() => null)) || {};
+    throw new NotionApiError(error || "The picture could not be read from Notion.", { status: response.status, code: code || "" });
+  }
+  return response.blob();
+}
+
 export const notionClient = {
   status: (signal) => request("/status", { signal }),
   /** Starts the OAuth flow (full-page navigation; the backend keeps the state and the token). */
@@ -69,6 +86,7 @@ export const notionClient = {
   livePage: (pageId, signal) => request(`/live/page?pageId=${enc(pageId)}`, { signal }),
   liveRevision: (pageId, signal) => request(`/live/revision?pageId=${enc(pageId)}`, { signal }),
   liveSync: (body, signal) => request("/live/sync", { method: "POST", body, signal }),
+  livePicture,
   childPages: (pageId, signal) => request(`/pages/children?pageId=${enc(pageId)}`, { signal }),
   liveFile: (blockId, signal) => request(`/live/file?blockId=${enc(blockId)}`, { signal }),
 };

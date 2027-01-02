@@ -180,6 +180,7 @@ test("a large handwritten canvas is packed to fit Notion's limit instead of bein
   const dialog = page.getByRole("dialog", { name: "Save to Notion" });
   await dialog.getByRole("button", { name: "Choose a save destination" }).click();
   await dialog.getByRole("button", { name: "Engineering", exact: true }).click();
+  await dialog.getByRole("radio", { name: /One image/ }).check({ force: true }); // so big that small ones are offered first
   const save = dialog.getByRole("button", { name: "Save to Notion" });
   await expect(save).toBeEnabled({ timeout: 30_000 });
   await expect(dialog.getByText(/larger than/)).toHaveCount(0);

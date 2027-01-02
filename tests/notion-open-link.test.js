@@ -32,7 +32,8 @@ test("App: local tab first, else the Notion page opens as a synced tab; sign-in/
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
   assert.match(app, /if \(link\.tabId && canvasTabs\.some\(\(tab\) => tab\.id === link\.tabId\)\)/);
   assert.match(app, /notionClient\.livePage\(link\.pageId\)/);
-  assert.match(app, /extra: \{ notionLive: createNotionLive\(opened\) \}/);
+  assert.match(app, /openNotionPageInTab\(\{ title: opened\.title \|\| "Untitled", markdown: opened\.markdown \|\| "", notionLive: createNotionLive\(opened\) \}\)/); // the one way in, which asks about a divided canvas
+  assert.match(app, /type: "markdown", markdownText: markdown, extra: \{ notionLive: live \}/);
   assert.match(app, /"sketchizi:auth-required", \{\s*detail: \{ message: next\.message, returnTo: window\.location\.pathname \+ window\.location\.search/);
   assert.match(app, /setNotionOpenDialog\(true\);/);
 });

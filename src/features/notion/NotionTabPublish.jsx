@@ -9,7 +9,7 @@ import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
  * Hosts the top-bar "Save to Notion" for every tab except Markdown (MarkdownTab answers the same event with its own dialog) and Todo.
  * `getTab` returns the active tab with its live scene, so what is published is what is on screen.
  */
-export default function NotionTabPublish({ tabId, getTab, isDarkTheme, storageMode }) {
+export default function NotionTabPublish({ tabId, getTab, getCanvasApi = null, isDarkTheme, storageMode }) {
   const [dialog, setDialog] = useState(null);
   const eligible = useCallback(() => {
     const tab = getTab();
@@ -37,6 +37,7 @@ export default function NotionTabPublish({ tabId, getTab, isDarkTheme, storageMo
       tabId={dialog.tabId}
       title={dialog.title}
       getContent={() => { const tab = getTab(); return buildTabNotionContent(tab, getWorkspaceTabMode(tab)); }}
+      getCanvasApi={getCanvasApi}
       isDarkTheme={isDarkTheme}
       storageMode={storageMode}
       resume={dialog.resume}

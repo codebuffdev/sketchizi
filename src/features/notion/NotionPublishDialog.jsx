@@ -11,6 +11,10 @@ import {
   extractDataImages, formatBytes, newIdempotencyKey, safeFilename,
 } from "./notionSnapshot.js";
 import { notesToMarkdown } from "./notionTabContent.js";
+import { autoCuts, isBigCanvas, loadCuts, outsideCuts, saveCuts } from "./canvasCuts.js";
+import { dividedContent } from "./cutPictures.js";
+import CanvasCutEditor from "./CanvasCutEditor.jsx";
+import NotionDivideChoice from "./NotionDivideChoice.jsx";
 import { getLinkHost } from "../links/linkBridge.js";
 import { pictureForEmbed, renderTabSvg, svgToFittingPicture } from "../links/diagramPicture.js";
 import { getWorkspaceTabMode } from "../workspace/WorkspaceModeIcon.jsx";
@@ -65,7 +69,7 @@ const PropIcon = {
  * fit the size limit; an image that is still over it needs an explicit "continue without", nothing is dropped silently. Publishing is a durable
  * server job; its progress, retry/resume and reconnect are shown in the same panel.
  */
-export default function NotionPublishDialog({ tabId, title, getMarkdown, getContent = null, isDarkTheme = true, storageMode = "local", onClose, onCopyFallback = null, resume = null }) {
+export default function NotionPublishDialog({ tabId, title, getMarkdown, getContent = null, getCanvasApi = null, isDarkTheme = true, storageMode = "local", onClose, onCopyFallback = null, resume = null }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const host = getLinkHost();
   const tab = host?.getTabs?.().find((t) => t.id === tabId) || { id: tabId };
@@ -94,7 +98,12 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   const [jobId, setJobId] = useState(resume?.jobId || "");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  // A big canvas goes out as one picture or in small ones: { source, small, cuts, own } (null: there is no such choice).
+  const [division, setDivision] = useState(null);
+  const [adjusting, setAdjusting] = useState(false);
   const urlsRef = useRef([]);
+  const captureRound = useRef(0);
+  const startedExports = useRef(new Set());
 
   const limit = status?.imageWarningLimitBytes || DEFAULT_IMAGE_LIMIT_BYTES;
   const connected = Boolean(status?.connected);
@@ -153,6 +162,10 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
 
   const exportCanvas = useCallback(async (candidate) => {
     try {
+      if (candidate.picture) {
+        const made = await candidate.picture(limit);
+        return made ? { status: "ok", ...made, bytes: made.blob.size } : { status: "unavailable", bytes: 0 };
+      }
       let svg = "";
       if (candidate.render) svg = (await candidate.render()) || "";
       else if (candidate.kind === "embed") svg = (await pictureForEmbed(candidate.code, getLinkHost()))?.svg || "";
@@ -167,11 +180,25 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
   }, [limit]);
 
   const ensureExported = useCallback(async (candidates) => {
+    const round = captureRound.current;
     for (const candidate of candidates) {
+      if (round !== captureRound.current) return; // captured again: these are pictures of an older drawing
+      if (startedExports.current.has(candidate.key)) continue;
+      startedExports.current.add(candidate.key);
       const result = await exportCanvas(candidate);
+      if (round !== captureRound.current) return;
       setExports((current) => { const next = new Map(current); next.set(candidate.key, result); return next; });
     }
   }, [exportCanvas]);
+
+  const showDivided = useCallback((next) => {
+    const content = next.small ? { ...next.plain, ...dividedContent(next.source, next.cuts) } : next.plain;
+    setCapture(content);
+    setSelected(new Set(content.candidates.map((c) => c.key)));
+    setAcceptOversized(false);
+    ensureExported(content.candidates);
+  }, [ensureExported]);
+  const changeDivision = (patch) => { const next = { ...division, ...patch }; setDivision(next); showDivided(next); };
 
   const captureContent = useCallback(() => {
     // Markdown tabs pass their text; other tabs pass ready-made content (see notionTabContent.js).
@@ -186,13 +213,26 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     const initial = new Set(candidates.filter((c) => c.defaultSelected).map((c) => c.key));
     // A canvas tab with nothing drawn yields no pictures and no text; say so instead of offering to save a blank page.
     const empty = Boolean(content) && !candidates.length && !markdown.trim() && !(content.notes || []).length;
-    setCapture({ kind, markdown, notes: content?.notes || [], candidates, images, empty, capturedAt: new Date() });
+    const plain = { kind, markdown, notes: content?.notes || [], candidates, images, empty, capturedAt: new Date() };
+    captureRound.current += 1;
+    startedExports.current = new Set();
     setFormat((current) => current || (kind === "canvas" ? "image" : "blocks"));
-    setSelected(initial);
     setExports(new Map());
+    const source = content?.divide;
+    const last = source ? loadCuts(identity.documentId) : null;
+    const offered = source && (last?.small || isBigCanvas(source.elements)) ? last?.cuts || autoCuts(source.elements) : [];
+    if (offered.length > 1) {
+      const next = { source, plain, small: last ? last.small : true, cuts: offered, own: Boolean(last?.cuts) };
+      setDivision(next);
+      showDivided(next);
+      return;
+    }
+    setDivision(null);
+    setCapture(plain);
+    setSelected(initial);
     setAcceptOversized(false);
     ensureExported(candidates.filter((c) => initial.has(c.key)));
-  }, [getContent, getMarkdown, tabId, ensureExported]);
+  }, [getContent, getMarkdown, tabId, ensureExported, identity.documentId, showDivided]);
 
   useEffect(() => {
     if (connected && identity.documentId && !capture && phase === "compose") captureContent();
@@ -287,7 +327,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
         if (c.kind === "embed") canvasKeyForCode.set(c.code, c.key);
         const exported = exports.get(c.key);
         const editTab = c.tab || null;
-        const editUrl = prefs.includeLink ? (editTab ? canvasEditUrl(editTab, { storageMode, origin }) : identity.editUrl) : undefined;
+        const editUrl = prefs.includeLink && !c.noLink ? (editTab ? canvasEditUrl(editTab, { storageMode, origin }) : identity.editUrl) : undefined;
         const base = { canvasId: c.key, name: c.name, order: c.order, ...(editUrl ? { editUrl } : {}) };
         if (!usesPictures || !selected.has(c.key)) { canvases.push({ ...base, status: "NOT_SELECTED" }); continue; }
         if (!exported || exported.status !== "ok") { canvases.push({ ...base, status: "UNAVAILABLE" }); continue; }
@@ -322,6 +362,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
         canvases,
         imageAssetIds,
       });
+      if (division) saveCuts(identity.documentId, { small: division.small, cuts: division.own ? division.cuts : null });
       const job = await notionClient.publish({ snapshotId: stored.snapshotId, destination: destinationPayload(), idempotencyKey: newIdempotencyKey() });
       rememberPublishedDocument(identity.documentId);
       setJobId(job.jobId);
@@ -351,6 +392,12 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
     : destination.mode === "existing" && destination.page ? `Adds a Sketchizi section to the end of “${destination.page.title || "Untitled"}”. Its content is kept.`
     : destination.mode === "create" && destination.page ? `Creates a new page inside “${destination.page.title || "Untitled"}”.`
     : "Choose the Notion page to save into. Only pages shared with Sketchizi are listed.";
+
+  const canvasApi = adjusting && division ? getCanvasApi?.() : null;
+  if (canvasApi) {
+    return <CanvasCutEditor api={canvasApi} elements={division.source.elements} cuts={division.cuts} onCancel={() => setAdjusting(false)}
+      onDone={(cuts) => { setAdjusting(false); changeDivision({ small: true, cuts, own: cuts !== division.cuts || division.own }); }} />;
+  }
 
   const subtitle = loading ? <span>Checking your Notion connection…</span>
     : connected ? (
@@ -414,6 +461,12 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
         </div>
         )}
 
+        {division && format === "image" && capture && (
+          <NotionDivideChoice division={division} outside={outsideCuts(division.cuts, division.source.elements)}
+            withoutDrawing={division.small && exports.get(capture.candidates.find((c) => c.isMap)?.key)?.drawing === false}
+            onChoose={(small) => { if (small !== division.small) changeDivision({ small }); }} onAdjust={getCanvasApi ? () => setAdjusting(true) : null} />
+        )}
+
         <section className="nsv-field">
           <h3 className="nsv-label">Save Destination</h3>
           <NotionDestinationField destination={destination} targets={targets} workspaceName={status?.workspaceName || ""} onChange={setDestination} />
@@ -448,7 +501,7 @@ export default function NotionPublishDialog({ tabId, title, getMarkdown, getCont
                   <dt>{PropIcon.pictures}Pictures</dt>
                   <dd>
                     <button type="button" className="nsv-chip is-button" aria-expanded={picturesOpen} onClick={() => setPicturesOpen((v) => !v)}>
-                      {selected.size} of {pictureCount} {pictureCount === 1 ? "canvas" : "canvases"}
+                      {selected.size} of {pictureCount} {division?.small ? "images" : pictureCount === 1 ? "canvas" : "canvases"}
                     </button>
                     {report.pending && <span className="nsv-muted"> Rendering…</span>}
                   </dd>
