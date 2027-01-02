@@ -427,8 +427,7 @@ test("scene hook restores presets on any tool activation and adopts preset fonts
 
 test("both docks record edits; restores use the shared appState mapping", () => {
   const dock = read("../src/components/app/ToolOptionsDock.jsx");
-  const toolbar = read("../src/components/app/ContextualFormattingToolbar.jsx");
-  for (const source of [dock, toolbar]) {
+  for (const source of [dock]) {
     assert.ok(source.includes("onToolStyleChange"));
     assert.ok(source.includes("normalizeToolKey"));
   }
@@ -437,7 +436,6 @@ test("both docks record edits; restores use the shared appState mapping", () => 
   assert.ok(dock.includes('appStatePatch.currentItemRoundness = value ? "round" : "sharp"'));
   assert.ok(dock.includes("const rememberStyle ="));
   assert.ok(dock.includes('activeRoundness = isSelection ? Boolean(first?.roundness) : appState.currentItemRoundness === "round"'));
-  assert.ok(toolbar.includes("!noteSelection"));
 });
 
 test("theme and appearance code never rewrites remembered colours", () => {

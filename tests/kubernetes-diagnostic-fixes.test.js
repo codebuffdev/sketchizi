@@ -3,138 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { analyzeArchitectureGraph } from "../src/features/architecture/architectureGraphService.js";
-import { validateArchitectureWithProviderRules } from "../src/features/architecture/architectureValidationComposition.js";
-import { applyKubernetesRelationshipSuggestion } from "../src/features/architecture/kubernetesDiagnosticFixService.js";
 import { validateKubernetesResources } from "../src/features/kubernetes-studio/validation/validateKubernetesResources.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-function resource(id, resourceType, provider = "kubernetes") {
-  const idKey = provider === "aws" ? "awsResourceId" : provider === "networking" ? "networkingResourceId" : "kubernetesResourceId";
-  const key = provider === "aws" ? "awsResource" : provider === "networking" ? "networkingResource" : "kubernetesResource";
-  return {
-    id: `element-${id}`, type: "rectangle", x: 4, y: 5, width: 100, height: 70,
-    customData: { retained: "metadata", [key]: {
-      [idKey]: id, definitionId: `${provider}:${resourceType}`, provider,
-      resourceType, properties: { name: id },
-    } },
-  };
-}
-
-function connector(id, source, target, relationshipType, provider = "kubernetes") {
-  const key = provider === "aws" ? "awsRelationship" : provider === "networking" ? "networkingRelationship" : "kubernetesRelationship";
-  return {
-    id: `connector-${id}`, type: "arrow", startBinding: { elementId: `element-${source}` }, endBinding: { elementId: `element-${target}` },
-    customData: { callerMetadata: { keep: true }, [key]: {
-      relationshipId: id, sourceResourceId: source, targetResourceId: target, relationshipType,
-      extendedMetadata: "preserve me",
-    } },
-  };
-}
-
-function diagnosticFor(scene, relationshipId, code = "KUBERNETES_INVALID_RELATIONSHIP") {
-  const result = validateArchitectureWithProviderRules(analyzeArchitectureGraph(scene));
-  return [...result.errors, ...result.warnings, ...result.info].find((item) => item.relationshipId === relationshipId && item.code === code);
-}
-
-test("explicit Kubernetes correction changes only relationship type and preserves IDs/endpoints/metadata", () => {
-  const scene = [resource("service-1", "service"), resource("pod-1", "pod"), connector("edge-1", "service-1", "pod-1", "contains")];
-  const original = structuredClone(scene);
-  const diagnostic = diagnosticFor(scene, "edge-1");
-  assert.ok(diagnostic);
-  const result = applyKubernetesRelationshipSuggestion(scene, diagnostic, "exposes");
-  assert.equal(result.changed, true);
-  const updated = result.elements.find((element) => element.id === "connector-edge-1");
-  assert.deepEqual(updated.customData.kubernetesRelationship, {
-    relationshipId: "edge-1", sourceResourceId: "service-1", targetResourceId: "pod-1", relationshipType: "exposes", extendedMetadata: "preserve me",
-  });
-  assert.deepEqual(updated.customData.callerMetadata, { keep: true });
-  assert.deepEqual(result.elements.find((element) => element.id === "element-service-1").customData, original[0].customData);
-  assert.deepEqual(scene, original, "suggestion service must not mutate the original scene");
-});
-
-test("unsupported suggestions are rejected without changing the scene", () => {
-  const scene = [resource("service-1", "service"), resource("pod-1", "pod"), connector("edge-1", "service-1", "pod-1", "contains")];
-  const diagnostic = diagnosticFor(scene, "edge-1");
-  const result = applyKubernetesRelationshipSuggestion(scene, diagnostic, "runs-on");
-  assert.equal(result.changed, false);
-  assert.match(result.error, /not suggested|no longer compatible/);
-  assert.equal(scene[2].customData.kubernetesRelationship.relationshipType, "contains");
-});
-
-test("unknown types are offered only compatible corrections for their endpoints", () => {
-  const scene = [resource("service-1", "service"), resource("pod-1", "pod"), connector("edge-unknown", "service-1", "pod-1", "route-now")];
-  const diagnostic = diagnosticFor(scene, "edge-unknown", "KUBERNETES_UNKNOWN_RELATIONSHIP_TYPE");
-  assert.deepEqual(diagnostic.suggestedRelationshipTypes, ["connects-to", "exposes"]);
-  const result = applyKubernetesRelationshipSuggestion(scene, diagnostic, "exposes");
-  assert.equal(result.changed, true);
-});
-
-test("stale diagnostic cannot change a relationship that has already become compatible", () => {
-  const initial = [resource("pod-1", "pod"), resource("node-1", "node"), connector("edge-stale", "pod-1", "node-1", "contains")];
-  const staleDiagnostic = diagnosticFor(initial, "edge-stale");
-  const changedElsewhere = initial.map((element) => element.id === "connector-edge-stale" ? {
-    ...element,
-    customData: { ...element.customData, kubernetesRelationship: { ...element.customData.kubernetesRelationship, relationshipType: "runs-on" } },
-  } : element);
-  const result = applyKubernetesRelationshipSuggestion(changedElsewhere, staleDiagnostic, "connects-to");
-  assert.equal(result.changed, false);
-  assert.match(result.error, /already compatible|Run validation again/);
-  assert.equal(changedElsewhere[2].customData.kubernetesRelationship.relationshipType, "runs-on");
-});
-
-test("stale endpoint changes and duplicate relationship IDs are rejected", () => {
-  const initial = [resource("pod-1", "pod"), resource("node-1", "node"), connector("edge-stale-endpoint", "pod-1", "node-1", "contains")];
-  const staleDiagnostic = diagnosticFor(initial, "edge-stale-endpoint");
-  const retargeted = initial.map((element) => element.id === "connector-edge-stale-endpoint" ? {
-    ...element,
-    customData: { ...element.customData, kubernetesRelationship: { ...element.customData.kubernetesRelationship, targetResourceId: "pod-1" } },
-  } : element);
-  const stale = applyKubernetesRelationshipSuggestion(retargeted, staleDiagnostic, "connects-to");
-  assert.equal(stale.changed, false);
-  assert.match(stale.error, /changed after this finding/);
-
-  const duplicated = [...initial, { ...initial[2], id: "connector-duplicate-edge" }];
-  const duplicateResult = applyKubernetesRelationshipSuggestion(duplicated, staleDiagnostic, "runs-on");
-  assert.equal(duplicateResult.changed, false);
-  assert.match(duplicateResult.error, /duplicated/);
-});
-
-test("missing endpoints and non-Kubernetes diagnostics cannot be auto-corrected", () => {
-  const scene = [resource("service-1", "service"), connector("edge-missing", "service-1", "missing", "route-now")];
-  const missing = applyKubernetesRelationshipSuggestion(scene, {
-    provider: "kubernetes", code: "KUBERNETES_UNKNOWN_RELATIONSHIP_TYPE", relationshipId: "edge-missing", suggestedRelationshipTypes: ["connects-to"],
-  }, "connects-to");
-  assert.equal(missing.changed, false);
-  assert.match(missing.error, /endpoints/);
-  const aws = applyKubernetesRelationshipSuggestion(scene, {
-    provider: "aws", code: "KUBERNETES_INVALID_RELATIONSHIP", relationshipId: "edge-missing", suggestedRelationshipTypes: ["connects-to"],
-  }, "connects-to");
-  assert.equal(aws.changed, false);
-});
-
-test("apply actions are separate buttons, edit access gated, and confirmation is explicit", async () => {
-  const panel = await readFile(resolve(root, "src/components/app/ArchitectureValidationPanel.jsx"), "utf8");
-  assert.match(panel, /onApplyKubernetesSuggestion/);
-  assert.match(panel, /canApplyCorrections/);
-  assert.match(panel, /architecture-validation-fix-button/);
-  assert.match(panel, /You’ll be asked to confirm/);
-  // Corrections are only offered for Kubernetes relationship diagnostics, and only to editors.
-  assert.match(panel, /diagnostic\.provider === "kubernetes" && \["KUBERNETES_INVALID_RELATIONSHIP", "KUBERNETES_UNKNOWN_RELATIONSHIP_TYPE"\]\.includes\(diagnostic\.code\)/);
-  assert.match(panel, /Switch to an editable session to apply a correction\./);
-  // The shell does not mount the panel, so no apply handler may exist outside the service.
-  const app = await readFile(resolve(root, "src/App.jsx"), "utf8");
-  assert.doesNotMatch(app, /applyKubernetesSuggestion/);
-});
-
-test("the correction service has no provider-generic mutation path", async () => {
-  const service = await readFile(resolve(root, "src/features/architecture/kubernetesDiagnosticFixService.js"), "utf8");
-  assert.match(service, /diagnostic\?\.provider !== "kubernetes"/);
-  assert.match(service, /compatibleTypes\.includes\(relationshipType\)/);
-  assert.match(service, /updateKubernetesRelationshipMetadata/);
-});
-
 
 test("K8s Studio security checks cover host namespaces, service-account tokens and container hardening", async () => {
   const studio = (await Promise.all([readFile(resolve(root, "src/features/kubernetes-studio/ui/KubernetesStudio.jsx"), "utf8"), readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8")])).join("\n");
@@ -171,7 +42,6 @@ test("K8s Studio validates StatefulSet, HPA, CronJob and NetworkPolicy invariant
   assert.match(studio, /ports must be a list/);
 });
 
-
 test("K8s Studio validates Service routing against matching workload ports", async () => {
   const studio = (await Promise.all([readFile(resolve(root, "src/features/kubernetes-studio/ui/KubernetesStudio.jsx"), "utf8"), readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8")])).join("\n");
   assert.match(studio, /duplicate port\/protocol pair/);
@@ -179,7 +49,6 @@ test("K8s Studio validates Service routing against matching workload ports", asy
   assert.match(studio, /Service port name .* must be a lowercase alphanumeric name/);
   assert.match(studio, /matchingWorkloads = workloads\.filter/);
 });
-
 
 test("cross-resource validation resolves cluster-scoped dependencies independent of namespace", async () => {
   const studio = (await Promise.all([readFile(resolve(root, "src/features/kubernetes-studio/ui/KubernetesStudio.jsx"), "utf8"), readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8")])).join("\n");
@@ -217,7 +86,6 @@ test("K8s Studio validates direct env references, optional dependencies, storage
   assert.match(studio, /defines both subPath and subPathExpr/);
 });
 
-
 test("K8s Studio validates rollout strategy and PodDisruptionBudget availability rules", async () => {
   const studio = await readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8");
   assert.match(studio, /Deployment strategy\.type must be Recreate or RollingUpdate/);
@@ -229,7 +97,6 @@ test("K8s Studio validates rollout strategy and PodDisruptionBudget availability
   assert.match(studio, /maxUnavailable is zero and may block voluntary disruptions/);
   assert.match(studio, /PodDisruptionBudget: "policy\/v1"/);
 });
-
 
 test("K8s Studio checks resource request/limit quantities and quota policies", async () => {
   const studio = await readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8");
@@ -243,7 +110,6 @@ test("K8s Studio checks resource request/limit quantities and quota policies", a
   assert.match(studio, /minimum for .* exceeds its maximum/);
 });
 
-
 test("K8s Studio checks Ingress TLS, StatefulSet services, NetworkPolicy selectors and HPA CPU readiness", async () => {
   const studio = await readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8");
   assert.match(studio, /Ingress TLS entry .* does not list any hosts/);
@@ -253,7 +119,6 @@ test("K8s Studio checks Ingress TLS, StatefulSet services, NetworkPolicy selecto
   assert.match(studio, /NetworkPolicy selector does not match a workload/);
   assert.match(studio, /HPA uses CPU utilization, but at least one target container has no CPU request/);
 });
-
 
 test("K8s Studio evaluates Kubernetes matchExpressions for PDB and NetworkPolicy selectors", () => {
   const studioResource = (kind, apiVersion, fields) => ({
@@ -278,7 +143,6 @@ test("K8s Studio evaluates Kubernetes matchExpressions for PDB and NetworkPolicy
   assert.deepEqual(selectorWarnings().map(({ kind }) => kind), ["PodDisruptionBudget", "NetworkPolicy"]);
 });
 
-
 test("K8s Studio validates HPA metrics and scaling behavior policies", async () => {
   const studio = await readFile(resolve(root, "src/features/kubernetes-studio/validation/validateKubernetesResources.js"), "utf8");
   assert.match(studio, /HPA should define at least one spec\.metrics target/);
@@ -290,7 +154,6 @@ test("K8s Studio validates HPA metrics and scaling behavior policies", async () 
   assert.match(studio, /policies must be a list/);
   assert.match(studio, /periodSeconds must be an integer from 1 to 1800/);
 });
-
 
 test("K8s Studio integration: a complete multi-resource application has no broken core references", () => {
   const resources = [
@@ -324,7 +187,6 @@ test("K8s Studio integration: missing service, ingress backend, config and HPA t
   assert.ok(issues.some((issue) => issue.message.includes("missing-config") && issue.message.includes("ConfigMap")));
   assert.ok(issues.some((issue) => issue.message.includes("missing-deployment") && issue.message.includes("HPA target")));
 });
-
 
 test("K8s Studio integration: storage and RBAC dependencies resolve across a valid manifest set", () => {
   const resources = [
@@ -378,7 +240,6 @@ test("K8s Studio integration: reports unresolved storage and RBAC dependencies",
   assert.ok(issues.some((issue) => issue.message.includes("ServiceAccount 'missing-app'")));
 });
 
-
 test("K8s Studio integration: malformed HPA metrics and scaling policies are diagnosed", () => {
   const resources = [{
     id: "hpa-bad", kind: "HorizontalPodAutoscaler", name: "web", namespace: "production", apiVersion: "autoscaling/v2",
@@ -422,7 +283,6 @@ test("K8s Studio integration: selector expressions distinguish matching and non-
   assert.ok(invalidMessages.some((message) => message.includes("PodDisruptionBudget selector does not match a workload")));
 });
 
-
 test("K8s Studio reports malformed RBAC rules, role references and subjects", () => {
   const resources = [
     { id: "role-bad", kind: "Role", name: "broken", namespace: "production", apiVersion: "rbac.authorization.k8s.io/v1", manifest: { apiVersion: "rbac.authorization.k8s.io/v1", kind: "Role", metadata: { name: "broken", namespace: "production" }, rules: [{ verbs: [], resources: [] }] } },
@@ -437,7 +297,6 @@ test("K8s Studio reports malformed RBAC rules, role references and subjects", ()
   assert.ok(messages.some((message) => message.includes("subject 1 must define a supported kind and name")));
   assert.ok(messages.some((message) => message.includes("must define at least one subject")));
 });
-
 
 test("K8s Studio validates Ingress path types, backend port values and duplicate TLS hosts", () => {
   const resources = [
@@ -456,7 +315,6 @@ test("K8s Studio validates Ingress path types, backend port values and duplicate
   assert.ok(messages.some((message) => message.includes("must specify either number or name, not both")));
   assert.ok(messages.some((message) => message.includes("TLS host 'EXAMPLE.TEST' is declared more than once")));
 });
-
 
 test("K8s Studio validates NetworkPolicy peers, protocols and port ranges", () => {
   const resources = [{

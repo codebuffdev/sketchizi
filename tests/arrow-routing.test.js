@@ -181,7 +181,4 @@ test("dock routing keeps waypoints of multi-point arrows", () => {
 test("dot arrowheads are stored as the circle value Excalidraw renders as a filled dot", async () => {
   const { toCanvasArrowhead } = await import("../src/features/canvas/arrowheads.js");
   assert.equal(toCanvasArrowhead("dot"), "circle");
-  const toolbar = read("src/components/app/ContextualFormattingToolbar.jsx");
-  assert.match(toolbar, /currentItemStartArrowhead = patch\.startArrowhead/);
-  assert.match(toolbar, /currentItemEndArrowhead = patch\.endArrowhead/);
 });

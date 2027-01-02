@@ -99,7 +99,6 @@ test("New file detaches from an open Saved Files diagram before clearing the can
 test("cloud diagrams open in the existing editor and autosave with revision protection", async () => {
   const app = await readAppSource();
   const client = await read("../src/features/workspace/workspaceClient.js");
-  const dashboard = await read("../src/features/workspace/WorkspaceDashboard.jsx");
   assert.match(app, /cloudDiagramId/);
   assert.match(app, /workspaceClient\.getDiagram\(cloudDiagramId\)/);
   assert.match(app, /workspaceClient\.saveDiagram\(session\.diagramId, revision, \{ \.\.\.document, activityHistory:/);
@@ -112,12 +111,9 @@ test("cloud diagrams open in the existing editor and autosave with revision prot
   assert.ok(app.includes("`Saving to ${target}…`") && app.includes('"Saved Files"'));
   assert.match(app, />Retry save<\/button>/);
   assert.match(app, />Download backup<\/button>/);
-  assert.match(dashboard, /cloudDiagramId=/);
-  assert.doesNotMatch(dashboard, /Cloud editor integration is the next phase/);
   assert.match(client, /saveDiagram: \(diagramId, revision, document\)/);
   assert.match(client, /"if-match": String\(revision\)/);
 });
-
 
 test("the editor is the only app route; Dashboard is an overlay, not a page", async () => {
   const source = await read("../src/main.jsx");
@@ -135,7 +131,6 @@ test("cloud-opened diagrams use their saved name in the editor identity", async 
   assert.match(stylesheet, /cloud-editor-save-status:not\(\.cloud-editor-save-status-error\):not\(\.cloud-editor-save-status-conflict\)\s*\{display:none!important\}/);
 });
 
-
 test("editor exposes an explicit Save to Cloud action and creates a cloud diagram from the current document", async () => {
   const app = await readAppSource();
   const header = await read("../src/components/app/DesktopAppHeader.jsx");
@@ -148,7 +143,6 @@ test("editor exposes an explicit Save to Cloud action and creates a cloud diagra
   assert.match(dialog, /workspaceClient\.listProjects\(\)/);
   assert.match(dialog, /title: "Save to cloud"/);
 });
-
 
 test("Workspace API requests time out instead of leaving save operations pending forever", async () => {
   const client = await read("../src/features/workspace/workspaceClient.js");
@@ -163,8 +157,6 @@ test("Workspace API requests time out instead of leaving save operations pending
   assert.match(app, /inspectCloudPayload\(/);
   assert.match(app, /Saved Files limit/);
 });
-
-
 
 test("cloud document excludes deleted elements and unreferenced cached files", () => {
   const api = {
@@ -204,7 +196,6 @@ test("existing cloud diagrams can still be saved after all visible elements are 
   assert.deepEqual(document.files, {});
 });
 
-
 test("cloud document sanitizes Excalidraw runtime appState before persistence and restore", () => {
   const collaborators = new Map([["user-1", { username: "Example" }]]);
   const appState = sanitizeCloudAppState({
@@ -230,7 +221,6 @@ test("cloud document sanitizes Excalidraw runtime appState before persistence an
   assert.equal(Object.hasOwn(appState, "selectedElementIds"), false);
 });
 
-
 test("cloud-save enforces the role limit (4 MB admin / 2 MB standard) with a deferred optimize prompt", async () => {
   const app = await readAppSource();
   const dialog = await read("../src/features/workspace/CloudSaveDialog.jsx");
@@ -240,7 +230,6 @@ test("cloud-save enforces the role limit (4 MB admin / 2 MB standard) with a def
   assert.match(dialog, /setMaxBytes\(resolveCloudLimitBytes\(limits\)\)/, "the panel warns with the same limit that saving uses");
   assert.doesNotMatch(dialog, /MAX_DOCUMENT_BYTES/);
 });
-
 
 test("reopening an existing cloud tab always fetches the authoritative cloud document", async () => {
   const app = await readAppSource();

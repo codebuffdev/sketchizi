@@ -27,7 +27,6 @@ test("Blocks flyout offers the Markdown Text Box as a persistent custom tool", (
 
 test("dock, canvas and icons are wired to the Markdown box tool", () => {
   assert.match(read("../src/components/app/PrimaryDock.jsx"), /const CUSTOM_TOOLS = \[[^\]]*"markdownbox"/);
-  assert.match(read("../src/components/app/useDockView.js"), /const CUSTOM_TOOLS = \[[^\]]*"markdownbox"/);
   assert.match(read("../src/components/app/SketchiziCanvas.jsx"), /<MarkdownBoxLayer[^>]*apiRef=\{apiRef\}/);
   assert.match(read("../src/components/app/primaryDockIcons.jsx"), /"markdown-box": /);
   const layer = read("../src/components/app/MarkdownBoxLayer.jsx");

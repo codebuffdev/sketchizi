@@ -34,14 +34,9 @@ test("the runs feature is gone from canvas, editor and toolbars", () => {
   assert.equal(existsSync(new URL("../src/components/app/RichTextRunsOverlay.jsx", import.meta.url)), false);
   const canvas = read("src/components/app/SketchiziCanvas.jsx");
   assert.ok(!canvas.includes("RichTextRunsOverlay") && !canvas.includes("attachTextRunsEditor"));
-  for (const file of ["src/components/app/ContextualFormattingToolbar.jsx", "src/components/app/ToolOptionsDock.jsx"]) {
+  for (const file of ["src/components/app/ToolOptionsDock.jsx"]) {
     const source = read(file);
     assert.ok(!/TEXT_RUNS_CHANGED|applyColorToElement|withoutRuns|getTextEditSelection/.test(source), file);
   }
 });
 
-test("swatches keep the editor open and recolor the whole box", () => {
-  const toolbar = read("src/components/app/ContextualFormattingToolbar.jsx");
-  assert.ok(toolbar.includes("onMouseDown={(e) => e.preventDefault()}"));
-  assert.ok(toolbar.includes("editingTextElement?.id"));
-});

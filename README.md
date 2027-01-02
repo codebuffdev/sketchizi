@@ -110,7 +110,6 @@ npm run build
 npm run test:all
 npm run test:kubernetes-relationships
 npm run test:kubernetes-resource-validation
-npm run test:kubernetes-completeness
 npm run test:kubernetes-corrections
 npm run test:production-workflow
 ```

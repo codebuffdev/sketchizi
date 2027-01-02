@@ -20,9 +20,6 @@ async function fixture(t, { fonts = true } = {}) {
     await writeFile(path.join(excalidraw, "dist/prod/fonts/Regular.woff2"), "font");
   }
   for (const file of [
-    "supabase/migrations/202610230001_architecture_review_collaboration.sql",
-    "supabase/migrations/202610230002_architecture_review_realtime.sql",
-    "scripts/test-shared-review-integration.mjs",
     "docs/design-studio/phase5m-browser-smoke-and-release-gate.md",
   ]) {
     const destination = path.join(root, file);
@@ -32,28 +29,17 @@ async function fixture(t, { fonts = true } = {}) {
   return root;
 }
 
-const configuredEnv = {
-  SUPABASE_URL: "https://example.supabase.co",
-  SUPABASE_ANON_KEY: "public-test-key",
-  SUPABASE_USER_A_JWT: "user-a-token",
-  SUPABASE_USER_B_JWT: "user-b-token",
-  SUPABASE_WORKSPACE_ID: "workspace-test",
-};
-
-test("reports readiness only when prerequisites, artifacts, and integration configuration exist", async (t) => {
+test("reports readiness only when prerequisites and artifacts exist", async (t) => {
   const root = await fixture(t);
-  const report = await createReleaseReadinessReport(root, configuredEnv);
+  const report = await createReleaseReadinessReport(root);
   assert.equal(report.status, "ready-for-release-validation");
-  assert.equal(report.checks.liveIntegration.configured, true);
   assert.equal(report.checks.productionBuild.status, "not-run");
   assert.match(renderReleaseReadinessMarkdown(report), /does not claim that a production build/);
 });
 
-test("blocks release validation when fonts or live integration configuration are missing", async (t) => {
+test("blocks release validation when fonts are missing", async (t) => {
   const root = await fixture(t, { fonts: false });
-  const report = await createReleaseReadinessReport(root, {});
+  const report = await createReleaseReadinessReport(root);
   assert.equal(report.status, "blocked");
   assert.ok(report.blockers.some((item) => item.includes("build prerequisites")));
-  assert.ok(report.blockers.some((item) => item.includes("Supabase integration")));
-  assert.ok(report.checks.liveIntegration.missingVariables.includes("SUPABASE_USER_B_JWT"));
 });

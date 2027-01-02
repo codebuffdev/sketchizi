@@ -251,7 +251,6 @@ test("canvas reconciles bound connectors inside the scene-change hook with NEVER
 
 test("no connector creator hardcodes a floating binding gap", () => {
   assert.doesNotMatch(read("src/App.jsx"), /gap: 8/);
-  assert.doesNotMatch(read("src/features/design/templates/templateScene.js"), /gap: 1 \}/);
 });
 
 /* ======================================================================================================

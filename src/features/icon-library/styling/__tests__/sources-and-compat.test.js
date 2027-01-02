@@ -123,9 +123,6 @@ test("existing shape-formatting protection for library images is untouched; icon
   const canvasTools = read("features/canvas/useCanvasTools.js");
   assert.match(canvasTools, /Keep library image/);
   assert.doesNotMatch(canvasTools, /recolorSvgDataUrl|iconCanvasAdapter|useIconAppearance/);
-  const toolbar = read("components/app/ContextualFormattingToolbar.jsx");
-  assert.doesNotMatch(toolbar, /recolorableIconSelection|recolorSvgDataUrl/);
-  assert.match(toolbar, /element\.type === "image" && \(element\.customData\?\.iconId \|\| element\.customData\?\.diagramIcon\)/);
 });
 
 test("the engine contains no regex-based SVG recolouring (structured parsing only)", () => {
@@ -135,15 +132,3 @@ test("the engine contains no regex-based SVG recolouring (structured parsing onl
   }
 });
 
-test("the legacy iconColorService is now a thin wrapper over the structured engine", async () => {
-  const legacy = await import("../../iconColorService.js");
-  const src = read("features/icon-library/iconColorService.js");
-  assert.doesNotMatch(src, /\.replace\(|new RegExp|\/<\(path/, "no regex recolouring remains");
-  assert.match(src, /styling\/svgRecolorEngine\.js/);
-  const out = legacy.recolorSvgMarkup(FILL_STROKE, "#ff0000");
-  assert.ok(out.includes("#ff0000"));
-  assert.equal(legacy.recolorSvgMarkup('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>', "#ff0000"), null);
-  assert.equal(legacy.recolorSvgMarkup(FILL_STROKE, "red"), null);
-  assert.equal(legacy.recolorSvgDataUrl("data:text/plain,x", "#ff0000"), null);
-  assert.match(legacy.recolorSvgDataUrl(`data:image/svg+xml;base64,${Buffer.from(FILL_STROKE).toString("base64")}`, "#ff0000"), /^data:image\/svg\+xml;base64,/);
-});

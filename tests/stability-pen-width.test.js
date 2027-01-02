@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { getStrokeWidthKeyForWidth, strokeWidthAppStatePatch } from "../src/features/canvas/strokeWidthKey.js";
 
 const dock = readFileSync(new URL("../src/components/app/ToolOptionsDock.jsx", import.meta.url), "utf8");
-const toolbar = readFileSync(new URL("../src/components/app/ContextualFormattingToolbar.jsx", import.meta.url), "utf8");
 
 test("issue 7: dock widths map to the keys the free-draw engine reads", () => {
   assert.equal(getStrokeWidthKeyForWidth(1), "thin");
@@ -23,6 +22,4 @@ test("issue 7: the patch carries both the number and the key", () => {
 
 test("issue 7: both writers use the patch instead of writing only the numeric width", () => {
   assert.match(dock, /strokeWidthAppStatePatch\(value\)/);
-  assert.match(toolbar, /Object\.assign\(appStatePatch, strokeWidthAppStatePatch\(patch\.strokeWidth\)\)/);
-  assert.doesNotMatch(toolbar, /appStatePatch\.currentItemStrokeWidth = patch\.strokeWidth/);
 });

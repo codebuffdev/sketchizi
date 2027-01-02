@@ -1,9 +1,9 @@
 /**
  * Selector catalogue, derived from the real components (not guessed):
- *  PrimaryDock.jsx, ToolOptionsDock.jsx, ContextualFormattingToolbar.jsx,
+ *  PrimaryDock.jsx, ToolOptionsDock.jsx,
  *  CanvasTabs.jsx, MapDock.jsx, CanvasMapRadar.jsx, CanvasZoomControl.jsx,
  *  IconLibraryPanel.jsx, PropertiesPanel.jsx, AiAskPanel.jsx,
- *  ArchitectureValidationPanel.jsx, design/ui/*, Collaboration*.jsx,
+ *  Collaboration*.jsx,
  *  ExportStudioModal.jsx.
  * Values are CSS selector lists (comma separated = any of).
  */

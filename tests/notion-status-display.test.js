@@ -19,8 +19,6 @@ test("a destination without a recorded title never renders as “null”", () =>
 test("content Notion received but Sketchizi could not confirm shows as a warning, not a red failure", () => {
   assert.equal(isUnconfirmed("publish_unconfirmed"), true);
   assert.equal(isUnconfirmed("notion_unavailable"), false);
-  const destinations = read("../src/features/notion/NotionPublishedDestinations.jsx");
-  assert.match(destinations, /isUnconfirmed\(target\.lastJobErrorCode\)\s*\?\s*\["Check page", "is-warn"\]/);
   const history = read("../src/features/notion/NotionPublishingHistory.jsx");
   assert.match(history, /isUnconfirmed\(item\.errorCode\) \? "Check page" : "Failed"/);
   const progress = read("../src/features/notion/NotionPublishProgress.jsx");

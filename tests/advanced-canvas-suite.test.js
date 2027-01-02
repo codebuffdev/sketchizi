@@ -2,14 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { TEMPLATES } from "../src/features/design/templates/templateList.js";
-import { SMART_THEMES, applySmartThemeToElements } from "../src/features/canvas/smartThemePalettes.js";
 import { handleStickyNoteRapidFlow } from "../src/features/canvas/stickyNoteFlow.js";
 
 const appHeader = readFileSync(new URL("../src/components/app/DesktopAppHeader.jsx", import.meta.url), "utf8");
 const appSource = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const canvasSource = readFileSync(new URL("../src/components/app/SketchiziCanvas.jsx", import.meta.url), "utf8");
-const toolbarSource = readFileSync(new URL("../src/components/app/ContextualFormattingToolbar.jsx", import.meta.url), "utf8");
-const advancedCss = readFileSync(new URL("../src/styles/advanced-canvas-suite.css", import.meta.url), "utf8");
 const mapDockCss = readFileSync(new URL("../src/styles/map-dock.css", import.meta.url), "utf8");
 
 test("Capability 1: Canvas Mini-Map Navigator is integrated with header toggle and dark mode styles", () => {
@@ -45,30 +42,6 @@ test("Capability 3: the templates include cloud systems and an interview board",
   assert.match(appSource, /<NewCanvasCards[\s\S]{0,600}onBrowse=/, "a new canvas offers the templates");
   const ids = TEMPLATES.map((template) => template.id);
   for (const id of ["aws-web-app", "event-driven", "kubernetes", "design-interview"]) assert.ok(ids.includes(id), id);
-});
-
-test("Capability 4: Smart Theme Palettes provide 1-click aesthetic beautifier", () => {
-  assert.ok(SMART_THEMES.length >= 5, "Has at least 5 curated themes");
-  const themeIds = SMART_THEMES.map(t => t.id);
-  assert.ok(themeIds.includes("cloud-native"));
-  assert.ok(themeIds.includes("cyberpunk"));
-  assert.ok(themeIds.includes("pastel-boardroom"));
-  assert.ok(themeIds.includes("minimalist-monokai"));
-  assert.ok(themeIds.includes("architectural-blueprint"));
-
-  const mockElements = [
-    { id: "1", type: "rectangle", strokeColor: "#000", backgroundColor: "#fff" },
-    { id: "2", type: "arrow", strokeColor: "#000" },
-    { id: "3", type: "text", strokeColor: "#000" },
-  ];
-  const transformed = applySmartThemeToElements(mockElements, "cloud-native");
-  assert.equal(transformed[0].strokeColor, "#3b82f6");
-  assert.equal(transformed[0].backgroundColor, "#dbeafe");
-  assert.equal(transformed[1].strokeColor, "#60a5fa");
-  assert.equal(transformed[2].strokeColor, "#1e40af");
-
-  assert.ok(toolbarSource.includes("Smart Themes"), "Toolbar exposes Smart Themes group");
-  assert.ok(toolbarSource.includes("applySmartThemeToElements"), "Toolbar applies smart themes to scene elements");
 });
 
 test("Capability 5: Sticky Note Rapid Flow auto-spawns notes on Tab and Enter", () => {

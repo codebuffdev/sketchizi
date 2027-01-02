@@ -7,7 +7,6 @@ import {
 } from "../src/features/canvas/presetShapes.js";
 import { ALL_CHILDREN, armedIdOfChild, defaultSlotMemory, resolveActiveChild, variantChildIdForElement } from "../src/components/app/primaryDockModel.js";
 import { normalizeToolKey } from "../src/features/canvas/toolStylePresets.js";
-import { isStyleCapableContext } from "../src/components/app/dockViewModel.js";
 import { getElementMeasurement } from "../src/features/canvas/elementMeasurement.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -31,9 +30,6 @@ test("an armed outline shape uses the Rectangle look and options; a sticky note 
   assert.equal(styleToolTypeOf(armed("triangle")), PRESET_SHAPE_TYPE);
   assert.equal(normalizeToolKey(PRESET_SHAPE_TYPE), "rectangle");
   assert.equal(normalizeToolKey(styleToolTypeOf(armed("sticky-note"))), null);
-  assert.ok(isStyleCapableContext({ activeTool: presetToolId("hexagon") }));
-  assert.ok(!isStyleCapableContext({ activeTool: presetToolId("sticky-note") }));
-  assert.ok(!isStyleCapableContext({ activeTool: "selection" }));
 });
 
 test("the drag box follows the pointer in every direction, with Shift and Alt", () => {

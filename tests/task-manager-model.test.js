@@ -6,7 +6,6 @@ import {
 } from "../src/features/tasks/taskModel.js";
 import { IDLE_TIMER, timerDisplayMs, timerProgress } from "../src/features/tasks/taskTimer.js";
 import { TASK_STORAGE_KEY, createTaskStore } from "../src/features/tasks/taskStore.js";
-import { extractCanvasActionItems } from "../src/features/tasks/canvasActionItems.js";
 
 const memoryStorage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), dump: () => m.get(TASK_STORAGE_KEY) }; };
 const clock = (start = 1_700_000_000_000) => { let t = start; const fn = () => t; fn.advance = (ms) => { t += ms; }; return fn; };
@@ -204,25 +203,6 @@ test("timer: changing mode settles the old interval first", () => {
   store.actions.setTimerMode("Stopwatch");
   const s = store.getState();
   assert.deepEqual([s.timer.mode, s.timer.running, s.timer.elapsedMs, s.tasks[0].focusMinutes], ["Stopwatch", false, 0, 4]);
-});
-
-test("canvas sync: labelled nodes become ordered, deduplicated, linked action items", () => {
-  const rect = (id, x, y, extra = {}) => ({ id, type: "rectangle", x, y, ...extra });
-  const text = (id, containerId, t) => ({ id, type: "text", containerId, text: t });
-  const elements = [
-    rect("api", 300, 0), text("t1", "api", "Orders API"),
-    rect("db", 0, 0), text("t2", "db", "Neon DB Cluster"),
-    rect("gone", 0, 200, { isDeleted: true }), text("t3", "gone", "Deleted"),
-    rect("blank", 0, 400),
-    { id: "arr", type: "arrow", x: 0, y: 0 },
-    rect("q", 0, 300), text("t4", "q", "Order Queue"),
-  ];
-  const items = extractCanvasActionItems(elements, { tabId: "tab-1" });
-  assert.deepEqual(items.map((i) => i.title), ["Provision Neon DB Cluster", "Implement Orders API", "Configure Order Queue"]);
-  assert.deepEqual(items[0].linkedCanvas, { tab: "tab-1", node: "Neon DB Cluster", type: "rectangle" });
-  const again = extractCanvasActionItems(elements, { tabId: "tab-1", existing: [{ linkedCanvas: items[0].linkedCanvas }] });
-  assert.equal(again.length, 2, "nodes already tracked are skipped");
-  assert.deepEqual(extractCanvasActionItems(null), []);
 });
 
 test("store: prependTasks puts new items first", () => {

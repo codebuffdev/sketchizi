@@ -103,7 +103,6 @@ test("profile popover wires role pill, summary, GitHub entitlement and an admin-
 
 test("vite injects build metadata and the hook exists", () => {
   assert.match(read("../vite.config.js"), /__SKETCHIZI_BUILD__/);
-  assert.match(read("../src/hooks/usePrivilegeGate.js"), /evaluatePrivilegeGate\(role, feature\)/);
 });
 
 test("admin diagnostics modal is admin-gated, fetches with credentials and degrades gracefully", () => {

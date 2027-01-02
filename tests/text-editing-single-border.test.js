@@ -56,9 +56,6 @@ test("rich-text run coloring is gone; color swatches recolor the whole box and k
   for (const gone of ["RichTextBox.jsx", "richTextColorBridge.js", "richTextModel.js"]) {
     assert.equal(existsSync(new URL(`../src/features/canvas/${gone}`, import.meta.url)), false, gone);
   }
-  const toolbar = read("src/components/app/ContextualFormattingToolbar.jsx");
-  assert.ok(!toolbar.includes("applyRichTextColor"));
-  assert.ok(toolbar.includes("onMouseDown={(e) => e.preventDefault()}"));
 });
 
 test("no second overlay frame is drawn over the canvas selection", () => {

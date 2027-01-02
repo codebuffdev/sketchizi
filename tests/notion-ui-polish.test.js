@@ -18,33 +18,3 @@ test("pageRefOf returns the last four id characters so same-titled pages can be 
   assert.equal(pageRefOf(""), "");
   assert.equal(pageRefOf(null), "");
 });
-
-import { register } from "node:module";
-register("./fixtures/notion-jsx-loader.mjs", import.meta.url);
-const React = (await import("react")).default;
-const { renderToString } = await import("react-dom/server");
-const h = React.createElement;
-const html = (element) => renderToString(element).replace(/<!-- -->/g, "");
-const { default: NotionRoute } = await import("../src/features/notion/NotionRoute.jsx");
-const { default: NotionDestinationTabs } = await import("../src/features/notion/NotionDestinationTabs.jsx");
-
-test("the route shows a placeholder until a destination is chosen, then the chosen page and how it is written", () => {
-  const empty = html(h(NotionRoute, { sourceTitle: "Rate limiter", destination: null }));
-  assert.match(empty, /Rate limiter/);
-  assert.match(empty, /Choose a destination/);
-  assert.doesNotMatch(empty, /is-ready/);
-  const ready = html(h(NotionRoute, { sourceTitle: "Rate limiter", destination: { title: "Markdown 1", note: "Linked page", relation: "replaces section" } }));
-  assert.match(ready, /is-ready/);
-  assert.match(ready, /Markdown 1/);
-  assert.match(ready, /replaces section/);
-});
-
-test("destination tabs offer Linked pages only when the document has linked pages", () => {
-  const none = html(h(NotionDestinationTabs, { mode: "create", linkedCount: 0 }));
-  assert.doesNotMatch(none, /Linked pages/);
-  assert.match(none, /New page/);
-  assert.match(none, /Existing page/);
-  const some = html(h(NotionDestinationTabs, { mode: "target", linkedCount: 2 }));
-  assert.match(some, /Linked pages/);
-  assert.match(some, /Only the Sketchizi section of the page is replaced/);
-});

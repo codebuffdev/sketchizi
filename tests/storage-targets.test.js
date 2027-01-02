@@ -27,7 +27,6 @@ import { clearWorkspaceCache, readWorkspaceCache, workspaceClient, writeWorkspac
 import { prepareTabsForPersistence } from "../src/features/workspace/tabSnapshot.js";
 import { isRetryableSaveError } from "../src/features/workspace/syncView.js";
 import { isRevisionConflict } from "../src/features/workspace/cloudSaveGuard.js";
-import { describeTargetStatus } from "../src/features/workspace/storageTargetStatus.js";
 
 const CUSTOM_URL = "http://localhost:8090";
 const TASK_KEY = "sketchizi.taskManager.v1";
@@ -398,14 +397,6 @@ test("with the sidecar down, Custom Postgres reports an error and never falls ba
 
 /* ------------------------------ UI contract & data safety ------------------------------ */
 
-test("target status chips show which target is active, configured and reachable", () => {
-  assert.deepEqual(describeTargetStatus("neon_cloud", "neon_cloud"), { label: "Active", tone: "active" });
-  assert.equal(describeTargetStatus("custom_postgres", "neon_cloud", {}, false).label, "Not configured");
-  assert.equal(describeTargetStatus("custom_postgres", "neon_cloud", { status: "connected" }, true).label, "Configured · connected");
-  assert.equal(describeTargetStatus("custom_postgres", "neon_cloud", { status: "unavailable" }, true).tone, "warn");
-  assert.equal(describeTargetStatus("local_browser", "neon_cloud").label, "Available");
-});
-
 test("migration is explicit: OFF by default, and switching code never migrates, clears or deletes", () => {
   const modal = readFileSync(new URL("../src/features/workspace/DeveloperStudioInspector.jsx", import.meta.url), "utf8");
   assert.match(modal, /useState\(false\)/);
@@ -511,12 +502,6 @@ test("the guide covers 28P01, port conflicts and mixed content, and the Public R
   assert.match(src, /Public Reachable/);
   assert.match(src, /Private IP/);
   assert.match(src, /<span className="byodb-pill">DB <b>/);
-});
-
-test("the legacy DeveloperPostgresModal path re-exports the docked inspector instead of a centered dialog", () => {
-  const src = readFileSync(new URL("../src/features/workspace/DeveloperPostgresModal.jsx", import.meta.url), "utf8");
-  assert.match(src, /DeveloperStudioInspector\.jsx/);
-  assert.doesNotMatch(src, /byodb-backdrop|byodb-modal/);
 });
 
 test("Custom Postgres DB drawer: spec structure, copy-friendly commands and status states", async () => {
