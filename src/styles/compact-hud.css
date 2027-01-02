@@ -493,22 +493,6 @@ html[data-hud-drawing="true"] body .app.canvas-first-header.sk-compact-hud.sk-co
   }
   /* Under an open dialog's backdrop, like every other control, instead of shining through on top of it. */
   :root:has([aria-modal="true"]:not(.color-picker-container, .FontPicker__container)) .app.canvas-first-header.sk-compact-hud .desktop-app-workspace-trigger { z-index: 30 !important; }
-  /* Connection dot (green = connected, amber = offline). */
-  .desktop-app-workspace-trigger-dot {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
-    background: #10b981;
-    box-shadow: 0 0 0 1.5px #fff;
-    pointer-events: none;
-  }
-  .desktop-app-workspace-trigger-dot.is-disconnected { background: #f59e0b; }
-  .app.theme-dark .desktop-app-workspace-trigger-dot { background: #34d399; box-shadow: 0 0 0 1.5px #191e2a; }
-  .app.theme-dark .desktop-app-workspace-trigger-dot.is-disconnected { background: #fbbf24; }
-
   /* Tabs start after both buttons. */
   .app.canvas-first-header.sk-compact-hud .desktop-app-canvas-tabs-topbar {
     left: calc(var(--ch-edge) + var(--safe-left, 0px) + (var(--ch-pill-h) + var(--ch-pill-gap)) * 2);

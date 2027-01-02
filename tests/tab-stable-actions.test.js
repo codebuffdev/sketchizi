@@ -9,8 +9,8 @@ const app = read("../src/App.jsx");
 
 const header = read("../src/components/app/DesktopAppHeader.jsx");
 
-test("a tab holds only its name, the dot with its arrow, a pin when pinned, and close", () => {
-  const item = tabs.slice(tabs.indexOf("{/* The dot says whether it is saved"), tabs.indexOf("const tabIcon ="));
+test("a tab holds only its name, the arrow, a pin when pinned, and close", () => {
+  const item = tabs.slice(tabs.indexOf("{/* The arrow opens where it is saved"), tabs.indexOf("const tabIcon ="));
   const order = ["ob-save", "canvas-tab-inline-rename", "{activeId === tab.id && !tab.isTodoTab && activeHistory}", "canvas-tab-pin is-pinned", "canvas-tab-close"].map((needle) => item.indexOf(needle));
   assert.ok(order.every((i, n) => i > 0 && (n === 0 || order[n - 1] < i)), String(order));
   assert.equal(item.split("<button").length - 1, 3, "the arrow, unpin and close are the only buttons");

@@ -271,6 +271,7 @@
   .ob-save.is-ok .ob-save-sign { color: var(--ob-ok); }
   .ob-save:is(.is-wait, .is-off) .ob-save-sign { color: var(--ob-mark); }
   .ob-save.is-bad .ob-save-sign { color: var(--ob-danger); }
+  @media (min-width: 768px) { .ob-save-sign { display: none; } } /* the storage icon beside the menu says it */
   .ob-panel.ob-save-panel { position: fixed; z-index: 10070; top: calc(var(--page-top) + 6px); }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger { display: inline-flex !important; align-items: center; gap: 6px; width: auto !important; height: var(--wco-btn) !important; padding: 0 10px 0 12px !important; border-radius: 8px !important; color: var(--ob-ink) !important; font: 500 14px Inter, "Segoe UI", system-ui, sans-serif !important; }
   html:root body .app.canvas-first-header .desktop-app-canvas-tabs-topbar.desktop-app-canvas-tabs-topbar .canvas-tabs-bar.canvas-tabs-bar .canvas-tabs-overflow-trigger:is(:hover, .is-open) { background: var(--ob-hover) !important; }

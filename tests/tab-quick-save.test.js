@@ -29,7 +29,8 @@ test("the open tab says whether it is saved and opens the one menu, before its Ã
   assert.ok(arrow > 0 && arrow < tabs.indexOf('className="canvas-tab-close"'));
   assert.match(tabs, /aria-label=\{`\$\{activeMenu\.state\}\. Canvas options`\} title=\{`\$\{activeMenu\.state\}\. Save, rename and more`\}/, "the state is in words too, not only a colour");
   assert.match(header, /const saveTone = saveNote\[1\] === "bad" \? "bad" : offline \? "off" : saveNote\[1\] === "ok" \? "ok" : /, "a draft is saved too, so it is green");
-  assert.match(header, /const saveIcon = saveTone === "bad" \? "alert" : tasksInCloud \|\| isCloudDocument \? \(isCustomPostgres \? "database" : "cloud"\) : [^;]*\? "files" : "browser";/);
+  assert.match(header, /const storagePlace = tasksInCloud \|\| isCloudDocument \? \(isCustomPostgres \? "database" : "cloud"\) : [^;]*\? "files" : "browser";/);
+  assert.match(header, /const saveIcon = saveTone === "bad" \? "alert" : storagePlace;/);
   assert.ok(panelCss.includes(".ob-save.is-ok .ob-save-sign { color: var(--ob-ok); }") && panelCss.includes(".ob-save:is(.is-wait, .is-off) .ob-save-sign { color: var(--ob-mark); }"));
 });
 
@@ -40,4 +41,10 @@ test("the save text on the right is gone; only being offline is said there", () 
 
 test("the panel opens under the bar", () => {
   assert.match(panelCss, /\.ob-panel\.ob-save-panel \{ position: fixed; z-index: 10070; top: calc\(var\(--page-top\) \+ 6px\); \}/);
+});
+
+test("the button beside the menu shows where the open tab is kept; the tab only says it where that button has no room", () => {
+  assert.match(header, /<StorageIcon tabId=\{activeCanvasId\} place=\{storagePlace\} mark=\{storageMark\}/);
+  assert.doesNotMatch(header, /desktop-app-workspace-trigger-dot/);
+  assert.ok(panelCss.includes("@media (min-width: 768px) { .ob-save-sign { display: none; } }"));
 });

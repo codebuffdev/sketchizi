@@ -35,14 +35,13 @@ const STUDIO_HINTS = { sql: "Database tables", docker: "compose.yaml", kubernete
 const TabIcon = ({ tab }) => <WorkspaceModeIcon mode={tab.isTodoTab ? "todo" : tab.type} className="canvas-tab-icon" />;
 
 function TabSyncBadge({ meta }) {
-  if (!meta || meta.sourceType !== "cloud") return null;
-  const status = meta.syncStatus;
+  const status = meta?.sourceType === "cloud" ? meta.syncStatus : "";
+  if (status !== "dirty" && status !== "error") return null; // only a file that is not safely in the cloud is marked
   const label = describeTabSync(meta);
   return (
     <span className={`canvas-tab-sync is-${status}`} role="status" aria-label={label} title={label}>
       <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M4.6 12.2h6.2a2.6 2.6 0 0 0 .4-5.2 3.7 3.7 0 0 0-7.2.9 2.2 2.2 0 0 0 .6 4.3Z" />
-        {status === "synced" && <path d="m6.2 9.2 1.3 1.3 2.3-2.5" />}
       </svg>
       {status === "dirty" && <i className="canvas-tab-sync-dot is-dirty" />}
       {status === "error" && <i className="canvas-tab-sync-dot is-error" />}
@@ -106,7 +105,7 @@ function useTabsThatFit(tabs, enabled) {
   }, [enabled]);
   return useMemo(() => {
     if (room === null) return null;
-    let left = room - 20 - 48 - 72; // the divider, +, and the dot, arrow and × of the open tab
+    let left = room - 20 - 48 - 51; // the divider, +, and the arrow and × of the open tab
     const widths = tabs.map(tabWidth).sort((a, b) => b - a);
     if (tabs.length > MAX_VISIBLE_TABS_WIDE || widths.reduce((sum, width) => sum + width, 0) > left) left -= 76; // "All 12"
     let count = 0;
@@ -668,7 +667,7 @@ export default function CanvasTabs({ tabs: storedTabs, activeId, onSelect, onCre
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 3.5h18M4.5 3.5v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-11M12 16.5v2M8 21.5l4-3 4 3" /><path d="M10.3 7.3v5.4l4.4-2.7z" fill="currentColor" stroke="none" /></svg>
         </button>
       )}
-      {/* The dot says whether it is saved; the arrow opens where, and everything else about this tab. */}
+      {/* The arrow opens where it is saved and everything else about this tab. Its sign only shows where the storage icon has no room (one-bar.css). */}
       {activeId === tab.id && activeMenu && (
         <button type="button" className={`ob-save is-${activeMenu.tone}${activeMenuOpen ? " is-open" : ""}`} aria-label={`${activeMenu.state}. Canvas options`} title={`${activeMenu.state}. Save, rename and more`} aria-haspopup="dialog" aria-expanded={activeMenuOpen} disabled={disabled}
           onClick={(event) => { event.stopPropagation(); if (activeMenuOpen) setActiveMenuOpen(false); else openTabMenu(tab.id); }}>

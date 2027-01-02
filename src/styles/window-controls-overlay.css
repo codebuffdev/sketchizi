@@ -167,11 +167,6 @@
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger:hover { background: var(--wco-hover); }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger.is-open { background: var(--wco-press); }
   html:root body .app.canvas-first-header .desktop-app-workspace-trigger:focus-visible { outline: 2px solid var(--wco-tab-accent); outline-offset: 2px; }
-  html:root body .app.canvas-first-header .desktop-app-workspace-trigger-dot {
-    position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%;
-    background: #10b981; box-shadow: 0 0 0 1.5px var(--wco-bar-bg); pointer-events: none;
-  }
-  html:root body .app.canvas-first-header .desktop-app-workspace-trigger-dot.is-disconnected { background: #f59e0b; }
   /* the copy in the utility rail is redundant while this one shows */
   @media (min-width: 768px) {
     html:root body .app.canvas-first-header .desktop-app-rail-tool:has(> .desktop-app-rail-workspace) { display: none !important; }

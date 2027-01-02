@@ -1,0 +1,16 @@
+/* The button beside the menu shows where the open tab is kept (StorageIcon.jsx). Colour only when something is wrong. */
+.storage-icon { overflow: visible; }
+.storage-icon:is(.is-off, .is-late) { color: var(--ob-mark); }
+.storage-icon.is-bad { color: var(--ob-danger); }
+.storage-icon-gap { stroke: var(--wco-bar-bg, var(--ob-ground)); stroke-width: 5.5; }
+
+/* Saved: a page drops in (it rises into a cloud), then a short tick. */
+.storage-icon-page { fill: currentColor; stroke: none; transform-box: fill-box; transform-origin: center; animation: storage-page-in .65s cubic-bezier(.3, .1, .3, 1) both; }
+.storage-icon.is-cloud .storage-icon-page { animation-name: storage-page-up; }
+.storage-icon-tick { stroke-width: 2; stroke-dasharray: 10; animation: storage-tick 1.5s .6s linear both; }
+.is-saved-now .storage-icon-ring { animation: storage-ring 2.1s linear both; }
+@keyframes storage-page-in { 0% { opacity: 0; transform: translateY(-16px); } 15%, 30% { opacity: 1; transform: translateY(-16px); } 80% { opacity: 1; transform: scale(.95); } 100% { opacity: 0; transform: translateY(2px) scale(.5); } }
+@keyframes storage-page-up { 0% { opacity: 0; transform: translateY(18px); } 15%, 30% { opacity: 1; transform: translateY(18px); } 80% { opacity: 1; transform: translateY(2px) scale(.95); } 100% { opacity: 0; transform: scale(.5); } }
+@keyframes storage-tick { 0% { stroke-dashoffset: 10; opacity: 0; } 2% { opacity: 1; } 16%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes storage-ring { 0%, 3% { opacity: 1; } 10%, 90% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .storage-icon-page, .storage-icon-tick { display: none; } .is-saved-now .storage-icon-ring { animation: none; } }

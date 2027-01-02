@@ -19,6 +19,7 @@ import { tabsSavedAt } from "../../persistence.js";
 import { taskCloud } from "../../features/tasks/taskCloud.js";
 import AppMenu from "./AppMenu.jsx";
 import { BarIcon, PanelRow } from "./barParts.jsx";
+import StorageIcon from "./StorageIcon.jsx";
 import TimerPill from "../../features/tasks/TimerPill.jsx";
 import { BrowserTitle } from "../../features/tasks/TimerClock.jsx";
 import { getCanvasBrowserTitle } from "../../features/files/documentTitle.js";
@@ -823,7 +824,10 @@ export default function DesktopAppHeader({
   // The sign in the open tab. Its shape says where the tab is kept, its colour whether that is up to date: green when saved,
   // gold when not yet (changes, offline), grey when there is nothing to save. A failed save gets a warning sign instead.
   const saveTone = saveNote[1] === "bad" ? "bad" : offline ? "off" : saveNote[1] === "ok" ? "ok" : saveNote[1] || saveNote[0] === "Saving…" ? "wait" : "none";
-  const saveIcon = saveTone === "bad" ? "alert" : tasksInCloud || isCloudDocument ? (isCustomPostgres ? "database" : "cloud") : currentDocumentFileBacked || (currentDocumentDownloaded && !currentDocumentInBrowser) ? "files" : "browser";
+  const storagePlace = tasksInCloud || isCloudDocument ? (isCustomPostgres ? "database" : "cloud") : currentDocumentFileBacked || (currentDocumentDownloaded && !currentDocumentInBrowser) ? "files" : "browser";
+  const saveIcon = saveTone === "bad" ? "alert" : storagePlace;
+  // Files without automatic saving fall behind; the cloud cannot be reached offline. What is kept in this browser needs neither.
+  const storageMark = saveTone === "bad" ? "bad" : storagePlace === "files" ? (currentDocumentDirty ? "late" : "") : offline && storagePlace !== "browser" ? "off" : "";
   // On a cloud file a refused save asks what to do before anything else.
   const savePlaces = [
     !activeIsTodoTab && { id: "browser", icon: "browser", label: browserCopy ? "This browser, as a copy" : "This browser", note: currentDocumentInBrowser ? "It is under Files, This browser" : "Stays after you close the tab",
@@ -930,12 +934,9 @@ export default function DesktopAppHeader({
         aria-label="Files"
         aria-haspopup="dialog"
         aria-expanded={isWorkspacePopoverOpen}
-        title={isCustomPostgres ? "Files in your own database" : "Files"}
+        title={`Files. This tab: ${saveNote[0]}`}
       >
-        {oneBar ? <BarIcon name="files" /> : isWorkspacePopoverOpen ? <WorkspaceOpenIcon /> : <WorkspaceClosedIcon />}
-        {repoConnectionTone && (
-          <span className={`desktop-app-workspace-trigger-dot is-${repoConnectionTone}`} aria-hidden="true" />
-        )}
+        <StorageIcon tabId={activeCanvasId} place={storagePlace} mark={storageMark} cloudState={tasksInCloud ? taskSave : cloudSaveState} fileDirty={currentDocumentDirty} />
       </button>
       <TitleBarWorkspaceNav
         tabs={canvasTabs}
