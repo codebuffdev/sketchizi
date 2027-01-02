@@ -20,38 +20,28 @@ export function canvasPatternLabel(value) {
   return CANVAS_PATTERN_OPTIONS.find(([key]) => key === value)?.[1] || "Grid";
 }
 
-export function PatternThumb({ kind, size = 54 }) {
-  const lines = (step, from = 0, to = 54) => {
-    const out = [];
-    for (let p = from; p <= to; p += step) out.push(p);
-    return out;
-  };
-  let body = null;
-  if (kind === "normal") {
-    body = lines(9).map((p) => <path key={p} d={`M${p} 0V54M0 ${p}H54`} />);
-  } else if (kind === "focus") {
-    body = (
-      <>
-        <g opacity=".35">{lines(9).map((p) => <path key={p} d={`M${p} 0V54M0 ${p}H54`} />)}</g>
-        <g>{lines(6, 12, 42).map((p) => <path key={p} d={`M${p} 12V42M12 ${p}H42`} />)}</g>
-      </>
-    );
-  } else if (kind === "local") {
-    body = (
-      <>
-        <g opacity=".3">{lines(9).map((p) => <path key={p} d={`M${p} 0V54M0 ${p}H54`} />)}</g>
-        <rect x="16" y="19" width="22" height="16" rx="3" className="csp-thumb-accent" />
-        <g>{lines(4, 12, 42).map((p) => <path key={p} d={`M${p} 14V40M10 ${p + 4}H44`} />)}</g>
-      </>
-    );
-  } else if (kind === "dots") {
-    body = lines(9, 4.5, 49.5).flatMap((x) => lines(9, 4.5, 49.5).map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" className="csp-thumb-dot" />));
-  }
-  // "blank" (no pattern) draws only the background tile.
+const WIDTH = 60, HEIGHT = 44;
+/** Lines every `step` between two corners, as one path. */
+const grid = (step, x1 = 0, y1 = 0, x2 = WIDTH, y2 = HEIGHT) => {
+  let path = "";
+  for (let x = x1; x <= x2; x += step) path += `M${x} ${y1}V${y2}`;
+  for (let y = y1; y <= y2; y += step) path += `M${x1} ${y}H${x2}`;
+  return path;
+};
+const DOTS = Array.from({ length: 9 * 7 }, (_, i) => [(i % 9) * 7 + 2, Math.floor(i / 9) * 7 + 1]);
+
+/** A small picture of a pattern. "blank" draws only the page. */
+export function PatternThumb({ kind, size = null }) {
+  const body = {
+    normal: <path d={grid(8, -2, -2, 62, 46)} />,
+    focus: <><path opacity=".4" d={grid(10, -5, -3, 65, 47)} /><path d={grid(5, 15, 7, 45, 37)} /></>,
+    local: <><path opacity=".4" d={grid(10, -5, -3, 65, 47)} /><path d={grid(4, 14, 8, 46, 36)} /><rect x="21" y="14.5" width="18" height="15" rx="2.5" className="csp-thumb-accent" /></>,
+    dots: DOTS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1" className="csp-thumb-dot" />),
+  }[kind];
   return (
-    <svg className="csp-thumb" viewBox="0 0 54 54" preserveAspectRatio="xMidYMid slice" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect width="54" height="54" className="csp-thumb-bg" />
-      <g className="csp-thumb-lines" fill="none" strokeWidth="1">{body}</g>
+    <svg className="csp-thumb" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" {...(size ? { width: size, height: size } : {})} aria-hidden="true" focusable="false">
+      <rect width={WIDTH} height={HEIGHT} className="csp-thumb-bg" />
+      <g className="csp-thumb-lines" fill="none" strokeWidth=".8">{body}</g>
     </svg>
   );
 }

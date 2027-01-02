@@ -22,6 +22,15 @@ for (const theme of ["dark", "light"]) {
     await expect(panel.getByRole("group", { name: "Canvas patterns" }).locator('[aria-pressed="true"]')).toHaveCount(1);
     await expect(pattern(/^Dot Grid/)).toHaveAttribute("aria-pressed", "true");
 
+    // Every picture shows its pattern, in a colour that differs from the page behind it.
+    const seen = await panel.locator(".ob-pattern svg").evaluateAll((all) => all.map((svg) => {
+      const page = getComputedStyle(svg.querySelector(".csp-thumb-bg")).fill;
+      const marks = [...svg.querySelectorAll("g :is(path, circle)")];
+      return marks.filter((mark) => { const style = getComputedStyle(mark); return ![page, "none"].includes(mark.tagName === "circle" ? style.fill : style.stroke); }).length;
+    }));
+    expect(seen[0]).toBe(0);
+    expect(seen.slice(1).every((count) => count > 0), String(seen)).toBe(true);
+
     const snap = panel.getByRole("switch", { name: /Snap to grid/ });
     const track = () => snap.locator("i").evaluate((node) => getComputedStyle(node).backgroundColor);
     const off = await track();
@@ -30,6 +39,8 @@ for (const theme of ["dark", "light"]) {
     await expect(snap).toHaveAttribute("aria-checked", "true");
     await expect.poll(track).not.toBe(off);
 
+    const right = (selector) => panel.locator(selector).evaluate((node) => Math.round(node.getBoundingClientRect().right));
+    expect(await right(".ska-hex")).toBeLessThanOrEqual(await right(".ob-patterns"));
     // Everything fits: no name is cut off and the panel does not scroll.
     expect(await panel.evaluate((node) => [node, ...node.querySelectorAll(".ob-pattern")]
       .filter((part) => part.scrollWidth > part.clientWidth + 1).map((part) => `${part.textContent}: ${part.scrollWidth} in ${part.clientWidth}`))).toEqual([]);

@@ -310,10 +310,10 @@
 .csp-pattern-card.is-active .csp-thumb { box-shadow: 0 0 0 2px var(--csp-accent); }
 .csp-pattern-name { font: 500 12px/1.2 system-ui, sans-serif; color: var(--csp-muted); white-space: nowrap; }
 .csp-pattern-card.is-active .csp-pattern-name { color: var(--csp-text); }
-.csp-thumb-bg { fill: var(--csp-thumb-bg); }
-.csp-thumb-lines { stroke: var(--csp-thumb-line); }
-.csp-thumb-lines .csp-thumb-accent { stroke: var(--csp-thumb-accent); stroke-width: 1.4; fill: none; }
-.csp-thumb-lines .csp-thumb-dot { fill: var(--csp-thumb-line); stroke: none; }
+.csp .csp-thumb-bg { fill: var(--csp-thumb-bg); }
+.csp .csp-thumb-lines { stroke: var(--csp-thumb-line); }
+.csp .csp-thumb-lines .csp-thumb-accent { stroke: var(--csp-thumb-accent); stroke-width: 1.4; fill: none; }
+.csp .csp-thumb-lines .csp-thumb-dot { fill: var(--csp-thumb-line); stroke: none; }
 
 /* Snap to grid */
 .app .csp button.csp-row {
