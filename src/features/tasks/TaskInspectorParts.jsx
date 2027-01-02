@@ -1,3 +1,4 @@
+import { BarIcon } from "../../components/app/barParts.jsx";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "./icons.jsx";
 import { MAX_POMODORO_MINUTES, POMODORO_PRESETS, clampPomodoroMinutes, cleanTag, formatMinutes, parseMinutes, tagKey } from "./taskModel.js";
@@ -122,8 +123,8 @@ export function TagPicker({ tag, onPick }) {
   );
 }
 
-/** How long to work: 15, 25, 45 or 60 minutes, another length ("90", "2h", "1h 30m"), or a stopwatch that counts up. */
-export function TimerLength({ timer, disabled = false }) {
+/** How long to work: 15, 25, 45 or 60 minutes, another length ("90", "2h", "1h 30m"), or a stopwatch that counts up. `slim` has an icon for the stopwatch; during a break there is none, it would end the break. */
+export function TimerLength({ timer, disabled = false, slim = false, stopwatch = true }) {
   const pomodoro = timer.mode === "Pomodoro", minutes = timer.pomodoroMinutes;
   const other = pomodoro && !POMODORO_PRESETS.includes(minutes) ? formatMinutes(minutes) : "";
   const [draft, setDraft] = useState(other);
@@ -134,15 +135,15 @@ export function TimerLength({ timer, disabled = false }) {
     setDraft(other);
   };
   return (
-    <div className="tm-length" role="group" aria-label="Timer length" title={disabled ? "The timer is busy on another task" : undefined}>
+    <div className={slim ? "tm-length is-slim" : "tm-length"} role="group" aria-label="Timer length" title={disabled ? "The timer is busy on another task" : undefined}>
       {POMODORO_PRESETS.map((length) => (
         <button key={length} type="button" aria-label={`${length} minutes`} aria-pressed={pomodoro && length === minutes} disabled={disabled} onClick={() => taskActions.pickTimerLength(length)}>{length}</button>
       ))}
-      <input className={other ? "is-on" : ""} maxLength={12} placeholder="or 2h" autoComplete="off" enterKeyHint="done" title="Another length, like 90, 2h or 1h 30m" value={draft} disabled={disabled}
+      <input className={other ? "is-on" : ""} maxLength={12} placeholder={slim ? "2h" : "or 2h"} autoComplete="off" enterKeyHint="done" title="Another length, like 90, 2h or 1h 30m" value={draft} disabled={disabled}
         aria-label={`Another length, like 90, 2h or 1h 30m, up to ${MAX_POMODORO_MINUTES / 60} hours`}
         onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape" && draft !== other) { e.stopPropagation(); setDraft(other); } }} />
-      <button type="button" aria-pressed={!pomodoro} disabled={disabled} onClick={() => taskActions.pickTimerLength("Stopwatch")}>Stopwatch</button>
+      {stopwatch && <button type="button" aria-pressed={!pomodoro} disabled={disabled} aria-label={slim ? "Stopwatch" : undefined} title={slim ? "Stopwatch: counts up" : undefined} onClick={() => taskActions.pickTimerLength("Stopwatch")}>{slim ? <BarIcon name="stopwatch" size={17} /> : "Stopwatch"}</button>}
     </div>
   );
 }

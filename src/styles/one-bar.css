@@ -114,26 +114,40 @@
 .is-break .ob-timer-ring circle + circle { stroke: var(--ob-ok); }
 .app .is-ended .ob-timer.ob-timer { border-color: transparent; background: var(--ob-gold); color: var(--ob-gold-ink); }
 .is-ended .ob-timer-ring circle + circle { stroke: currentColor; }
-.ob-panel.ob-timer-panel { top: calc(100% + var(--bar-gap, var(--wco-inset, 6px)) + 6px); right: 0; width: 336px; padding: 18px; overflow: visible; }
-.ob-timer-panel h3 { font-size: 16px; font-weight: 600; }
-.app .ob-timer-panel .ob-timer-task { display: block; max-width: 100%; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; box-shadow: none; color: var(--ob-ink); font-size: 16px; font-weight: 600; line-height: 1.4; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.app .ob-timer-panel .ob-timer-task.is-next { color: var(--ob-soft); font-size: 14.5px; font-weight: 400; }
-.app .ob-timer-panel .ob-timer-task:hover { text-decoration: underline; text-underline-offset: 3px; }
-.app .ob-timer-float { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ob-soft); cursor: pointer; }
-.app .ob-timer-float:hover { background: var(--ob-hover); color: var(--ob-ink); }
-.app .ob-timer-float[aria-pressed="true"] { color: var(--ob-mark); }
-.app .ob-timer-panel .ob-timer-float + * { max-width: calc(100% - 36px); }
-.ob-timer-clock { display: flex; align-items: baseline; gap: 12px; margin: 10px 0 12px; font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.ob-timer-clock small { letter-spacing: 0; }
-.ob-timer-rounds { display: flex; align-items: center; gap: 6px; margin: 14px 0 16px; color: var(--ob-soft); font-size: 13.5px; }
-.ob-timer-rounds i { width: 26px; height: 5px; border-radius: 3px; background: var(--ob-on); }
+.ob-panel.ob-timer-panel { top: calc(100% + var(--bar-gap, var(--wco-inset, 6px)) + 6px); right: 0; width: 336px; padding: 10px; overflow: visible; }
+.ob-timer-panel h3 { margin: 0; padding: 6px 8px; font-size: 16px; font-weight: 600; }
+.app .ob-timer-panel :is(.ob-timer-done, .ob-timer-link, .ob-timer-round, .ob-timer-tool) { flex: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; }
+.ob-timer-task { display: flex; align-items: center; height: 40px; padding-left: 8px; border-radius: 9px; }
+.ob-timer-task:hover { background: var(--ob-hover); }
+.app .ob-timer-panel .ob-timer-done { display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border: 1.8px solid var(--ob-edge); border-radius: 50%; color: transparent; }
+.app .ob-timer-panel .ob-timer-done:is(:hover, :focus-visible) { border-color: var(--ob-ok); color: var(--ob-ok); }
+.app .ob-timer-panel .ob-timer-link { display: flex; flex: 1; align-items: center; gap: 10px; height: 100%; padding: 0 10px; border-radius: 9px; color: var(--ob-ink); font-size: 15px; font-weight: 600; text-align: left; }
+.ob-timer-link span { flex: 1; min-width: 0; overflow: hidden; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.ob-timer-link svg { flex: none; color: var(--ob-mark); }
+.ob-timer-main { display: flex; align-items: center; gap: 8px; padding: 10px 8px 12px; }
+.ob-timer-clock { flex: 1; font-size: 46px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.app .ob-timer-panel .ob-timer-round { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--ob-hover); color: var(--ob-ink); }
+.app .ob-timer-panel .ob-timer-round:hover { background: var(--ob-on); }
+.app .ob-timer-panel .ob-timer-round.is-gold { background: var(--ob-gold); color: var(--ob-gold-ink); }
+.app .ob-timer-panel .ob-timer-round.is-gold:hover { background: #f0c665; }
+.ob-timer-bar { height: 5px; margin: 0 8px; overflow: hidden; border-radius: 3px; background: var(--ob-on); }
+.ob-timer-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ob-mark); }
+.is-break .ob-timer-bar i { background: var(--ob-ok); }
+.ob-timer-meta { display: flex; align-items: center; justify-content: space-between; padding: 9px 8px 11px; color: var(--ob-soft); font-size: 13.5px; }
+.ob-timer-rounds { display: flex; align-items: center; gap: 5px; }
+.ob-timer-rounds i { width: 8px; height: 8px; border-radius: 50%; background: var(--ob-on); }
 .ob-timer-rounds i.is-full { background: var(--ob-mark); }
-.ob-timer-rounds span { margin-left: auto; }
-.ob-timer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.app .ob-timer-actions button { flex: 1 1 auto; height: 38px; padding: 0 10px; }
-.ob-timer-foot { margin: 14px -8px -8px; padding-top: 10px; border-top: 1px solid var(--ob-line); }
-.app .ob-timer-ask { height: 30px; margin: 4px 0 0; padding: 0 9px; border: 0; border-radius: 7px; background: none; color: var(--ob-soft); font-size: 13.5px; cursor: pointer; }
-.app .ob-timer-ask:hover { background: var(--ob-hover); color: var(--ob-ink); }
+.ob-timer-rounds i:last-of-type { margin-right: 4px; }
+.ob-timer-actions { display: flex; gap: 8px; padding: 10px 8px 4px; }
+.app .ob-timer-actions :is(.ob-gold, .ob-plain) { height: 40px; font-weight: 600; }
+.app .ob-timer-actions .ob-gold { display: flex; flex: 1; min-width: 0; padding: 0 10px; align-items: center; justify-content: center; gap: 8px; }
+.app .ob-timer-panel .ob-timer-actions .ob-timer-round { width: 40px; height: 40px; border-radius: 8px; }
+.ob-timer-foot { display: flex; align-items: center; justify-content: space-between; padding-top: 8px; border-top: 1px solid var(--ob-line); }
+.ob-timer-tools { display: flex; }
+.ob-timer-actions + .ob-timer-meta { min-height: 30px; padding: 6px 0 0 8px; }
+.app .ob-timer-panel .ob-timer-tool { display: grid; place-items: center; width: 32px; height: 30px; border-radius: 7px; color: var(--ob-soft); }
+.app .ob-timer-panel .ob-timer-tool:hover { background: var(--ob-hover); color: var(--ob-ink); }
+.app .ob-timer-panel .ob-timer-tool[aria-pressed="true"] { color: var(--ob-mark); }
 
 /* the save state */
 .ob-save-panel.ob-panel { width: 312px; padding: 6px 16px; }

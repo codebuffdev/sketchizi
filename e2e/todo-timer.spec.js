@@ -35,7 +35,8 @@ test("a Pomodoro, its break and back to work, from the top bar of any tab", asyn
   await expect(panel(page)).toContainText("Well done, 25 minutes");
   await expect(panel(page)).toContainText("1 today");
   expect(await page.evaluate(() => window.notes)).toBe(2);
-  await panel(page).getByRole("button", { name: "Take 5 minutes" }).click();
+  expect(await panel(page).locator(".ob-timer-actions").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+  await panel(page).getByRole("button", { name: "Start break, 5 min" }).click();
   await expect(pill(page)).toContainText("Break");
   await page.clock.fastForward("05:01");
   await expect(panel(page)).toContainText("The break is over");
@@ -45,6 +46,9 @@ test("a Pomodoro, its break and back to work, from the top bar of any tab", asyn
   await pill(page).click();
   await panel(page).getByRole("button", { name: "45 minutes" }).click();
   await expect(panel(page).getByRole("timer")).toContainText("44:");
+  await expect(panel(page)).toContainText(/ends 11:1\d/);
+  expect((await panel(page).boundingBox()).height).toBeLessThan(230);
+  expect(await panel(page).evaluate((node) => [...node.querySelectorAll("button, input")].filter((part) => part.getBoundingClientRect().right > node.getBoundingClientRect().right - 8).length)).toBe(0);
   await panel(page).getByRole("button", { name: "Test the form" }).click();
   await expect(page.getByRole("dialog", { name: "Task", exact: true })).toBeVisible();
   await pill(page).click();
@@ -264,4 +268,25 @@ test("the Graph puts every card in its place: linked tasks in a row, the rest be
   await page.getByLabel(/^Add a task/).or(page.locator(".tm-quickadd-input")).first().fill("Buy stamps");
   await page.keyboard.press("Enter");
   await expect(page.locator(".tm-node", { hasText: "Buy stamps" })).toBeInViewport();
+});
+
+test("the timer's panel links to its task, and the circle before it ticks the task off", async ({ page }) => {
+  await open(page);
+  await row(page, "Test the form").hover();
+  await page.getByRole("button", { name: "Start focus timer for Test the form" }).click();
+  await page.locator(".canvas-tab", { hasText: "Canvas 1" }).click();
+  await pill(page).click();
+  const link = panel(page).getByRole("button", { name: "Test the form" });
+  await expect(link.locator("svg")).toBeVisible();
+  await panel(page).getByRole("button", { name: "Pause" }).click();
+  await expect(panel(page)).toContainText("Paused");
+  await panel(page).getByRole("button", { name: "Stopwatch" }).click();
+  await panel(page).getByRole("button", { name: /^(Start|Continue)$/ }).click();
+  await expect(panel(page)).toContainText(/Stopwatch\s*since 10:\d\d/);
+  await link.click();
+  await expect(page.getByRole("dialog", { name: "Task", exact: true }).getByLabel("Task title")).toHaveValue("Test the form");
+  await pill(page).click();
+  await panel(page).getByRole("button", { name: "Task done" }).click();
+  await expect(pill(page)).toHaveCount(0);
+  expect(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).tasks.find((task) => task.id === "b").status, KEY)).toBe("DONE");
 });

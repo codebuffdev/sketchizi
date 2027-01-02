@@ -87,7 +87,7 @@ test("the browser tab is the timer: a ring for its icon, the time and the task f
   await panel(page).getByRole("button", { name: "Continue" }).click();
   await page.clock.fastForward("15:01");
   await expect(page).toHaveTitle("Time is up · Test the form");
-  await panel(page).getByRole("button", { name: "Take 5 minutes" }).click();
+  await panel(page).getByRole("button", { name: "Start break, 5 min" }).click();
   await expect(page).toHaveTitle(/^0?[45]:\d\d · Break$/);
   await page.locator(".ob-timer").click();
   await panel(page).getByRole("button", { name: "Stop", exact: true }).click();
