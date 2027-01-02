@@ -3,6 +3,7 @@ import { infraGraph, isSystemDesignEdge, isSystemDesignNode, readGraph } from ".
 import { simulateTraffic } from "../../features/system-design/trafficSimulator.js";
 import { buildSystemDesignSvg, svgToCanvas } from "../../features/system-design/exportSystemDesignImage.js";
 import { canvasColorForScene } from "../../features/navigation/canvasColors.js";
+import { exportSelection } from "../../features/export/exportSelection.js";
 import { exportSceneToCanvas, exportSceneToPng, exportSceneToSvg, fitScale } from "../../features/export/sceneExport.js";
 import { MAX_EMBED_CHARS, buildDiagramMarkdown, buildDiagramModel, buildMarkdownPackage, safeBaseName } from "../../features/export/markdownExport.js";
 
@@ -66,11 +67,14 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     const allElements = api.getSceneElements?.() || [];
     const appState = api.getAppState?.() || {};
     const selectedIds = new Set(Object.entries(appState.selectedElementIds || {}).filter(([, selected]) => selected).map(([id]) => id));
-    const elements = exportOnlySelected && selectedIds.size
-      ? allElements.filter((element) => selectedIds.has(element.id))
-      : allElements.filter((element) => !element.isDeleted && !element.deleted);
+    const { elements, exportingFrame } = exportOnlySelected && selectedIds.size
+      ? exportSelection(allElements, selectedIds)
+      : { elements: allElements.filter((element) => !element.isDeleted && !element.deleted), exportingFrame: null };
+    // The parts of a system design are drawn on top in the place of the whole picture, so that one is not cut.
+    const cutAt = systemGraph.nodes.length ? null : exportingFrame;
     return {
       elements,
+      exportingFrame: cutAt,
       appState: {
         ...appState,
         exportBackground: bgMode !== "transparent",
@@ -79,6 +83,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
         // as the chosen surface (#131517 for the dark one, the closest the mapping can get to #12141c).
         viewBackgroundColor: canvasColorForScene(bgMode === "dark" ? "#12141c" : "#ffffff", darkMode),
         exportPadding: 24,
+        ...(cutAt ? { frameRendering: { enabled: true, clip: true, name: false, outline: false } } : null),
       },
       files: api.getFiles?.() || {},
     };
@@ -129,7 +134,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     }
     const data = getExportData();
     if (!data?.elements.length) throw new Error("No elements to export");
-    return exportSceneToPng({ elements: data.elements, appState: data.appState, files: data.files, mimeType: "image/png", scale: value });
+    return exportSceneToPng({ elements: data.elements, exportingFrame: data.exportingFrame, appState: data.appState, files: data.files, mimeType: "image/png", scale: value });
   };
   const scaleLabel = (value) => `${Math.floor(value * 10) / 10}x`;
   const scaleNote = (value) => (value < scale ? ` at ${scaleLabel(value)}, the largest size this canvas allows` : "");
@@ -164,7 +169,7 @@ export default function ExportStudioModal({ isOpen, onClose, apiRef, filename = 
     if (systemSvg) return getCombinedSystemSvg();
     const data = getExportData();
     if (!data?.elements.length) throw new Error("No elements to export");
-    return new XMLSerializer().serializeToString(await exportSceneToSvg({ elements: data.elements, appState: data.appState, files: data.files }));
+    return new XMLSerializer().serializeToString(await exportSceneToSvg({ elements: data.elements, exportingFrame: data.exportingFrame, appState: data.appState, files: data.files }));
   };
   const handleDownloadSvg = async () => {
     setBusy(true);

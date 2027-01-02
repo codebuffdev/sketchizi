@@ -28,6 +28,7 @@ import {
   resolveConnectorEnd,
   resolveConnectorEnds,
   resolveSmartBinding,
+  loosen,
   settleSnaps,
   bendTo,
   isOutlineShape,
@@ -309,10 +310,10 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
     const shapes = connectableShapes(liveElements(api));
     const bypass = isBypass(event);
     const isStart = drag.index === 0;
-    const snap = isEnd ? resolveConnectorEnd(raw, points[isStart ? 1 : drag.index - 1], shapes, {
+    const snap = isEnd ? loosen(resolveConnectorEnd(raw, points[isStart ? 1 : drag.index - 1], shapes, {
       zoom: view.zoom, bypass, excludeIds: [element.id], stickyId: drag.stickyId, type: element.type, scene: liveElements(api),
       otherShapeId: readConnectorBindings(element)[isStart ? "end" : "start"]?.elementId ?? null,
-    }) : null;
+    }), raw, view.zoom) : null;
     drag.stickyId = snap?.shapeId ?? null;
     let target = raw;
     if (snap) {
@@ -569,7 +570,7 @@ export default function ArrowVertexEditor({ apiRef, canvasRevision, canvasRootRe
       const { start: startSnap, end: endSnap } = settleSnaps(points, resolveConnectorEnds(points, shapes, {
         zoom: view.zoom, bypass: alt, excludeIds: [id],
         nativeIds: { start: element.startBinding?.elementId, end: element.endBinding?.elementId }, type: element.type, scene: liveElements(api),
-      }), shapes);
+      }), shapes, { zoom: view.zoom });
       if (startSnap) points[0] = { x: startSnap.x, y: startSnap.y };
       if (endSnap) points[last] = { x: endSnap.x, y: endSnap.y };
       else if (!alt && !closed) points[last] = softSnapAngle(points[last - 1], points[last], { maxShift }).point;

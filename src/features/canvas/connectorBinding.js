@@ -688,11 +688,15 @@ export function anchorFromBinding(shape, binding) {
 export const HOME_KEY = "connectorHome"; // customData: the place a person chose, while the end stands somewhere else
 const MIN_FACING = 0.15;                 // cosine: an end faces away when the line would run along or through its own shape
 const LEVEL_SHARE = 0.25;                // two sides that are nearly level get a level line, at most this far from their middles
+const LEVEL_EDGE = 8;                    // px: a level line stays this far from the corners
+const LOOSE_PX = 8;                      // an end let go this far from where it is attached was meant for the shape, not for that place
 const NORMALS = { top: { x: 0, y: -1 }, right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 } };
 const SAME_PLACE = 0.004;
 
 const isUpright = (side) => side === "left" || side === "right";
 const samePlace = (a, b) => Math.abs(a.x - b.x) < SAME_PLACE && Math.abs(a.y - b.y) < SAME_PLACE;
+/** Nothing to move. `samePlace` is a share of the shape: on a tall box that is a few pixels. */
+const stands = (a, b) => Math.abs(a.x - b.x) < 1e-5 && Math.abs(a.y - b.y) < 1e-5;
 
 /** The point on one side of a shape, `shift` away from its middle (local). */
 function onSide(f, side, shift = 0) {
@@ -713,7 +717,7 @@ function placeOf(f, side, local) {
 }
 
 /** The place a person chose, then the middles of the other sides. */
-function placesFor({ shape, offset }) {
+function placesFor({ shape, offset, loose = false }) {
   if (isPathTarget(shape)) return [{ world: pointOnPath(shape, offset.x) }];
   const f = frameOf(shape);
   if (isSpot(f, offset)) return [{ world: toWorld(f, { x: (offset.x * 2 - 1) * f.a, y: (offset.y * 2 - 1) * f.b }) }]; // a spot in a picture has no sides
@@ -721,7 +725,7 @@ function placesFor({ shape, offset }) {
   const [ax, ay] = [Math.abs(local.x) / f.a, Math.abs(local.y) / f.b];
   const side = ax >= ay ? (local.x < 0 ? "left" : "right") : (local.y < 0 ? "top" : "bottom");
   const middle = samePlace(offsetOf(f, local), offsetOf(f, onSide(f, side)));
-  return [{ ...placeOf(f, side, local), home: true, middle }, ...SIDES.filter((other) => other !== side || !middle).map((other) => ({ ...placeOf(f, other, onSide(f, other)), middle: true }))];
+  return [{ ...placeOf(f, side, local), home: true, middle, loose }, ...SIDES.filter((other) => other !== side || !middle).map((other) => ({ ...placeOf(f, other, onSide(f, other)), middle: true }))];
 }
 
 const faces = (place, other) => {
@@ -735,7 +739,9 @@ const faces = (place, other) => {
  * Where the two ends of a straight connector stand. Each end is { shape, offset } (the place the person chose) or a
  * free { x, y }. The chosen places are kept as long as the line can leave them outwards; otherwise the ends go to the
  * sides that face each other. Two middles that are nearly level are joined by a level (or upright) line.
- * Only a function of the shapes, so moving something back brings the line back. Returns { start, end }, each { side, offset } or null.
+ * So are two ends that nobody put at a certain place (`loose`), on the level where they are.
+ * Only a function of the shapes, so moving something back brings the line back. Returns { start, end }, each
+ * { side, offset, free } or null; `free`: the end may stand elsewhere on its side.
  */
 export function routeConnector(start, end, { keepSides = false } = {}) {
   const from = start.shape ? placesFor(start) : [{ world: start }];
@@ -747,44 +753,61 @@ export function routeConnector(start, end, { keepSides = false } = {}) {
       if (!faces(p, q) || !faces(q, p)) continue;
       let cost = Math.hypot(p.world.x - q.world.x, p.world.y - q.world.y);
       if (p.side && q.side && OPPOSITE[p.side] !== q.side) cost *= 1.2;
-      for (const [place, chosen] of [[p, from[0]], [q, to[0]]]) if (place.side && !place.home) cost *= chosen.middle ? 1.05 : 1.5;
+      for (const [place, chosen] of [[p, from[0]], [q, to[0]]]) if (place.side && !place.home) cost *= chosen.middle || chosen.loose ? 1.05 : 1.5;
       if (!best || cost < best.cost) best = { cost, p, q };
     }
     if (best) { a = best.p; b = best.q; }
   }
-  if (a.side && b.side && a.middle && b.middle && OPPOSITE[a.side] === b.side && !a.f.angle && !b.f.angle) {
+  const isFree = (place) => Boolean(place.middle || place.loose);
+  if (a.side && b.side && isFree(a) && isFree(b) && OPPOSITE[a.side] === b.side && !a.f.angle && !b.f.angle) {
     const upright = isUpright(a.side);
     const [sizeA, sizeB] = upright ? [a.f.height, b.f.height] : [a.f.width, b.f.width];
     const apart = upright ? b.f.cy + b.f.level - a.f.cy - a.f.level : b.f.cx - a.f.cx;
-    if (Math.abs(apart) <= LEVEL_SHARE * (sizeA + sizeB)) {
+    if (Math.abs(apart) <= LEVEL_SHARE * (sizeA + sizeB) && !(a.middle && b.middle)) {
+      const [axis, center] = upright ? ["y", "cy"] : ["x", "cx"];
+      const at = (a.world[axis] + b.world[axis]) / 2;
+      const on = ({ f, side }, size) => (Math.abs(at - f[center]) <= size / 2 - Math.min(LEVEL_EDGE, size / 4) ? onSide(f, side, at - f[center] - (upright ? f.level : 0)) : null);
+      const [localA, localB] = [on(a, sizeA), on(b, sizeB)];
+      if (localA && localB) { a = { ...a, local: localA }; b = { ...b, local: localB }; }
+    } else if (Math.abs(apart) <= LEVEL_SHARE * (sizeA + sizeB)) {
       a = { ...a, local: onSide(a.f, a.side, (apart * sizeA) / (sizeA + sizeB)) };
       b = { ...b, local: onSide(b.f, b.side, (-apart * sizeB) / (sizeA + sizeB)) };
     }
   }
-  const out = (place) => (place.side ? { side: place.side, offset: offsetOf(place.f, place.local) } : null);
+  const out = (place) => (place.side ? { side: place.side, offset: offsetOf(place.f, place.local), free: isFree(place) } : null);
   return { start: out(a), end: out(b) };
 }
 
+/** Notes on a snap that the pointer was well inside the shape (or short of it), and not at the place on its border. */
+export function loosen(snap, raw, zoom = 1) {
+  return snap?.side && !snap.path && !snap.portSnapped && Math.hypot(raw.x - snap.x, raw.y - snap.y) > LOOSE_PX / zoom ? { ...snap, loose: true } : snap;
+}
+
 /** The two snaps of a connector just drawn or re-attached, moved onto one level when they are nearly so. */
-export function settleSnaps(points, snaps, shapes) {
+export function settleSnaps(points, drawn, shapes, { zoom = 1 } = {}) {
+  const snaps = { start: loosen(drawn.start, points[0], zoom), end: loosen(drawn.end, points[points.length - 1], zoom) };
   if (points.length !== 2 || !snaps.start || !snaps.end) return snaps;
   const byId = new Map(shapes.map((shape) => [shape.id, shape]));
-  const ends = [snaps.start, snaps.end].map((snap) => ({ shape: byId.get(snap.shapeId), offset: snap.home || snap.normalizedOffset }));
+  const ends = [snaps.start, snaps.end].map((snap) => ({ shape: byId.get(snap.shapeId), offset: snap.home || snap.normalizedOffset, loose: snap.loose }));
   if (!ends[0].shape || !ends[1].shape) return snaps;
   const routed = routeConnector(ends[0], ends[1], { keepSides: true });
   const move = (snap, to, { shape, offset }) => {
-    if (!to || samePlace(to.offset, snap.normalizedOffset)) return snap;
+    if (!to || stands(to.offset, snap.normalizedOffset)) return snap;
     const at = anchorFromBinding(shape, { normalizedOffset: to.offset });
     return { ...snap, side: to.side, normalizedOffset: to.offset, home: offset, point: at, x: at.x, y: at.y };
   };
   return { start: move(snaps.start, routed.start, ends[0]), end: move(snaps.end, routed.end, ends[1]) };
 }
 
+/** What is noted about an end, while it still stands where it was put for that note. */
+function noteOf(connector, which, binding) {
+  const note = connector.customData?.[HOME_KEY]?.[which];
+  return note?.at && binding.normalizedOffset && samePlace(note.at, binding.normalizedOffset) ? note : null;
+}
+
 /** The place the person chose for an end: noted beside the binding when the end stands elsewhere now. */
 export function homeOffset(connector, which, binding) {
-  const note = connector.customData?.[HOME_KEY]?.[which];
-  // Only while the end still stands where it was put for that note: anything else re-attached it since.
-  return note?.at && note.home && samePlace(note.at, binding.normalizedOffset) ? note.home : binding.normalizedOffset;
+  return noteOf(connector, which, binding)?.home || binding.normalizedOffset;
 }
 
 /* ---------- binding records ---------- */
@@ -838,9 +861,11 @@ export function getBindingChanges(connector, which, snap, scene = []) {
   }
   const notes = connector.customData?.[HOME_KEY];
   const moved = snap?.home && !samePlace(snap.home, snap.normalizedOffset);
-  if (moved || notes?.[which]) {
+  const noted = moved || snap?.loose || snap?.lane;
+  if (noted || notes?.[which]) {
     const rest = { ...notes };
-    if (moved) rest[which] = { at: next.normalizedOffset, home: snap.home }; else delete rest[which];
+    if (noted) rest[which] = { at: next.normalizedOffset, home: snap.home || next.normalizedOffset, ...(snap.loose ? { loose: true } : null), ...(snap.lane ? { lane: true } : null) };
+    else delete rest[which];
     patch.customData = { ...(patch.customData || connector.customData), [HOME_KEY]: rest };
     if (!Object.keys(rest).length) delete patch.customData[HOME_KEY];
   }
@@ -939,7 +964,7 @@ function rerouted(connector, bindings, points, before, memory, byId) {
     }
     const shape = byId.get(binding.elementId);
     if (binding.native || !shape || shape.isDeleted || !isTarget(shape)) return null;
-    return { shape, offset: homeOffset(connector, which, binding), move: shapeMove(memory, shape) };
+    return { shape, offset: homeOffset(connector, which, binding), loose: noteOf(connector, which, binding)?.loose, move: shapeMove(memory, shape) };
   });
   if (!ends[0] || !ends[1] || !ends.some((end) => end.shape && end.move)) return null;
   // The whole picture moved along: nothing changed between the ends.
@@ -1069,6 +1094,69 @@ function syncBoundElementsFor(candidates, byId, byShape, activeIds) {
     if (changed) out.set(shapeId, { boundElements: next });
   }
   return out;
+}
+
+const LANE_PX = 24; // room for a label on each
+
+/**
+ * Arrows between the same two shapes ("ask" and "answer") that would lie on each other run side by side instead.
+ * Worked out from the scene alone: with one of them gone, the other goes back to the middle. An end that a person put
+ * at a certain place stays there. Returns Map<arrow id, patch>.
+ */
+function sideBySide(arrows, shapes, labelOf = () => null) {
+  const patches = new Map();
+  const isLaned = (arrow) => Object.values(arrow.customData?.[HOME_KEY] || {}).some((note) => note?.lane);
+  if (arrows.length < 2 && !arrows.some(isLaned)) return patches;
+  if (shapes.some((shape) => !shape || shape.isDeleted || !isConnectableShape(shape) || isPathTarget(shape) || Number(shape.angle))) return patches;
+  const frames = shapes.map(frameOf);
+  const along = (f, { side, offset }) => (isUpright(side) ? (offset.y - 0.5) * f.height : (offset.x - 0.5) * f.width);
+  const ways = [];
+  for (const arrow of [...arrows].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const bindings = readConnectorBindings(arrow);
+    if (bindings.start?.native || bindings.end?.native) continue;
+    const ends = ["start", "end"].map((which) => ({ which, shape: shapes.find(({ id }) => id === bindings[which]?.elementId), offset: homeOffset(arrow, which, bindings[which]), loose: noteOf(arrow, which, bindings[which])?.loose }));
+    if (!ends[0].shape || !ends[1].shape) continue;
+    const { start, end } = routeConnector(...ends);
+    if (!start?.free || !end?.free) continue;
+    const places = ends[0].shape === shapes[0] ? [start, end] : [end, start]; // in the order of the shapes
+    ways.push({ arrow, bindings, ends: ends[0].shape === shapes[0] ? ends : [ends[1], ends[0]], places, at: places.map((place, i) => along(frames[i], place)) });
+  }
+  const groups = [];
+  for (const way of ways) {
+    const group = groups.find(([first]) => way.places.every((place, i) => place.side === first.places[i].side && Math.abs(way.at[i] - first.at[i]) < LANE_PX));
+    if (group) group.push(way); else groups.push([way]);
+  }
+  for (const group of groups) {
+    if (group.length < 2 && !isLaned(group[0].arrow)) continue;
+    const sides = group[0].places.map((place) => place.side);
+    const middle = [0, 1].map((i) => group.reduce((sum, way) => sum + way.at[i], 0) / group.length);
+    const half = frames.map((f, i) => (isUpright(sides[i]) ? f.b : f.a));
+    // Lines running up and down need the width of their labels between them.
+    const widths = isUpright(sides[0]) ? [] : group.map((way) => labelOf(way.arrow)?.width || 0).filter(Boolean);
+    const wanted = widths.length > 1 ? Math.max(LANE_PX, Math.max(...widths.slice(1).map((width, i) => (width + widths[i]) / 2)) + 8) : LANE_PX;
+    const gap = Math.min(wanted, (Math.min(...half) * 1.6) / group.length);
+    // Round a corner the outer line stays the outer one.
+    const [across, down] = isUpright(sides[0]) ? [sides[0], sides[1]] : [sides[1], sides[0]];
+    const turn = isUpright(sides[0]) === isUpright(sides[1]) ? 1 : NORMALS[across].x * NORMALS[down].y;
+    group.forEach((way, index) => {
+      const shift = group.length < 2 ? 0 : (index - (group.length - 1) / 2) * gap;
+      let next = way.arrow; let changed = false;
+      way.ends.forEach(({ which, shape, offset, loose }, i) => {
+        const f = frames[i]; const side = sides[i]; const room = half[i] * 0.9;
+        const to = group.length < 2 ? way.places[i].offset
+          : offsetOf(f, onSide(f, side, clamp(middle[i] + shift * (i ? turn : 1), -room, room) - (isUpright(side) ? f.level : 0)));
+        const lane = group.length > 1;
+        if (stands(to, way.bindings[which].normalizedOffset) && lane === Boolean(noteOf(way.arrow, which, way.bindings[which])?.lane)) return;
+        next = { ...next, ...getBindingChanges(next, which, { shapeId: shape.id, side, normalizedOffset: to, home: offset, loose, lane }, shapes).patch };
+        changed = true;
+      });
+      if (!changed) return;
+      const bound = readConnectorBindings(next);
+      const points = ["start", "end"].map((which) => anchorFromBinding(shapes.find(({ id }) => id === bound[which].elementId), bound[which]));
+      patches.set(way.arrow.id, { startBinding: next.startBinding, endBinding: next.endBinding, customData: next.customData, ...absolutePointsToPatch(points) });
+    });
+  }
+  return patches;
 }
 
 /**
@@ -1231,9 +1319,9 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
     if (route) {
       for (const [index, which] of ["start", "end"].entries()) {
         const to = route.way[which];
-        if (!to || samePlace(to.offset, bindings[which].normalizedOffset)) continue;
+        if (!to || stands(to.offset, bindings[which].normalizedOffset)) continue;
         const { elementId } = bindings[which];
-        const changes = getBindingChanges(current, which, { shapeId: elementId, side: to.side, normalizedOffset: to.offset, home: route.ends[index].offset }, all);
+        const changes = getBindingChanges(current, which, { shapeId: elementId, side: to.side, normalizedOffset: to.offset, home: route.ends[index].offset, loose: route.ends[index].loose }, all);
         current = { ...current, ...changes.patch }; dirty = true;
         bindings[which] = { elementId, side: to.side, normalizedOffset: to.offset };
       }
@@ -1338,6 +1426,25 @@ export function reconcileConnectors(elements, { memory, activeIds = [], selected
   for (const [id, patch] of patches) {
     shapesBefore.set(id, mem.connIdx.get(id) || []);
     if ("startBinding" in patch || "endBinding" in patch || "customData" in patch) reindex(id, { ...byIdAll.get(id), ...patch });
+  }
+
+  if (!isFirst) {
+    const pairs = new Map();
+    const note = (ids) => { if (ids?.length === 2 && ids[0] !== ids[1]) pairs.set([...ids].sort().join("|"), ids); };
+    for (const { id } of work) note(mem.connIdx.get(id));
+    for (const id of changedIds) { const el = byIdAll.get(id); if (el?.type === "text" && el.containerId) note(mem.connIdx.get(el.containerId)); }
+    const labelOf = (arrow) => (arrow.boundElements || []).map(({ id, type }) => (type === "text" ? byIdAll.get(id) : null)).find((text) => text && !text.isDeleted);
+    for (const id of [...changedIds, ...shapesBefore.keys()]) { note(mem.prevTargets?.get(id)); note(shapesBefore.get(id)); }
+    for (const pair of pairs.values()) {
+      const arrows = [...(mem.byShape.get(pair[0]) || [])].filter((id) => mem.connIdx.get(id)?.includes(pair[1]));
+      if (arrows.some((id) => active.has(id))) continue;
+      const now = arrows.map((id) => moved.get(id) || byIdAll.get(id)).filter((el) => el?.type === "arrow" && movable(el) && !el.elbowed && el.points.length === 2);
+      for (const [id, patch] of sideBySide(now, pair.map((id) => byIdAll.get(id)), labelOf)) {
+        patches.set(id, { ...patches.get(id), ...patch });
+        const [start, end] = getAbsolutePoints({ ...byIdAll.get(id), ...patches.get(id) });
+        nextEnds.set(id, { start, end });
+      }
+    }
   }
 
   // boundElements only need checking on shapes that changed, or that an arrow bound to, left, or moved on.
